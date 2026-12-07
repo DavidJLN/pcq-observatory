@@ -1,0 +1,104 @@
+# CLAUDE.md — pqc-observatory
+
+Instructions pour Claude Code sur ce dépôt.
+
+## Le projet en une phrase
+
+Un **observatoire de la préparation post-quantique** : on détecte la cryptographie utilisée par des
+projets open source (d'abord les crates Rust de crates.io), on produit un **CBOM** (Cryptographic Bill
+of Materials, format CycloneDX) par projet, puis on agrège tout dans un entrepôt de données pour
+répondre à « quelle part de l'écosystème est prête pour le post-quantique, et comment ça évolue ? ».
+
+Objectif secondaire assumé : projet de portfolio (Data Engineering + sécurité). La qualité, la
+reproductibilité et la mesure de la précision priment sur l'étendue fonctionnelle.
+
+## Règles de travail (à respecter impérativement)
+
+- **Langue** : échanges, commentaires de code, docs et messages de commit **en français**.
+  Les identifiants (noms de fonctions, variables, fichiers) restent en anglais.
+- **Code pédagogique** : l'utilisateur apprend. Commenter le *pourquoi* et les notions non évidentes
+  (formats, standards, choix d'outils), pas paraphraser le code ligne par ligne.
+- **TDD** : écrire les tests **avant** le code. Un test rouge, puis le code minimal qui le fait passer.
+- **Petits pas** : une phase à la fois (voir la feuille de route), ne pas anticiper les phases suivantes.
+- **Pas de secrets** dans le dépôt (tokens GitHub, clés API) : variables d'environnement uniquement.
+- Ne jamais mentionner dans ce dépôt de travaux de sécurité non encore divulgués publiquement.
+- Jamais de commit ou de push (seul l'utilisateur s'en occupe), simplement donner des noms pour les commit à sa demande.
+
+## Structure
+
+```
+detector/    paquet Python `pqcobs` (publiable sur PyPI) : analyse un projet → CBOM
+  src/pqcobs/
+    knowledge/   base de connaissances YAML : crates/bibliothèques ↔ algorithmes
+    manifest.py  N1 : dépendances (Cargo.toml / Cargo.lock)        [phase 1]
+    source.py    N2 : analyse du code source via tree-sitter       [phase 1]
+    graph.py     N3 : propagation transitive                       [plus tard]
+    cbom.py      sortie CycloneDX CBOM                             [phase 1]
+    cli.py       interface en ligne de commande                    [phase 1]
+  tests/       tests pytest + corpus de crates étiquetées à la main
+pipeline/    orchestration Dagster : dump crates.io, scan, enrichissement RustSec/OSV  [phase 2]
+warehouse/   projet dbt sur DuckDB : staging → faits/dimensions, historique            [phase 3]
+dashboard/   site statique TypeScript (Evidence.dev ou Observable Framework)          [phase 4]
+action/      GitHub Action (Docker) qui produit le CBOM d'un dépôt                    [phase 4]
+reports/     rapports publiés (« État de crates.io, <mois> <année> »)                 [phase 5]
+```
+
+## Niveaux de détection
+
+- **N1 — dépendances** : une crate dépend de `rsa`, `p256`, `ml-kem`… → algorithmes déduits via la
+  base de connaissances. Rapide, mais surestime (dépendre ≠ utiliser).
+- **N2 — code source** : `use rsa::...`, types et constantes réellement utilisés, tailles de clés.
+- **N3 — transitif** : quelle crate hérite de quelle crypto via le graphe de dépendances.
+
+Chaque détection porte son niveau et une **confiance**, pour pouvoir mesurer la précision.
+
+## Classification des algorithmes
+
+Chaque algorithme de la base de connaissances est classé :
+- `quantum-vulnerable` : RSA, ECDSA, ECDH, Ed25519, X25519, DH, DSA… (cassés par Shor)
+- `quantum-resistant` : ML-KEM, ML-DSA, SLH-DSA, HQC, FrodoKEM… (post-quantiques)
+- `quantum-weakened` : symétrique / hachage à sécurité réduite par Grover (AES-128…) — à surveiller
+- `quantum-safe-symmetric` : AES-256, SHA-384/512, SHA3… (marge suffisante)
+- `hybrid` : combinaisons classique + post-quantique (ex. X25519MLKEM768)
+
+## Mesure de la précision (non négociable)
+
+Le risque principal du projet est le faux positif. On maintient un **corpus étiqueté à la main**
+(objectif : ~50 crates) dans `detector/tests/corpus/` et on publie précision et rappel par niveau.
+Toute modification de la base de connaissances ou des détecteurs doit garder ces chiffres à jour.
+
+## Commandes
+
+Environnement (Windows, Python ≥ 3.12, pas de `uv` installé — on utilise `venv` + `pip`) :
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -e "./detector[dev]"
+```
+
+```powershell
+pytest detector          # tests
+ruff check detector      # lint
+ruff format detector     # formatage
+```
+
+## Conventions
+
+- Layout `src/`, build `hatchling`, configuration dans `detector/pyproject.toml`.
+- Typage : annotations de type partout, `dataclasses` pour les modèles.
+- Lecture de TOML via `tomllib` (bibliothèque standard), YAML via `PyYAML`.
+- Dépendances ajoutées seulement quand une phase en a besoin (pas d'installation anticipée).
+
+## Feuille de route & état
+
+| Phase | Contenu | État |
+|---|---|---|
+| 0 | Cadrage : base de connaissances (~30 crates), schéma CBOM, corpus de test | **à faire** |
+| 1 | Détecteur N1 + N2 + sortie CBOM + CLI (TDD) | à faire |
+| 2 | Pipeline Dagster : dump crates.io, scan ~2 000 crates, incrémental | à faire |
+| 3 | Entrepôt dbt/DuckDB, tests de qualité, historique | à faire |
+| 4 | Dashboard + GitHub Action + publication PyPI | à faire |
+| 5 | Premier rapport « État de crates.io » | à faire |
+
+Mettre à jour ce tableau à la fin de chaque phase.

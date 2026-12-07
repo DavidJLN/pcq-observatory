@@ -1,0 +1,30 @@
+# Environnements Python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+
+# Données téléchargées / générées (le dump crates.io pèse plusieurs Go)
+data/
+*.duckdb
+*.duckdb.wal
+
+# dbt
+warehouse/target/
+warehouse/logs/
+warehouse/dbt_packages/
+
+# Dashboard
+node_modules/
+
+# Secrets
+.env
+*.local
+
+# IDE
+.idea/
+.vscode/

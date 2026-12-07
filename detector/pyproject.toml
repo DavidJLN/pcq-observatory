@@ -1,0 +1,32 @@
+# Configuration du paquet Python `pqcobs` (le détecteur).
+# Un seul fichier remplace setup.py / setup.cfg / requirements.txt : c'est le standard actuel (PEP 621).
+
+[build-system]
+# hatchling : outil de construction léger, qui sait gérer le layout `src/` sans configuration.
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "pqcobs"
+version = "0.0.1"
+description = "Détecte la cryptographie d'un projet et produit son CBOM (CycloneDX) — préparation post-quantique."
+# Le README doit être dans le dossier du paquet (hatchling refuse un chemin `../`).
+readme = "README.md"
+requires-python = ">=3.12"
+# Dépendances d'exécution : ajoutées phase par phase, seulement quand on en a besoin.
+dependencies = []
+
+[project.optional-dependencies]
+# Outils de développement, installés avec `pip install -e "./detector[dev]"`.
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+# E/F : erreurs de base, I : tri des imports, UP : syntaxe Python moderne, B : bugs fréquents.
+select = ["E", "F", "I", "UP", "B"]
