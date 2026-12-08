@@ -5,7 +5,9 @@ données elles-mêmes : qu'elles se chargent (donc qu'elles respectent toutes le
 chargeur), qu'elles couvrent le périmètre décidé, et qu'elles ne contiennent rien de superflu.
 """
 
-from pqcobs.knowledge import CrateKind, load_knowledge
+import pytest
+
+from pqcobs.knowledge import Classification, CrateKind, load_knowledge
 
 # Périmètre validé en phase 0. Ajouter une crate ici *avant* de l'ajouter à la base.
 EXPECTED_CRATES = {
@@ -46,6 +48,29 @@ def test_toolkits_are_marked_as_such() -> None:
 
     toolkits = {name for name, crate in kb.crates.items() if crate.kind is CrateKind.TOOLKIT}
     assert toolkits == TOOLKITS
+
+
+# Règle unique pour le symétrique et le hachage : sécurité restante après Grover ≥ 128 bits
+# → quantum-safe-symmetric, sinon quantum-weakened. Grover divise grossièrement par deux la
+# sécurité d'une recherche exhaustive (clé de n bits → n/2 ; préimage d'une empreinte de
+# n bits → n/2). Ces cas témoins empêchent de contredire la règle par mégarde.
+GROVER_WITNESSES = [
+    ("aes-128", Classification.QUANTUM_WEAKENED),  # 64 bits restants
+    ("aes-192", Classification.QUANTUM_WEAKENED),  # 96 bits
+    ("aes-192-gcm", Classification.QUANTUM_WEAKENED),  # 96 bits
+    ("sha-224", Classification.QUANTUM_WEAKENED),  # 112 bits
+    ("shake128", Classification.QUANTUM_WEAKENED),  # ≤ 64 bits
+    ("aes-256", Classification.QUANTUM_SAFE_SYMMETRIC),  # 128 bits
+    ("chacha20", Classification.QUANTUM_SAFE_SYMMETRIC),  # clé de 256 bits → 128 bits
+    ("sha-256", Classification.QUANTUM_SAFE_SYMMETRIC),  # préimage 128 bits
+]
+
+
+@pytest.mark.parametrize(("algorithm_id", "expected"), GROVER_WITNESSES)
+def test_grover_rule_witnesses(algorithm_id: str, expected: Classification) -> None:
+    kb = load_knowledge()
+
+    assert kb.algorithms[algorithm_id].classification is expected
 
 
 def test_every_algorithm_is_used_by_a_crate() -> None:

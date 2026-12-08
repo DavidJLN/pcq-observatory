@@ -57,8 +57,10 @@ Chaque détection porte son niveau et une **confiance**, pour pouvoir mesurer la
 Chaque algorithme de la base de connaissances est classé :
 - `quantum-vulnerable` : RSA, ECDSA, ECDH, Ed25519, X25519, DH, DSA… (cassés par Shor)
 - `quantum-resistant` : ML-KEM, ML-DSA, SLH-DSA, HQC, FrodoKEM… (post-quantiques)
-- `quantum-weakened` : symétrique / hachage à sécurité réduite par Grover (AES-128…) — à surveiller
-- `quantum-safe-symmetric` : AES-256, SHA-384/512, SHA3… (marge suffisante)
+- `quantum-weakened` : symétrique / hachage dont la sécurité restante après Grover est
+  < 128 bits (AES-128, AES-192, SHA-224…) — à surveiller
+- `quantum-safe-symmetric` : sécurité restante après Grover ≥ 128 bits (AES-256, ChaCha20,
+  SHA-256, SHA-384/512, SHA3-256…) — marge suffisante
 - `hybrid` : combinaisons classique + post-quantique (ex. X25519MLKEM768)
 - `classically-broken` : déjà cassé sans ordinateur quantique (MD5, SHA-1…) ; prime sur les
   autres classes, car c'est le risque le plus urgent

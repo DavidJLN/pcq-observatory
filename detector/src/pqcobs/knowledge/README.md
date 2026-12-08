@@ -31,8 +31,10 @@ sans toucher au détecteur.
 - **Découpage** : on sépare les variantes dès que la classification ou la primitive change
   (AES-128 ≠ AES-256, RSA signature ≠ RSA chiffrement). Les paramètres qui ne changent rien à la
   classification (taille de clé RSA, courbe, jeu de paramètres ML-KEM) relèvent de l'analyse N2.
-- **Seuils** : clé symétrique de 128 bits → `quantum-weakened`, 192 bits et plus →
-  `quantum-safe-symmetric` ; empreinte de moins de 256 bits → `quantum-weakened`.
+- **Symétrique et hachage, règle unique** : Grover divise grossièrement par deux la sécurité
+  d'une recherche exhaustive. Sécurité restante ≥ 128 bits → `quantum-safe-symmetric` (AES-256,
+  ChaCha20, SHA-256…), sinon `quantum-weakened` (AES-128, AES-192, SHA-224…). Des cas témoins
+  dans `tests/test_knowledge_base.py` protègent cette règle.
 - **Pas d'algorithme orphelin** : le catalogue se déduit des crates.
 - **Traçabilité** : chaque crate indique en commentaire la version consultée.
 

@@ -7,9 +7,14 @@
 # - sinon, les paramètres (taille de clé RSA, courbe ECDSA, jeu de paramètres ML-KEM) restent
 #   dans une seule entrée : ils relèvent de l'analyse du code (N2), pas des dépendances (N1).
 #
-# Seuils pour le symétrique et le hachage (Grover divise grossièrement la sécurité par deux) :
-# - clé symétrique 128 bits → quantum-weakened ; 192 bits et plus → quantum-safe-symmetric ;
-# - empreinte < 256 bits → quantum-weakened ; 256 bits et plus → quantum-safe-symmetric.
+# Règle unique pour le symétrique et le hachage : l'algorithme de Grover divise grossièrement
+# par deux la sécurité d'une recherche exhaustive (clé de n bits → n/2 bits ; préimage d'une
+# empreinte de n bits → n/2 bits).
+# - sécurité restante ≥ 128 bits → quantum-safe-symmetric (AES-256, ChaCha20, SHA-256…) ;
+# - sinon → quantum-weakened (AES-128 : 64 bits, AES-192 : 96, SHA-224 : 112).
+# Les collisions ne changent rien : l'attaque quantique dédiée (Brassard-Høyer-Tapp) exige une
+# mémoire quantique si grande qu'elle ne bat pas la recherche classique parallèle.
+# Cas témoins vérifiés par tests/test_knowledge_base.py.
 #
 # Le catalogue se déduit des crates de crates.yaml : un algorithme n'y figure que si une crate
 # le cite (vérifié par les tests).
@@ -223,7 +228,7 @@
   name: AES-192
   family: AES
   primitive: block-cipher
-  classification: quantum-safe-symmetric
+  classification: quantum-weakened
   standard: FIPS 197
 
 - id: aes-256
@@ -244,7 +249,7 @@
   name: AES-192-GCM
   family: AES
   primitive: ae
-  classification: quantum-safe-symmetric
+  classification: quantum-weakened
   standard: NIST SP 800-38D
 
 - id: aes-256-gcm
