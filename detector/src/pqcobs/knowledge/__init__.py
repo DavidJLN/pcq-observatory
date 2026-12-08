@@ -1,0 +1,209 @@
+"""Base de connaissances : quels algorithmes chaque crate implémente, et leur classification.
+
+Les données vivent dans deux fichiers YAML, à côté de ce module :
+- `algorithms.yaml` : catalogue des algorithmes. Chacun est classé **une seule fois**.
+- `crates.yaml`     : crates → identifiants d'algorithmes du catalogue.
+
+Ce découpage évite de dupliquer les classifications : `ring`, `openssl` et `rsa` citent tous
+`rsa-signature`, mais sa classification n'est écrite qu'à un endroit. C'est le principe d'une
+table de dimension référencée par une clé étrangère.
+
+Le chargeur valide tout dès la lecture (vocabulaires, champs obligatoires, unicité,
+références). Une base incohérente doit échouer bruyamment ici, plutôt que de fausser en silence
+les statistiques calculées en aval.
+"""
+
+from dataclasses import dataclass
+from enum import StrEnum
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+# --- Vocabulaires contrôlés ------------------------------------------------------------------
+# `StrEnum` (Python ≥ 3.11) : chaque membre est aussi une chaîne, donc
+# `Classification("quantum-vulnerable")` convertit la valeur lue dans le YAML, et un membre se
+# compare ou s'écrit directement comme du texte (utile pour la sortie CBOM).
+
+
+class Classification(StrEnum):
+    """Classification post-quantique d'un algorithme (voir CLAUDE.md)."""
+
+    QUANTUM_VULNERABLE = "quantum-vulnerable"  # cassé par l'algorithme de Shor
+    QUANTUM_RESISTANT = "quantum-resistant"  # post-quantique (ML-KEM, ML-DSA…)
+    QUANTUM_WEAKENED = "quantum-weakened"  # marge réduite par Grover (AES-128…)
+    QUANTUM_SAFE_SYMMETRIC = "quantum-safe-symmetric"  # marge suffisante (AES-256…)
+    HYBRID = "hybrid"  # classique + post-quantique (X25519MLKEM768…)
+
+
+class Primitive(StrEnum):
+    """Type de primitive cryptographique.
+
+    Reprend tel quel le vocabulaire `algorithmProperties.primitive` de CycloneDX 1.6, pour que
+    la sortie CBOM n'ait aucune traduction à faire.
+    """
+
+    DRBG = "drbg"  # générateur d'aléa déterministe
+    MAC = "mac"  # code d'authentification de message (HMAC…)
+    BLOCK_CIPHER = "block-cipher"
+    STREAM_CIPHER = "stream-cipher"
+    SIGNATURE = "signature"
+    HASH = "hash"
+    PKE = "pke"  # chiffrement à clé publique (RSA-OAEP…)
+    XOF = "xof"  # fonction à sortie extensible (SHAKE…)
+    KDF = "kdf"  # dérivation de clé (HKDF, PBKDF2…)
+    KEY_AGREE = "key-agree"  # accord de clé (ECDH, X25519…)
+    KEM = "kem"  # encapsulation de clé (ML-KEM…)
+    AE = "ae"  # chiffrement authentifié (AES-GCM, ChaCha20-Poly1305…)
+    COMBINER = "combiner"
+    OTHER = "other"
+    UNKNOWN = "unknown"
+
+
+class CrateKind(StrEnum):
+    """Nature d'une crate. C'est un fait, pas une confiance.
+
+    Le détecteur N1 en déduira sa confiance : dépendre d'une crate `dedicated` dit presque
+    sûrement quel algorithme est utilisé, dépendre d'un `toolkit` beaucoup moins.
+    """
+
+    DEDICATED = "dedicated"  # un algorithme ou une famille (rsa, p256, ml-kem…)
+    TOOLKIT = "toolkit"  # une boîte à outils généraliste (ring, openssl, aws-lc-rs…)
+
+
+# --- Modèles ---------------------------------------------------------------------------------
+# `frozen=True` rend les instances immuables : une analyse ne peut pas modifier la base de
+# connaissances par accident. Les instances deviennent aussi hachables (utilisables dans un set).
+
+
+@dataclass(frozen=True)
+class Algorithm:
+    """Une variante d'algorithme. On découpe tant que la classification ou la primitive change."""
+
+    id: str
+    name: str
+    family: str  # regroupe les variantes : AES-128-GCM et AES-256-GCM → « AES »
+    primitive: Primitive
+    classification: Classification
+    standard: str | None = None  # référence normative facultative (« FIPS 203 »…)
+
+
+@dataclass(frozen=True)
+class Crate:
+    """Une crate et les algorithmes qu'elle implémente (identifiants du catalogue)."""
+
+    name: str
+    kind: CrateKind
+    algorithms: tuple[str, ...]
+
+
+@dataclass(frozen=True)
+class KnowledgeBase:
+    """La base de connaissances chargée et validée."""
+
+    algorithms: dict[str, Algorithm]  # indexés par `id`
+    crates: dict[str, Crate]  # indexées par `name`
+
+
+class KnowledgeError(ValueError):
+    """La base de connaissances est invalide. Le message désigne l'entrée fautive."""
+
+
+# --- Chargement ------------------------------------------------------------------------------
+
+
+def load_knowledge(directory: Path) -> KnowledgeBase:
+    """Charge et valide la base de connaissances contenue dans `directory`."""
+    algorithms: dict[str, Algorithm] = {}
+    for entry in _read_entries(directory / "algorithms.yaml"):
+        algorithm = _parse_algorithm(entry)
+        if algorithm.id in algorithms:
+            raise KnowledgeError(f"algorithme en double : {algorithm.id!r}")
+        algorithms[algorithm.id] = algorithm
+
+    crates: dict[str, Crate] = {}
+    for entry in _read_entries(directory / "crates.yaml"):
+        crate = _parse_crate(entry)
+        if crate.name in crates:
+            raise KnowledgeError(f"crate en double : {crate.name!r}")
+        # Intégrité référentielle : chaque algorithme cité doit exister dans le catalogue.
+        for algorithm_id in crate.algorithms:
+            if algorithm_id not in algorithms:
+                raise KnowledgeError(
+                    f"crate {crate.name!r} : algorithme inconnu {algorithm_id!r} "
+                    "(absent de algorithms.yaml)"
+                )
+        crates[crate.name] = crate
+
+    return KnowledgeBase(algorithms=algorithms, crates=crates)
+
+
+def _read_entries(path: Path) -> list[dict[str, Any]]:
+    """Lit un fichier YAML qui doit contenir une liste d'entrées (dictionnaires)."""
+    # `safe_load` et jamais `load` : `yaml.load` sait construire des objets Python arbitraires
+    # décrits dans le fichier, ce qui permet d'exécuter du code. `safe_load` se limite aux
+    # types de base (listes, dictionnaires, chaînes, nombres…).
+    with path.open(encoding="utf-8") as file:
+        data = yaml.safe_load(file)
+
+    if not isinstance(data, list) or not all(isinstance(entry, dict) for entry in data):
+        raise KnowledgeError(f"{path.name} : le fichier doit être une liste d'entrées")
+    return data
+
+
+def _parse_algorithm(entry: dict[str, Any]) -> Algorithm:
+    algorithm_id = _require_str(entry, "id", context="algorithme")
+    context = f"algorithme {algorithm_id!r}"
+    return Algorithm(
+        id=algorithm_id,
+        name=_require_str(entry, "name", context=context),
+        family=_require_str(entry, "family", context=context),
+        primitive=_parse_enum(Primitive, entry, "primitive", context=context),
+        classification=_parse_enum(Classification, entry, "classification", context=context),
+        standard=_optional_str(entry, "standard", context=context),
+    )
+
+
+def _parse_crate(entry: dict[str, Any]) -> Crate:
+    name = _require_str(entry, "name", context="crate")
+    context = f"crate {name!r}"
+
+    algorithm_ids = entry.get("algorithms")
+    if not isinstance(algorithm_ids, list) or not algorithm_ids:
+        raise KnowledgeError(f"{context} : `algorithms` doit être une liste non vide")
+    if not all(isinstance(algorithm_id, str) for algorithm_id in algorithm_ids):
+        raise KnowledgeError(f"{context} : `algorithms` ne doit contenir que des identifiants")
+
+    return Crate(
+        name=name,
+        kind=_parse_enum(CrateKind, entry, "kind", context=context),
+        algorithms=tuple(algorithm_ids),
+    )
+
+
+def _require_str(entry: dict[str, Any], field: str, *, context: str) -> str:
+    # On vérifie le type, pas seulement la présence : YAML convertit certaines valeurs non
+    # entre guillemets (`standard: 203` devient un entier, `name: no` un booléen).
+    value = entry.get(field)
+    if not isinstance(value, str) or not value:
+        raise KnowledgeError(f"{context} : champ `{field}` manquant ou non textuel")
+    return value
+
+
+def _optional_str(entry: dict[str, Any], field: str, *, context: str) -> str | None:
+    if field not in entry:
+        return None
+    return _require_str(entry, field, context=context)
+
+
+def _parse_enum[E: StrEnum](enum: type[E], entry: dict[str, Any], field: str, *, context: str) -> E:
+    # Syntaxe `[E: StrEnum]` (Python ≥ 3.12) : fonction générique. Elle renvoie un membre du
+    # type d'enum qu'on lui passe, et le vérificateur de types le sait.
+    value = _require_str(entry, field, context=context)
+    try:
+        return enum(value)
+    except ValueError:
+        allowed = ", ".join(member.value for member in enum)
+        raise KnowledgeError(
+            f"{context} : `{field}` invalide {value!r} (valeurs permises : {allowed})"
+        ) from None

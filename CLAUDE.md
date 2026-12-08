@@ -69,7 +69,22 @@ Toute modification de la base de connaissances ou des détecteurs doit garder ce
 
 ## Commandes
 
-Environnement (Windows, Python ≥ 3.12, pas de `uv` installé — on utilise `venv` + `pip`) :
+Python ≥ 3.12 requis, pas de `uv` : on utilise `venv` + `pip`. Le venv se crée à la racine du dépôt.
+
+### macOS (zsh)
+
+Le Python livré avec macOS (`/usr/bin/python3`, 3.9) est trop ancien : il faut installer 3.12
+via Homebrew et créer le venv **avec cet interpréteur**. Une fois le venv activé, `python` pointe
+sur le bon interpréteur.
+
+```zsh
+brew install python@3.12                 # une seule fois
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -e "./detector[dev]"
+```
+
+### Windows (PowerShell)
 
 ```powershell
 python -m venv .venv
@@ -77,10 +92,13 @@ python -m venv .venv
 pip install -e "./detector[dev]"
 ```
 
-```powershell
-pytest detector          # tests
-ruff check detector      # lint
-ruff format detector     # formatage
+### Commandes courantes (venv activé, depuis la racine du dépôt)
+
+```sh
+pytest detector                # tests
+ruff check detector            # lint
+ruff format detector           # formatage
+ruff format --check detector   # vérification du formatage, comme en CI
 ```
 
 ## Conventions

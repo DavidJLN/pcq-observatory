@@ -14,7 +14,11 @@ description = "Détecte la cryptographie d'un projet et produit son CBOM (Cyclon
 readme = "README.md"
 requires-python = ">=3.12"
 # Dépendances d'exécution : ajoutées phase par phase, seulement quand on en a besoin.
-dependencies = []
+dependencies = [
+    # Lecture de la base de connaissances (phase 0). La bibliothèque standard lit le TOML,
+    # pas le YAML.
+    "PyYAML>=6",
+]
 
 [project.optional-dependencies]
 # Outils de développement, installés avec `pip install -e "./detector[dev]"`.
