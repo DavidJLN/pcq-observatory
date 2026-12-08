@@ -1,7 +1,48 @@
 # Base de connaissances
 
 Fichiers YAML qui associent une bibliothèque (crate) aux algorithmes qu'elle implémente, avec leur
-classification post-quantique (voir `CLAUDE.md`). Rédigée en **phase 0**.
+classification post-quantique (voir `CLAUDE.md`).
 
 C'est de la donnée, pas du code : elle doit pouvoir être relue et enrichie par des contributeurs
 sans toucher au détecteur.
+
+## Fichiers
+
+- `algorithms.yaml` : catalogue des algorithmes. Chacun est classé **une seule fois**.
+- `crates.yaml` : crates → identifiants d'algorithmes du catalogue.
+
+```yaml
+# algorithms.yaml
+- id: rsa-signature          # identifiant unique, cité par crates.yaml
+  name: RSA (signature)
+  family: RSA                # regroupe les variantes (AES-128-GCM et AES-256-GCM → AES)
+  primitive: signature       # vocabulaire CycloneDX 1.6 : signature, kem, pke, key-agree, ae…
+  classification: quantum-vulnerable
+  standard: FIPS 186-5       # facultatif
+
+# crates.yaml
+- name: rsa
+  kind: dedicated            # dedicated (un algorithme ou une famille) ou toolkit
+  algorithms: [rsa-signature, rsa-encryption]
+```
+
+## Règles
+
+- **Découpage** : on sépare les variantes dès que la classification ou la primitive change
+  (AES-128 ≠ AES-256, RSA signature ≠ RSA chiffrement). Les paramètres qui ne changent rien à la
+  classification (taille de clé RSA, courbe, jeu de paramètres ML-KEM) relèvent de l'analyse N2.
+- **Seuils** : clé symétrique de 128 bits → `quantum-weakened`, 192 bits et plus →
+  `quantum-safe-symmetric` ; empreinte de moins de 256 bits → `quantum-weakened`.
+- **Pas d'algorithme orphelin** : le catalogue se déduit des crates.
+- **Traçabilité** : chaque crate indique en commentaire la version consultée.
+
+Le chargeur (`load_knowledge()`) refuse toute base incohérente : valeur hors vocabulaire, champ
+manquant, doublon, référence vers un algorithme inconnu. Les tests de
+`tests/test_knowledge_base.py` vérifient en plus le périmètre attendu.
+
+## Ajouter une crate
+
+1. L'ajouter à `EXPECTED_CRATES` dans `tests/test_knowledge_base.py` (le test devient rouge).
+2. Ajouter au catalogue les algorithmes manquants.
+3. Ajouter l'entrée dans `crates.yaml`, avec la version consultée en commentaire.
+4. `pytest detector` doit repasser au vert.

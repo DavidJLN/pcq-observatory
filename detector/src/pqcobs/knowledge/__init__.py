@@ -115,8 +115,16 @@ class KnowledgeError(ValueError):
 # --- Chargement ------------------------------------------------------------------------------
 
 
-def load_knowledge(directory: Path) -> KnowledgeBase:
-    """Charge et valide la base de connaissances contenue dans `directory`."""
+# Les fichiers YAML sont rangés à côté de ce module : hatchling les embarque dans le paquet
+# (il inclut tous les fichiers du dossier du paquet, pas seulement le code Python).
+PACKAGED_KNOWLEDGE_DIR = Path(__file__).parent
+
+
+def load_knowledge(directory: Path = PACKAGED_KNOWLEDGE_DIR) -> KnowledgeBase:
+    """Charge et valide la base de connaissances contenue dans `directory`.
+
+    Sans argument, charge la base livrée avec le paquet.
+    """
     algorithms: dict[str, Algorithm] = {}
     for entry in _read_entries(directory / "algorithms.yaml"):
         algorithm = _parse_algorithm(entry)

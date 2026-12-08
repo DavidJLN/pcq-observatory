@@ -1,0 +1,187 @@
+# Crates → algorithmes qu'elles implémentent (identifiants de algorithms.yaml).
+#
+# `kind` est un fait, pas une confiance :
+# - dedicated : un algorithme ou une famille ; en dépendre dit presque sûrement ce qui est utilisé ;
+# - toolkit   : boîte à outils ; en dépendre ne dit pas lequel de ses algorithmes est utilisé.
+#
+# Chaque entrée indique la version consultée (crates.io / docs.rs, décembre 2026) : quand une
+# crate évolue, on sait de quand date notre liste.
+
+# --- Asymétrique classique -------------------------------------------------------------------
+
+- name: rsa                      # 0.10.0 — signature PKCS#1 v1.5 / PSS, chiffrement PKCS#1 / OAEP
+  kind: dedicated
+  algorithms: [rsa-signature, rsa-encryption]
+
+- name: p256                     # 0.14.0 — courbe NIST P-256
+  kind: dedicated
+  algorithms: [ecdsa, ecdh]
+
+- name: p384                     # 0.14.0 — courbe NIST P-384
+  kind: dedicated
+  algorithms: [ecdsa, ecdh]
+
+- name: k256                     # 0.14.0 — secp256k1 (Bitcoin, Ethereum)
+  kind: dedicated
+  algorithms: [ecdsa, ecdh, schnorr-bip340]
+
+- name: ed25519-dalek            # 3.0.0
+  kind: dedicated
+  algorithms: [ed25519]
+
+- name: x25519-dalek             # 3.0.0
+  kind: dedicated
+  algorithms: [x25519]
+
+- name: dsa                      # 0.7.0
+  kind: dedicated
+  algorithms: [dsa]
+
+# --- Symétrique ------------------------------------------------------------------------------
+
+- name: aes                      # 0.9.4 — chiffrement par bloc seul (les modes sont ailleurs)
+  kind: dedicated
+  algorithms: [aes-128, aes-192, aes-256]
+
+- name: aes-gcm                  # 0.11.1 — alias Aes128Gcm et Aes256Gcm
+  kind: dedicated
+  algorithms: [aes-128-gcm, aes-256-gcm]
+
+- name: chacha20                 # 0.10.2 — ChaCha20, XChaCha20, ChaCha8/12
+  kind: dedicated
+  algorithms: [chacha20]
+
+- name: chacha20poly1305         # 0.11.0 — ChaCha20Poly1305, XChaCha20Poly1305
+  kind: dedicated
+  algorithms: [chacha20-poly1305]
+
+# --- Hachage ---------------------------------------------------------------------------------
+
+- name: sha2                     # 0.11.3
+  kind: dedicated
+  algorithms: [sha-224, sha-256, sha-384, sha-512, sha-512-224, sha-512-256]
+
+- name: sha3                     # 0.12.0
+  kind: dedicated
+  algorithms: [sha3-224, sha3-256, sha3-384, sha3-512, shake128, shake256, keccak-256]
+
+- name: blake2                   # 0.11.0
+  kind: dedicated
+  algorithms: [blake2b, blake2s]
+
+- name: blake3                   # 1.8.9
+  kind: dedicated
+  algorithms: [blake3]
+
+- name: sha1                     # 0.11.0
+  kind: dedicated
+  algorithms: [sha-1]
+
+- name: md-5                     # 0.11.0
+  kind: dedicated
+  algorithms: [md5]
+
+# --- MAC / dérivation de clé -----------------------------------------------------------------
+
+- name: hmac                     # 0.13.0 — générique sur la fonction de hachage
+  kind: dedicated
+  algorithms: [hmac]
+
+- name: hkdf                     # 0.13.0
+  kind: dedicated
+  algorithms: [hkdf]
+
+- name: pbkdf2                   # 0.13.0
+  kind: dedicated
+  algorithms: [pbkdf2]
+
+- name: argon2                   # 0.6.0
+  kind: dedicated
+  algorithms: [argon2]
+
+# --- Boîtes à outils -------------------------------------------------------------------------
+
+# 0.17.14 — d'après docs.rs (modules aead, agreement, digest, hkdf, hmac, pbkdf2, signature).
+# Pas de chiffrement RSA : `ring` ne fait que la signature RSA.
+- name: ring
+  kind: toolkit
+  algorithms:
+    [rsa-signature, ecdsa, ecdh, ed25519, x25519,
+     aes-128-gcm, aes-256-gcm, chacha20-poly1305,
+     sha-1, sha-256, sha-384, sha-512, sha-512-256,
+     hmac, hkdf, pbkdf2]
+
+# 1.19.0 — d'après docs.rs. API compatible avec `ring`, plus : ML-KEM (module kem), ML-DSA,
+# chiffrement RSA (OAEP), AES nu (module cipher), DES et 3DES « legacy », CMAC, SHA-3.
+# Omis : les KDF de niche (KBKDF, SSKDF) et l'enveloppement de clé AES-KW.
+- name: aws-lc-rs
+  kind: toolkit
+  algorithms:
+    [rsa-signature, rsa-encryption, ecdsa, ecdh, ed25519, x25519,
+     ml-kem, ml-dsa,
+     aes-128, aes-192, aes-256, des, 3des,
+     aes-128-gcm, aes-192-gcm, aes-256-gcm, aes-128-gcm-siv, aes-256-gcm-siv,
+     chacha20-poly1305,
+     sha-1, sha-224, sha-256, sha-384, sha-512, sha-512-256,
+     sha3-256, sha3-384, sha3-512, keccak-256,
+     hmac, cmac, hkdf, pbkdf2]
+
+# 0.10.82 — liaisons vers la bibliothèque C OpenSSL, d'après docs.rs (symm::Cipher,
+# hash::MessageDigest, pkey::Id, kdf, pkcs5). Aucune API post-quantique exposée par la crate
+# dans cette version, même si OpenSSL 3.5 sait faire ML-KEM / ML-DSA.
+# Omis (rares) : Camellia, CAST5, SEED, SM2/SM3/SM4, RC2, Blowfish, RIPEMD-160, Poly1305 seul.
+- name: openssl
+  kind: toolkit
+  algorithms:
+    [rsa-signature, rsa-encryption, dsa, dh, ecdsa, ecdh, ed25519, ed448, x25519, x448,
+     aes-128, aes-192, aes-256, aes-128-gcm, aes-192-gcm, aes-256-gcm,
+     chacha20, chacha20-poly1305, des, 3des, rc4,
+     md5, sha-1, sha-224, sha-256, sha-384, sha-512,
+     sha3-224, sha3-256, sha3-384, sha3-512, shake128, shake256,
+     hmac, cmac, hkdf, pbkdf2, scrypt, argon2]
+
+# 0.23.48 — protocole TLS ; la cryptographie vient d'un fournisseur (aws-lc-rs par défaut,
+# ou ring). On liste ce que ses fournisseurs intégrés peuvent négocier : suites de
+# chiffrement, groupes d'échange de clé (dont les hybrides post-quantiques, proposés par
+# défaut avec aws-lc-rs) et schémas de signature des certificats.
+- name: rustls
+  kind: toolkit
+  algorithms:
+    [x25519, ecdh, x25519-mlkem768, secp256r1-mlkem768, ml-kem,
+     rsa-signature, ecdsa, ed25519,
+     aes-128-gcm, aes-256-gcm, chacha20-poly1305,
+     sha-256, sha-384, hmac, hkdf]
+
+# --- Post-quantique --------------------------------------------------------------------------
+
+- name: ml-kem                   # 0.3.5 — ML-KEM-512/768/1024
+  kind: dedicated
+  algorithms: [ml-kem]
+
+- name: ml-dsa                   # 0.1.2 — ML-DSA-44/65/87
+  kind: dedicated
+  algorithms: [ml-dsa]
+
+- name: slh-dsa                  # 0.2.0 — les 12 jeux de paramètres de FIPS 205
+  kind: dedicated
+  algorithms: [slh-dsa]
+
+- name: pqcrypto-mlkem           # 0.1.1 — liaisons vers PQClean
+  kind: dedicated
+  algorithms: [ml-kem]
+
+- name: pqcrypto-mldsa           # 0.1.2 — liaisons vers PQClean
+  kind: dedicated
+  algorithms: [ml-dsa]
+
+- name: libcrux-ml-kem           # 0.0.12 — implémentation vérifiée formellement ; Kyber en option
+  kind: dedicated
+  algorithms: [ml-kem, kyber]
+
+# 0.11.0 — liaisons vers liboqs (Open Quantum Safe), d'après docs.rs (kem::Algorithm,
+# sig::Algorithm). Boîte à outils : en dépendre dit « post-quantique », pas lequel.
+- name: oqs
+  kind: toolkit
+  algorithms:
+    [ml-kem, kyber, hqc, bike, classic-mceliece, frodokem, sntrup761,
+     ml-dsa, dilithium, falcon, sphincs-plus, cross, mayo, uov]

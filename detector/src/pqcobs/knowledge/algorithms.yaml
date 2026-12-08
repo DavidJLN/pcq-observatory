@@ -1,0 +1,481 @@
+# Catalogue des algorithmes — chaque algorithme est classé une seule fois ici.
+#
+# Règles de découpage :
+# - une entrée = un algorithme tel que son standard le nomme (SHA-256, Ed25519, ML-KEM…) ;
+# - on sépare les variantes dès que la classification ou la primitive change
+#   (AES-128 ≠ AES-256 ; RSA signature ≠ RSA chiffrement) ;
+# - sinon, les paramètres (taille de clé RSA, courbe ECDSA, jeu de paramètres ML-KEM) restent
+#   dans une seule entrée : ils relèvent de l'analyse du code (N2), pas des dépendances (N1).
+#
+# Seuils pour le symétrique et le hachage (Grover divise grossièrement la sécurité par deux) :
+# - clé symétrique 128 bits → quantum-weakened ; 192 bits et plus → quantum-safe-symmetric ;
+# - empreinte < 256 bits → quantum-weakened ; 256 bits et plus → quantum-safe-symmetric.
+#
+# Le catalogue se déduit des crates de crates.yaml : un algorithme n'y figure que si une crate
+# le cite (vérifié par les tests).
+
+# --- Asymétrique classique : cassé par l'algorithme de Shor ----------------------------------
+
+- id: rsa-signature
+  name: RSA (signature)
+  family: RSA
+  primitive: signature
+  classification: quantum-vulnerable
+  standard: FIPS 186-5
+
+- id: rsa-encryption
+  name: RSA (chiffrement)
+  family: RSA
+  primitive: pke
+  classification: quantum-vulnerable
+  standard: RFC 8017
+
+- id: ecdsa
+  name: ECDSA
+  family: ECDSA
+  primitive: signature
+  classification: quantum-vulnerable
+  standard: FIPS 186-5
+
+- id: ecdh
+  name: ECDH
+  family: ECDH
+  primitive: key-agree
+  classification: quantum-vulnerable
+  standard: NIST SP 800-56A
+
+- id: schnorr-bip340
+  name: Schnorr (BIP-340)
+  family: Schnorr
+  primitive: signature
+  classification: quantum-vulnerable
+  standard: BIP-340
+
+- id: ed25519
+  name: Ed25519
+  family: EdDSA
+  primitive: signature
+  classification: quantum-vulnerable
+  standard: RFC 8032
+
+- id: ed448
+  name: Ed448
+  family: EdDSA
+  primitive: signature
+  classification: quantum-vulnerable
+  standard: RFC 8032
+
+- id: x25519
+  name: X25519
+  family: X25519
+  primitive: key-agree
+  classification: quantum-vulnerable
+  standard: RFC 7748
+
+- id: x448
+  name: X448
+  family: X448
+  primitive: key-agree
+  classification: quantum-vulnerable
+  standard: RFC 7748
+
+- id: dsa
+  name: DSA
+  family: DSA
+  primitive: signature
+  classification: quantum-vulnerable
+  standard: FIPS 186-4
+
+- id: dh
+  name: Diffie-Hellman (corps finis)
+  family: DH
+  primitive: key-agree
+  classification: quantum-vulnerable
+
+# --- Post-quantique standardisé (NIST) -------------------------------------------------------
+
+- id: ml-kem
+  name: ML-KEM
+  family: ML-KEM
+  primitive: kem
+  classification: quantum-resistant
+  standard: FIPS 203
+
+- id: ml-dsa
+  name: ML-DSA
+  family: ML-DSA
+  primitive: signature
+  classification: quantum-resistant
+  standard: FIPS 204
+
+- id: slh-dsa
+  name: SLH-DSA
+  family: SLH-DSA
+  primitive: signature
+  classification: quantum-resistant
+  standard: FIPS 205
+
+# --- Post-quantique pré-standard ou candidat ------------------------------------------------
+# Résistants à notre connaissance, mais non normalisés (ou pas encore) : les versions
+# pré-standard (Kyber, Dilithium, SPHINCS+) ne sont pas interopérables avec leurs successeurs
+# FIPS. C'est un signal de migration à suivre.
+
+- id: kyber
+  name: Kyber (pré-standard d'ML-KEM)
+  family: ML-KEM
+  primitive: kem
+  classification: quantum-resistant
+
+- id: dilithium
+  name: Dilithium (pré-standard d'ML-DSA)
+  family: ML-DSA
+  primitive: signature
+  classification: quantum-resistant
+
+- id: sphincs-plus
+  name: SPHINCS+ (pré-standard de SLH-DSA)
+  family: SLH-DSA
+  primitive: signature
+  classification: quantum-resistant
+
+- id: falcon
+  name: Falcon (futur FN-DSA)
+  family: FN-DSA
+  primitive: signature
+  classification: quantum-resistant
+
+- id: hqc
+  name: HQC
+  family: HQC
+  primitive: kem
+  classification: quantum-resistant
+
+- id: bike
+  name: BIKE
+  family: BIKE
+  primitive: kem
+  classification: quantum-resistant
+
+- id: classic-mceliece
+  name: Classic McEliece
+  family: Classic McEliece
+  primitive: kem
+  classification: quantum-resistant
+
+- id: frodokem
+  name: FrodoKEM
+  family: FrodoKEM
+  primitive: kem
+  classification: quantum-resistant
+
+- id: sntrup761
+  name: sntrup761 (NTRU Prime)
+  family: NTRU Prime
+  primitive: kem
+  classification: quantum-resistant
+
+- id: cross
+  name: CROSS
+  family: CROSS
+  primitive: signature
+  classification: quantum-resistant
+
+- id: mayo
+  name: MAYO
+  family: MAYO
+  primitive: signature
+  classification: quantum-resistant
+
+- id: uov
+  name: UOV
+  family: UOV
+  primitive: signature
+  classification: quantum-resistant
+
+# --- Hybrides : classique + post-quantique ---------------------------------------------------
+# Sûrs tant qu'au moins une des deux composantes l'est : c'est la stratégie de transition
+# déployée en TLS.
+
+- id: x25519-mlkem768
+  name: X25519MLKEM768
+  family: Hybrid ML-KEM
+  primitive: kem
+  classification: hybrid
+  standard: draft-ietf-tls-ecdhe-mlkem
+
+- id: secp256r1-mlkem768
+  name: SecP256r1MLKEM768
+  family: Hybrid ML-KEM
+  primitive: kem
+  classification: hybrid
+  standard: draft-ietf-tls-ecdhe-mlkem
+
+# --- Chiffrement symétrique ------------------------------------------------------------------
+
+- id: aes-128
+  name: AES-128
+  family: AES
+  primitive: block-cipher
+  classification: quantum-weakened
+  standard: FIPS 197
+
+- id: aes-192
+  name: AES-192
+  family: AES
+  primitive: block-cipher
+  classification: quantum-safe-symmetric
+  standard: FIPS 197
+
+- id: aes-256
+  name: AES-256
+  family: AES
+  primitive: block-cipher
+  classification: quantum-safe-symmetric
+  standard: FIPS 197
+
+- id: aes-128-gcm
+  name: AES-128-GCM
+  family: AES
+  primitive: ae
+  classification: quantum-weakened
+  standard: NIST SP 800-38D
+
+- id: aes-192-gcm
+  name: AES-192-GCM
+  family: AES
+  primitive: ae
+  classification: quantum-safe-symmetric
+  standard: NIST SP 800-38D
+
+- id: aes-256-gcm
+  name: AES-256-GCM
+  family: AES
+  primitive: ae
+  classification: quantum-safe-symmetric
+  standard: NIST SP 800-38D
+
+- id: aes-128-gcm-siv
+  name: AES-128-GCM-SIV
+  family: AES
+  primitive: ae
+  classification: quantum-weakened
+  standard: RFC 8452
+
+- id: aes-256-gcm-siv
+  name: AES-256-GCM-SIV
+  family: AES
+  primitive: ae
+  classification: quantum-safe-symmetric
+  standard: RFC 8452
+
+# ChaCha20 n'existe qu'avec une clé de 256 bits. Les variantes XChaCha20 (nonce étendu) et
+# ChaCha8/12 (tours réduits) sont rangées dans la même entrée.
+- id: chacha20
+  name: ChaCha20
+  family: ChaCha20
+  primitive: stream-cipher
+  classification: quantum-safe-symmetric
+  standard: RFC 8439
+
+- id: chacha20-poly1305
+  name: ChaCha20-Poly1305
+  family: ChaCha20
+  primitive: ae
+  classification: quantum-safe-symmetric
+  standard: RFC 8439
+
+# --- Hachage ---------------------------------------------------------------------------------
+
+- id: sha-224
+  name: SHA-224
+  family: SHA-2
+  primitive: hash
+  classification: quantum-weakened
+  standard: FIPS 180-4
+
+- id: sha-256
+  name: SHA-256
+  family: SHA-2
+  primitive: hash
+  classification: quantum-safe-symmetric
+  standard: FIPS 180-4
+
+- id: sha-384
+  name: SHA-384
+  family: SHA-2
+  primitive: hash
+  classification: quantum-safe-symmetric
+  standard: FIPS 180-4
+
+- id: sha-512
+  name: SHA-512
+  family: SHA-2
+  primitive: hash
+  classification: quantum-safe-symmetric
+  standard: FIPS 180-4
+
+- id: sha-512-224
+  name: SHA-512/224
+  family: SHA-2
+  primitive: hash
+  classification: quantum-weakened
+  standard: FIPS 180-4
+
+- id: sha-512-256
+  name: SHA-512/256
+  family: SHA-2
+  primitive: hash
+  classification: quantum-safe-symmetric
+  standard: FIPS 180-4
+
+- id: sha3-224
+  name: SHA3-224
+  family: SHA-3
+  primitive: hash
+  classification: quantum-weakened
+  standard: FIPS 202
+
+- id: sha3-256
+  name: SHA3-256
+  family: SHA-3
+  primitive: hash
+  classification: quantum-safe-symmetric
+  standard: FIPS 202
+
+- id: sha3-384
+  name: SHA3-384
+  family: SHA-3
+  primitive: hash
+  classification: quantum-safe-symmetric
+  standard: FIPS 202
+
+- id: sha3-512
+  name: SHA3-512
+  family: SHA-3
+  primitive: hash
+  classification: quantum-safe-symmetric
+  standard: FIPS 202
+
+- id: shake128
+  name: SHAKE128
+  family: SHA-3
+  primitive: xof
+  classification: quantum-weakened
+  standard: FIPS 202
+
+- id: shake256
+  name: SHAKE256
+  family: SHA-3
+  primitive: xof
+  classification: quantum-safe-symmetric
+  standard: FIPS 202
+
+# Keccak « d'origine » (avant le rembourrage FIPS 202), très utilisé par Ethereum. Les autres
+# tailles de Keccak existent mais sont rares.
+- id: keccak-256
+  name: Keccak-256
+  family: SHA-3
+  primitive: hash
+  classification: quantum-safe-symmetric
+
+- id: blake2b
+  name: BLAKE2b
+  family: BLAKE2
+  primitive: hash
+  classification: quantum-safe-symmetric
+  standard: RFC 7693
+
+- id: blake2s
+  name: BLAKE2s
+  family: BLAKE2
+  primitive: hash
+  classification: quantum-safe-symmetric
+  standard: RFC 7693
+
+- id: blake3
+  name: BLAKE3
+  family: BLAKE3
+  primitive: hash
+  classification: quantum-safe-symmetric
+
+# --- MAC et dérivation de clé ----------------------------------------------------------------
+# Constructions génériques : leur marge dépend de la clé et de la fonction sous-jacente. On les
+# classe selon l'usage courant (clés ≥ 256 bits, SHA-256 ou plus) ; l'analyse N2 affinera.
+
+- id: hmac
+  name: HMAC
+  family: HMAC
+  primitive: mac
+  classification: quantum-safe-symmetric
+  standard: FIPS 198-1
+
+- id: cmac
+  name: CMAC
+  family: CMAC
+  primitive: mac
+  classification: quantum-safe-symmetric
+  standard: NIST SP 800-38B
+
+- id: hkdf
+  name: HKDF
+  family: HKDF
+  primitive: kdf
+  classification: quantum-safe-symmetric
+  standard: RFC 5869
+
+- id: pbkdf2
+  name: PBKDF2
+  family: PBKDF2
+  primitive: kdf
+  classification: quantum-safe-symmetric
+  standard: RFC 8018
+
+- id: scrypt
+  name: scrypt
+  family: scrypt
+  primitive: kdf
+  classification: quantum-safe-symmetric
+  standard: RFC 7914
+
+- id: argon2
+  name: Argon2
+  family: Argon2
+  primitive: kdf
+  classification: quantum-safe-symmetric
+  standard: RFC 9106
+
+# --- Cassé classiquement : inutilisable dès aujourd'hui pour la sécurité ---------------------
+
+- id: md5
+  name: MD5
+  family: MD5
+  primitive: hash
+  classification: classically-broken
+  standard: RFC 1321
+
+- id: sha-1
+  name: SHA-1
+  family: SHA-1
+  primitive: hash
+  classification: classically-broken
+  standard: FIPS 180-4
+
+- id: des
+  name: DES
+  family: DES
+  primitive: block-cipher
+  classification: classically-broken
+
+# Triple DES : bloc de 64 bits (attaque Sweet32), retiré par le NIST.
+- id: 3des
+  name: Triple DES
+  family: DES
+  primitive: block-cipher
+  classification: classically-broken
+  standard: NIST SP 800-67
+
+- id: rc4
+  name: RC4
+  family: RC4
+  primitive: stream-cipher
+  classification: classically-broken

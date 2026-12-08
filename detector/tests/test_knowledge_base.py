@@ -23,7 +23,8 @@ EXPECTED_CRATES = {
     "ml-kem", "ml-dsa", "slh-dsa", "pqcrypto-mlkem", "pqcrypto-mldsa", "oqs", "libcrux-ml-kem",
 }  # fmt: skip
 
-TOOLKITS = {"ring", "openssl", "aws-lc-rs", "rustls"}
+# `oqs` propose une quinzaine de schémas post-quantiques : en dépendre ne dit pas lequel.
+TOOLKITS = {"ring", "openssl", "aws-lc-rs", "rustls", "oqs"}
 
 
 def test_packaged_knowledge_loads_without_argument() -> None:
