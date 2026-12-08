@@ -1,0 +1,20 @@
+# Crate de démonstration pour les tests de pqcobs. Elle n'est pas publiée.
+#
+# Elle est construite pour illustrer les niveaux de détection :
+# - `rsa` : utilisée, mais seulement pour signer (le chiffrement RSA n'apparaît pas dans le code) ;
+# - `sha2` : utilisée, mais seulement SHA-256 ;
+# - `ml-kem` : déclarée mais jamais utilisée.
+# N1 (dépendances) détecte donc trop ; N2 (code) doit confirmer seulement ce qui sert.
+
+[package]
+name = "demo-signer"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[dependencies]
+# Depuis rsa 0.10, la signature PKCS#1 v1.5 (ancien schéma, déterministe) est derrière une
+# feature ; PSS, le schéma moderne, est disponible par défaut.
+rsa = { version = "0.10", features = ["pkcs1v15"] }
+sha2 = "0.11"
+ml-kem = "0.3"

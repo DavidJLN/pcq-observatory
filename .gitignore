@@ -13,6 +13,9 @@ data/
 *.duckdb
 *.duckdb.wal
 
+# Compilation des crates Rust de test (si on lance `cargo` dans tests/fixtures/)
+target/
+
 # dbt
 warehouse/target/
 warehouse/logs/

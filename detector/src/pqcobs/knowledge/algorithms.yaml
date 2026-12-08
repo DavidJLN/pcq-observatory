@@ -18,6 +18,10 @@
 #
 # Le catalogue se déduit des crates de crates.yaml : un algorithme n'y figure que si une crate
 # le cite (vérifié par les tests).
+#
+# `family` reprend le registre officiel `algorithmFamily` de CycloneDX 1.7 quand la famille y
+# figure (copie dans tests/schemas/cyclonedx-1.7/). Les exceptions sont listées et justifiées
+# dans tests/test_knowledge_base.py.
 
 # --- Asymétrique classique : cassé par l'algorithme de Shor ----------------------------------
 
@@ -70,16 +74,17 @@
   classification: quantum-vulnerable
   standard: RFC 8032
 
+# X25519 et X448 sont des ECDH sur Curve25519 / Curve448 : famille ECDH dans le registre.
 - id: x25519
   name: X25519
-  family: X25519
+  family: ECDH
   primitive: key-agree
   classification: quantum-vulnerable
   standard: RFC 7748
 
 - id: x448
   name: X448
-  family: X448
+  family: ECDH
   primitive: key-agree
   classification: quantum-vulnerable
   standard: RFC 7748
@@ -93,7 +98,7 @@
 
 - id: dh
   name: Diffie-Hellman (corps finis)
-  family: DH
+  family: FFDH
   primitive: key-agree
   classification: quantum-vulnerable
 
@@ -145,7 +150,7 @@
 
 - id: falcon
   name: Falcon (futur FN-DSA)
-  family: FN-DSA
+  family: Falcon
   primitive: signature
   classification: quantum-resistant
 
@@ -163,7 +168,7 @@
 
 - id: classic-mceliece
   name: Classic McEliece
-  family: Classic McEliece
+  family: Classic-McEliece
   primitive: kem
   classification: quantum-resistant
 
@@ -474,7 +479,7 @@
 # Triple DES : bloc de 64 bits (attaque Sweet32), retiré par le NIST.
 - id: 3des
   name: Triple DES
-  family: DES
+  family: 3DES
   primitive: block-cipher
   classification: classically-broken
   standard: NIST SP 800-67

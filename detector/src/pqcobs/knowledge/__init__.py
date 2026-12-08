@@ -42,8 +42,9 @@ class Classification(StrEnum):
 class Primitive(StrEnum):
     """Type de primitive cryptographique.
 
-    Reprend tel quel le vocabulaire `algorithmProperties.primitive` de CycloneDX 1.6, pour que
-    la sortie CBOM n'ait aucune traduction à faire.
+    Reprend tel quel le vocabulaire `algorithmProperties.primitive` de CycloneDX 1.7, pour que
+    la sortie CBOM n'ait aucune traduction à faire. Seule `key-wrap` (nouvelle en 1.7) manque :
+    on l'ajoutera quand une crate de la base en aura besoin.
     """
 
     DRBG = "drbg"  # générateur d'aléa déterministe

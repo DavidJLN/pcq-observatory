@@ -22,7 +22,13 @@ dependencies = [
 
 [project.optional-dependencies]
 # Outils de développement, installés avec `pip install -e "./detector[dev]"`.
-dev = ["pytest>=8", "ruff>=0.6"]
+dev = [
+    "pytest>=8",
+    "ruff>=0.6",
+    # Validation des CBOM contre le schéma officiel CycloneDX (copie locale dans tests/schemas/).
+    # `referencing` (installé avec jsonschema) résout les `$ref` entre fichiers de schéma.
+    "jsonschema>=4.18",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

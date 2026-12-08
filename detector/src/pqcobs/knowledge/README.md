@@ -15,8 +15,8 @@ sans toucher au détecteur.
 # algorithms.yaml
 - id: rsa-signature          # identifiant unique, cité par crates.yaml
   name: RSA (signature)
-  family: RSA                # regroupe les variantes (AES-128-GCM et AES-256-GCM → AES)
-  primitive: signature       # vocabulaire CycloneDX 1.6 : signature, kem, pke, key-agree, ae…
+  family: RSA                # regroupe les variantes ; registre CycloneDX 1.7 quand il existe
+  primitive: signature       # vocabulaire CycloneDX 1.7 : signature, kem, pke, key-agree, ae…
   classification: quantum-vulnerable
   standard: FIPS 186-5       # facultatif
 
