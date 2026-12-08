@@ -115,6 +115,24 @@ def test_loads_crates_indexed_by_name(tmp_path: Path) -> None:
 # fausserait toutes les statistiques en aval.
 
 
+def test_accepts_classically_broken(tmp_path: Path) -> None:
+    # MD5, SHA-1… sont cassés sans ordinateur quantique : ils ont leur propre classe.
+    algorithms = VALID_ALGORITHMS + dedent(
+        """\
+
+        - id: md5
+          name: MD5
+          family: MD5
+          primitive: hash
+          classification: classically-broken
+        """
+    )
+
+    kb = load_knowledge(write_knowledge(tmp_path, algorithms=algorithms))
+
+    assert kb.algorithms["md5"].classification is Classification.CLASSICALLY_BROKEN
+
+
 def test_rejects_unknown_classification(tmp_path: Path) -> None:
     algorithms = VALID_ALGORITHMS.replace(
         "classification: quantum-resistant", "classification: quantum-proof"

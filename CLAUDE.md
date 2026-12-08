@@ -60,6 +60,8 @@ Chaque algorithme de la base de connaissances est classé :
 - `quantum-weakened` : symétrique / hachage à sécurité réduite par Grover (AES-128…) — à surveiller
 - `quantum-safe-symmetric` : AES-256, SHA-384/512, SHA3… (marge suffisante)
 - `hybrid` : combinaisons classique + post-quantique (ex. X25519MLKEM768)
+- `classically-broken` : déjà cassé sans ordinateur quantique (MD5, SHA-1…) ; prime sur les
+  autres classes, car c'est le risque le plus urgent
 
 ## Mesure de la précision (non négociable)
 

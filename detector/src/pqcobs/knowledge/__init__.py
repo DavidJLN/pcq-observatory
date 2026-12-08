@@ -34,6 +34,9 @@ class Classification(StrEnum):
     QUANTUM_WEAKENED = "quantum-weakened"  # marge réduite par Grover (AES-128…)
     QUANTUM_SAFE_SYMMETRIC = "quantum-safe-symmetric"  # marge suffisante (AES-256…)
     HYBRID = "hybrid"  # classique + post-quantique (X25519MLKEM768…)
+    # Cassé dès aujourd'hui, sans ordinateur quantique (MD5, SHA-1…). Prime sur les autres
+    # classes : c'est l'information la plus urgente pour un rapport.
+    CLASSICALLY_BROKEN = "classically-broken"
 
 
 class Primitive(StrEnum):
