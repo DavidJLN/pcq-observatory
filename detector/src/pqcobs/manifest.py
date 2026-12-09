@@ -17,9 +17,35 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
+from pqcobs.detection import Detection, Level
+from pqcobs.knowledge import KnowledgeBase
+
 
 class ManifestError(ValueError):
     """Le manifeste est absent ou illisible. Le message nomme le fichier."""
+
+
+def detect_from_manifest(manifest: Path, kb: KnowledgeBase) -> list[Detection]:
+    """Détection N1 : les algorithmes des dépendances connues de la base de connaissances.
+
+    Une détection par couple (algorithme, dépendance), triées par algorithme puis dépendance.
+
+    Confiance = 1 / nombre d'algorithmes que fournit la crate. C'est la probabilité qu'un de
+    ses algorithmes, pris au hasard, soit celui utilisé. Le corpus (phase 1) montre que c'est le
+    nombre d'algorithmes fournis, plus que la nature `dedicated` / `toolkit` de la crate, qui
+    prédit si un algorithme déduit d'une dépendance sert vraiment. Hypothèse à recalibrer quand
+    la mesure sur le corpus sera automatisée.
+    """
+    detections = []
+    for dependency in read_dependencies(manifest):
+        crate = kb.crates.get(dependency)
+        if crate is None:  # crate inconnue de la base : sans crypto connue, rien à dire
+            continue
+        confidence = round(1 / len(crate.algorithms), 2)
+        for algorithm in crate.algorithms:
+            detections.append(Detection(algorithm, Level.N1, confidence, dependency))
+
+    return sorted(detections, key=lambda d: (d.algorithm, d.source))
 
 
 def read_dependencies(manifest: Path) -> list[str]:

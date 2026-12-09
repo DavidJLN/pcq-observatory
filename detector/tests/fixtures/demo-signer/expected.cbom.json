@@ -103,9 +103,9 @@
         "identity": [
           {
             "field": "name",
-            "confidence": 0.5,
+            "confidence": 0.17,
             "methods": [
-              { "technique": "manifest-analysis", "confidence": 0.5, "value": "dépendance sha2 0.11.3" }
+              { "technique": "manifest-analysis", "confidence": 0.17, "value": "dépendance sha2 0.11.3" }
             ]
           }
         ]
@@ -129,7 +129,7 @@
             "field": "name",
             "confidence": 0.9,
             "methods": [
-              { "technique": "manifest-analysis", "confidence": 0.5, "value": "dépendance sha2 0.11.3" },
+              { "technique": "manifest-analysis", "confidence": 0.17, "value": "dépendance sha2 0.11.3" },
               { "technique": "source-code-analysis", "confidence": 0.9, "value": "sha2::Sha256" }
             ]
           }
@@ -155,9 +155,9 @@
         "identity": [
           {
             "field": "name",
-            "confidence": 0.5,
+            "confidence": 0.17,
             "methods": [
-              { "technique": "manifest-analysis", "confidence": 0.5, "value": "dépendance sha2 0.11.3" }
+              { "technique": "manifest-analysis", "confidence": 0.17, "value": "dépendance sha2 0.11.3" }
             ]
           }
         ]
@@ -179,9 +179,9 @@
         "identity": [
           {
             "field": "name",
-            "confidence": 0.5,
+            "confidence": 0.17,
             "methods": [
-              { "technique": "manifest-analysis", "confidence": 0.5, "value": "dépendance sha2 0.11.3" }
+              { "technique": "manifest-analysis", "confidence": 0.17, "value": "dépendance sha2 0.11.3" }
             ]
           }
         ]
@@ -203,9 +203,9 @@
         "identity": [
           {
             "field": "name",
-            "confidence": 0.5,
+            "confidence": 0.17,
             "methods": [
-              { "technique": "manifest-analysis", "confidence": 0.5, "value": "dépendance sha2 0.11.3" }
+              { "technique": "manifest-analysis", "confidence": 0.17, "value": "dépendance sha2 0.11.3" }
             ]
           }
         ]
@@ -227,9 +227,9 @@
         "identity": [
           {
             "field": "name",
-            "confidence": 0.5,
+            "confidence": 0.17,
             "methods": [
-              { "technique": "manifest-analysis", "confidence": 0.5, "value": "dépendance sha2 0.11.3" }
+              { "technique": "manifest-analysis", "confidence": 0.17, "value": "dépendance sha2 0.11.3" }
             ]
           }
         ]
@@ -251,9 +251,9 @@
         "identity": [
           {
             "field": "name",
-            "confidence": 0.5,
+            "confidence": 1.0,
             "methods": [
-              { "technique": "manifest-analysis", "confidence": 0.5, "value": "dépendance ml-kem 0.3.5" }
+              { "technique": "manifest-analysis", "confidence": 1.0, "value": "dépendance ml-kem 0.3.5" }
             ]
           }
         ]

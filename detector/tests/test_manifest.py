@@ -11,12 +11,20 @@ utilisateur l'installe ? ». Ce sont les mêmes règles que pour étiqueter le c
 Chaque test écrit un petit `Cargo.toml` dans un dossier temporaire.
 """
 
+import json
 from pathlib import Path
 from textwrap import dedent
 
 import pytest
 
-from pqcobs.manifest import ManifestError, read_dependencies
+from pqcobs.detection import Detection, Level
+from pqcobs.knowledge import KnowledgeBase, load_knowledge
+from pqcobs.manifest import ManifestError, detect_from_manifest, read_dependencies
+
+
+@pytest.fixture(scope="module")
+def kb() -> KnowledgeBase:
+    return load_knowledge()
 
 
 def write_manifest(directory: Path, body: str) -> Path:
@@ -281,3 +289,90 @@ def test_invalid_toml_raises_manifest_error(tmp_path: Path) -> None:
 def test_missing_manifest_raises_manifest_error(tmp_path: Path) -> None:
     with pytest.raises(ManifestError, match="Cargo.toml"):
         read_dependencies(tmp_path / "Cargo.toml")
+
+
+# --- Détection N1 : dépendances → algorithmes ------------------------------------------------
+# Confiance (option B, hypothèse à calibrer sur le corpus) : 1 / nombre d'algorithmes que fournit
+# la crate. Dépendre de `hmac` dit presque sûrement « HMAC » ; dépendre de `sha2` laisse six
+# variantes possibles, et le corpus montre qu'en général une seule sert.
+
+
+def test_detects_algorithms_of_known_dependencies(tmp_path: Path, kb: KnowledgeBase) -> None:
+    manifest = write_manifest(
+        tmp_path,
+        """
+        [dependencies]
+        hmac = "0.13"
+        rsa = "0.10"
+        serde = "1"
+        """,
+    )
+
+    assert detect_from_manifest(manifest, kb) == [
+        Detection("hmac", Level.N1, 1.0, "hmac"),
+        Detection("rsa-encryption", Level.N1, 0.5, "rsa"),
+        Detection("rsa-signature", Level.N1, 0.5, "rsa"),
+    ]
+
+
+def test_confidence_is_one_over_number_of_algorithms(tmp_path: Path, kb: KnowledgeBase) -> None:
+    # Arrondie à deux décimales : au-delà, la précision serait illusoire.
+    manifest = write_manifest(tmp_path, '[dependencies]\nsha2 = "0.11"\nring = "0.17"\n')
+
+    confidences = {(d.source, d.confidence) for d in detect_from_manifest(manifest, kb)}
+
+    assert confidences == {
+        ("sha2", round(1 / len(kb.crates["sha2"].algorithms), 2)),  # 6 → 0.17
+        ("ring", round(1 / len(kb.crates["ring"].algorithms), 2)),  # boîte à outils : très bas
+    }
+
+
+def test_algorithm_provided_by_two_dependencies_is_detected_twice(
+    tmp_path: Path, kb: KnowledgeBase
+) -> None:
+    # Une détection par dépendance : la sortie CBOM gardera chaque piste, avec sa confiance.
+    manifest = write_manifest(tmp_path, '[dependencies]\nsha2 = "0.11"\nring = "0.17"\n')
+
+    sources = [d.source for d in detect_from_manifest(manifest, kb) if d.algorithm == "sha-256"]
+
+    assert sources == ["ring", "sha2"]
+
+
+def test_detection_ignores_inactive_optional_dependencies(
+    tmp_path: Path, kb: KnowledgeBase
+) -> None:
+    # Le piège `jsonwebtoken` : N1 s'appuie sur `read_dependencies`, pas sur la liste brute.
+    manifest = write_manifest(
+        tmp_path,
+        """
+        [features]
+        rust_crypto = ["dep:rsa"]
+
+        [dependencies]
+        rsa = { version = "0.10", optional = true }
+        """,
+    )
+
+    assert detect_from_manifest(manifest, kb) == []
+
+
+def test_demo_signer_matches_expected_cbom(kb: KnowledgeBase) -> None:
+    # Test d'acceptation : les méthodes `manifest-analysis` du CBOM cible, écrit à la main,
+    # sont exactement les détections N1 du détecteur.
+    fixture = Path(__file__).parent / "fixtures" / "demo-signer"
+    cbom = json.loads((fixture / "expected.cbom.json").read_text(encoding="utf-8"))
+
+    expected = set()
+    for component in cbom["components"]:
+        if component["type"] != "cryptographic-asset":
+            continue
+        algorithm = component["bom-ref"].removeprefix("crypto/algorithm/")
+        for method in component["evidence"]["identity"][0]["methods"]:
+            if method["technique"] == "manifest-analysis":
+                expected.add((algorithm, method["confidence"]))
+
+    detected = {
+        (d.algorithm, d.confidence) for d in detect_from_manifest(fixture / "Cargo.toml", kb)
+    }
+
+    assert detected == expected
