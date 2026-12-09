@@ -25,3 +25,7 @@ class Detection:
     # hypothèse, vérifiée sur le corpus (une détection à 0,5 devrait être juste une fois sur deux).
     confidence: float
     source: str  # ce qui a déclenché la détection : nom de la dépendance (N1), symbole (N2)…
+    # Où, dans le code, pour N2 : fichier relatif à la racine de la crate (séparateur `/`) et
+    # ligne (à partir de 1). Ce sont les « occurrences » du CBOM. Vides pour N1.
+    location: str | None = None
+    line: int | None = None

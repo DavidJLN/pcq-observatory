@@ -11,9 +11,9 @@ base sont rendus tels quels. Le filtrage est l'étape suivante.
 from pathlib import Path
 from textwrap import dedent
 
-from pqcobs.detection import Level
+from pqcobs.detection import Detection, Level
 from pqcobs.knowledge import Crate, CrateKind, KnowledgeBase, Symbol
-from pqcobs.source import UsePath, detect_from_uses, extract_uses
+from pqcobs.source import UsePath, detect_from_source, detect_from_uses, extract_uses
 
 
 def uses(code: str) -> list[tuple[str, int]]:
@@ -246,3 +246,61 @@ def test_sorted_by_algorithm_then_source() -> None:
         ("rsa-signature", 1.0, "rsa::pkcs1v15::SigningKey"),
         ("rsa-signature", 1.0, "rsa::pss::VerifyingKey"),
     ]
+
+
+# --- Étape 2 : analyse d'une crate entière ---------------------------------------------------
+# `detect_from_source` lit le code livré d'une crate, comme l'étiquetage du corpus (règle 3) :
+# `src/` et `build.rs`, pas `tests/`, `examples/` ni `benches/`. Chaque détection garde le
+# fichier et la ligne : ce sont les « occurrences » du CBOM.
+
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+def test_detection_keeps_file_and_line() -> None:
+    found = detect_from_source(FIXTURES / "demo-signer", KB)
+
+    assert found == [
+        Detection(
+            "rsa-signature",
+            Level.N2,
+            1.0,
+            "rsa::pkcs1v15::SigningKey",
+            location="src/lib.rs",
+            line=5,
+        )
+    ]
+
+
+def write_crate(root: Path, files: dict[str, str]) -> Path:
+    for relative, code in files.items():
+        path = root / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(code, encoding="utf-8")
+    return root
+
+
+def test_reads_only_shipped_code(tmp_path: Path) -> None:
+    root = write_crate(
+        tmp_path,
+        {
+            "src/lib.rs": "use rsa::pss::SigningKey;\n",
+            "src/crypto/aead.rs": "\nuse aes_gcm::Aes256Gcm;\n",
+            "build.rs": "use rsa::pkcs1v15::SigningKey;\n",
+            "tests/it.rs": "use rsa::pss::BlindedSigningKey;\n",
+            "examples/demo.rs": "use rsa::pss::VerifyingKey;\n",
+            "benches/bench.rs": "use aes_gcm::Aes256Gcm;\n",
+        },
+    )
+
+    found = [(d.algorithm, d.location, d.line) for d in detect_from_source(root, KB)]
+
+    # Chemins relatifs à la racine, séparés par `/` quel que soit le système (Windows compris).
+    assert found == [
+        ("aes-256-gcm", "src/crypto/aead.rs", 2),
+        ("rsa-signature", "build.rs", 1),
+        ("rsa-signature", "src/lib.rs", 1),
+    ]
+
+
+def test_crate_without_source_gives_nothing(tmp_path: Path) -> None:
+    assert detect_from_source(tmp_path, KB) == []

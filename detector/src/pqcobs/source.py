@@ -21,6 +21,7 @@ Limites connues, traitées plus tard :
 from collections.abc import Iterable
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
+from pathlib import Path
 
 import tree_sitter_rust
 from tree_sitter import Language, Node, Parser
@@ -115,9 +116,30 @@ def _line(node: Node) -> int:
 # --- Étape 2 : des chemins aux algorithmes ---------------------------------------------------
 
 
-def detect_from_uses(uses: Iterable[UsePath], kb: KnowledgeBase) -> list[Detection]:
+def detect_from_source(root: Path, kb: KnowledgeBase) -> list[Detection]:
+    """Détection N2 sur une crate entière : son code livré, `src/**/*.rs` et `build.rs`.
+
+    Comme pour l'étiquetage du corpus, `tests/`, `examples/` et `benches/` sont ignorés : ils
+    ne sont pas compilés chez l'utilisateur de la crate.
+    """
+    files = sorted((root / "src").rglob("*.rs"))
+    if (root / "build.rs").is_file():
+        files.append(root / "build.rs")
+
+    detections = []
+    for file in files:
+        # `as_posix()` : séparateur `/` même sous Windows, pour un CBOM identique partout.
+        location = file.relative_to(root).as_posix()
+        detections.extend(detect_from_uses(extract_uses(file.read_bytes()), kb, location))
+    return sorted(detections, key=_sort_key)
+
+
+def detect_from_uses(
+    uses: Iterable[UsePath], kb: KnowledgeBase, location: str | None = None
+) -> list[Detection]:
     """Détection N2 : les algorithmes désignés par les chemins importés.
 
+    `location` est le fichier d'où viennent les `uses`, recopié dans chaque détection.
     Une détection par couple (algorithme, chemin), triées par algorithme puis chemin. Un chemin
     qui ne correspond à aucun symbole connu ne produit rien : un trait générique comme
     `sha2::Digest` ou un joker `rsa::*` ne dit pas quel algorithme est utilisé.
@@ -141,9 +163,16 @@ def detect_from_uses(uses: Iterable[UsePath], kb: KnowledgeBase) -> list[Detecti
             continue
         confidence = round(1 / len(symbol.algorithms), 2)
         for algorithm in symbol.algorithms:
-            detections.append(Detection(algorithm, Level.N2, confidence, use.path))
+            detections.append(
+                Detection(algorithm, Level.N2, confidence, use.path, location, use.line)
+            )
 
-    return sorted(detections, key=lambda d: (d.algorithm, d.source))
+    return sorted(detections, key=_sort_key)
+
+
+def _sort_key(detection: Detection) -> tuple[str, str, str, int]:
+    """Algorithme, puis chemin, puis emplacement : un ordre stable pour des sorties stables."""
+    return (detection.algorithm, detection.source, detection.location or "", detection.line or 0)
 
 
 def _matching_symbol(crate: Crate, relative_path: str) -> Symbol | None:
