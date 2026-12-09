@@ -24,7 +24,24 @@ sans toucher au détecteur.
 - name: rsa
   kind: dedicated            # dedicated (un algorithme ou une famille) ou toolkit
   algorithms: [rsa-signature, rsa-encryption]
+  symbols:                   # facultatif : détection N2 dans le code source
+    pkcs1v15::SigningKey: [rsa-signature]
+    pss: [rsa-signature]     # un module couvre tout ce qui est rangé dessous
+    RsaPrivateKey: [rsa-signature, rsa-encryption]   # ambigu : confiance 1/2
 ```
+
+### Symboles (N2)
+
+Chaque clé de `symbols` est un chemin **relatif à la racine de la crate**, comparé segment par
+segment aux chemins importés par `use` (crate `aes-gcm` → `aes_gcm::…` dans le code) :
+
+- un motif couvre aussi tout ce qui est rangé dessous (`pss` couvre `pss::SigningKey`) ;
+- le joker `*` est permis dans un segment (`signature::ECDSA_*`), sans déborder sur le suivant ;
+- le premier motif qui correspond, dans l'ordre du fichier, l'emporte ;
+- un symbole ne peut citer qu'un algorithme listé dans les `algorithms` de sa crate ;
+- on ne met **pas** de symbole sur ce qui ne désigne aucun algorithme précis (traits génériques
+  comme `Digest`, module racine d'une boîte à outils) : mieux vaut rater une détection N2 que
+  produire un faux positif.
 
 ## Règles
 

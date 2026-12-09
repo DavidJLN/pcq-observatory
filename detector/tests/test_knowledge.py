@@ -22,6 +22,7 @@ from pqcobs.knowledge import (
     KnowledgeBase,
     KnowledgeError,
     Primitive,
+    Symbol,
     load_knowledge,
 )
 
@@ -201,4 +202,64 @@ def test_rejects_crate_referencing_unknown_algorithm(tmp_path: Path) -> None:
     crates = VALID_CRATES.replace("[ml-kem-768]", "[ml-kem-1024]")
 
     with pytest.raises(KnowledgeError, match="ml-kem-1024"):
+        load_knowledge(write_knowledge(tmp_path, crates=crates))
+
+
+# --- Symboles (N2) ---------------------------------------------------------------------------
+# `symbols` relie un chemin du code (relatif à la racine de la crate) aux algorithmes qu'il
+# désigne. C'est ce qui permet à N2 d'être plus précis que N1 : `rsa::pkcs1v15::SigningKey`
+# désigne la signature RSA, pas le chiffrement. Champ facultatif : une crate sans symboles
+# n'est détectée qu'au niveau N1.
+
+CRATES_WITH_SYMBOLS = VALID_CRATES.replace(
+    "  algorithms: [rsa-signature, rsa-encryption]\n",
+    # Pas de `dedent` ici : il retirerait aussi l'indentation de deux espaces que YAML exige
+    # sous l'entrée `- name: rsa`.
+    "  algorithms: [rsa-signature, rsa-encryption]\n"
+    "  symbols:\n"
+    "    pkcs1v15::SigningKey: [rsa-signature]\n"
+    "    Oaep: [rsa-encryption]\n"
+    "    RsaPrivateKey: [rsa-signature, rsa-encryption]\n",
+)
+
+
+def test_symbols_are_optional(tmp_path: Path) -> None:
+    kb = load_knowledge(write_knowledge(tmp_path))
+
+    assert kb.crates["rsa"].symbols == ()
+
+
+def test_loads_symbols_in_file_order(tmp_path: Path) -> None:
+    kb = load_knowledge(write_knowledge(tmp_path, crates=CRATES_WITH_SYMBOLS))
+
+    assert kb.crates["rsa"].symbols == (
+        Symbol("pkcs1v15::SigningKey", ("rsa-signature",)),
+        Symbol("Oaep", ("rsa-encryption",)),
+        Symbol("RsaPrivateKey", ("rsa-signature", "rsa-encryption")),
+    )
+
+
+def test_rejects_symbol_without_algorithms(tmp_path: Path) -> None:
+    crates = CRATES_WITH_SYMBOLS.replace("Oaep: [rsa-encryption]", "Oaep: []")
+
+    with pytest.raises(KnowledgeError, match="Oaep"):
+        load_knowledge(write_knowledge(tmp_path, crates=crates))
+
+
+def test_rejects_symbol_algorithm_not_provided_by_the_crate(tmp_path: Path) -> None:
+    # Plus strict qu'une simple référence au catalogue : `ml-kem-768` existe bien, mais la crate
+    # `rsa` ne le fournit pas. Un symbole ne peut désigner qu'un algorithme de sa propre crate,
+    # ce qui garde N1 et N2 cohérents (N2 affine N1, il ne le contredit pas).
+    crates = CRATES_WITH_SYMBOLS.replace("Oaep: [rsa-encryption]", "Oaep: [ml-kem-768]")
+
+    with pytest.raises(KnowledgeError, match="ml-kem-768"):
+        load_knowledge(write_knowledge(tmp_path, crates=crates))
+
+
+def test_rejects_symbols_that_are_not_a_mapping(tmp_path: Path) -> None:
+    crates = VALID_CRATES.replace(
+        "  algorithms: [ml-kem-768]\n", "  algorithms: [ml-kem-768]\n  symbols: [MlKem768]\n"
+    )
+
+    with pytest.raises(KnowledgeError, match="symbols"):
         load_knowledge(write_knowledge(tmp_path, crates=crates))

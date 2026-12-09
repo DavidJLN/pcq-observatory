@@ -11,7 +11,9 @@ base sont rendus tels quels. Le filtrage est l'étape suivante.
 from pathlib import Path
 from textwrap import dedent
 
-from pqcobs.source import UsePath, extract_uses
+from pqcobs.detection import Level
+from pqcobs.knowledge import Crate, CrateKind, KnowledgeBase, Symbol
+from pqcobs.source import UsePath, detect_from_uses, extract_uses
 
 
 def uses(code: str) -> list[tuple[str, int]]:
@@ -131,4 +133,116 @@ def test_demo_signer() -> None:
         ("rsa::PrivateKey", 7),
         ("rsa::PublicKey", 7),
         ("sha2::Sha256", 8),
+    ]
+
+
+# --- Étape 2 : des chemins `use` aux algorithmes ---------------------------------------------
+# `detect_from_uses` cherche chaque chemin dans les `symbols` de la base de connaissances. Ces
+# tests utilisent une petite base fabriquée, pour montrer chaque règle isolément ; le contenu
+# réel des symboles est vérifié par la mesure sur le corpus.
+
+KB = KnowledgeBase(
+    algorithms={},  # le détecteur ne lit que les crates
+    crates={
+        "rsa": Crate(
+            name="rsa",
+            kind=CrateKind.DEDICATED,
+            algorithms=("rsa-signature", "rsa-encryption"),
+            symbols=(
+                Symbol("pkcs1v15::SigningKey", ("rsa-signature",)),
+                Symbol("pss", ("rsa-signature",)),
+                Symbol("RsaPrivateKey", ("rsa-signature", "rsa-encryption")),
+            ),
+        ),
+        "aes-gcm": Crate(
+            name="aes-gcm",
+            kind=CrateKind.DEDICATED,
+            algorithms=("aes-128-gcm", "aes-256-gcm"),
+            symbols=(Symbol("Aes256Gcm", ("aes-256-gcm",)),),
+        ),
+        "ring": Crate(
+            name="ring",
+            kind=CrateKind.TOOLKIT,
+            algorithms=("ecdsa", "ed25519"),
+            symbols=(
+                Symbol("signature::ECDSA_*", ("ecdsa",)),
+                Symbol("signature::Ed25519KeyPair", ("ed25519",)),
+            ),
+        ),
+        "sha2": Crate(name="sha2", kind=CrateKind.DEDICATED, algorithms=("sha-256",)),
+    },
+)
+
+
+def detect(*paths: str) -> list[tuple[str, float, str]]:
+    """Raccourci : (algorithme, confiance, source) de chaque détection N2."""
+    found = detect_from_uses([UsePath(path, 1) for path in paths], KB)
+    assert all(d.level is Level.N2 for d in found)
+    return [(d.algorithm, d.confidence, d.source) for d in found]
+
+
+def test_exact_symbol() -> None:
+    assert detect("rsa::pkcs1v15::SigningKey") == [
+        ("rsa-signature", 1.0, "rsa::pkcs1v15::SigningKey")
+    ]
+
+
+def test_symbol_covers_what_is_below_it() -> None:
+    # `pss` est un module : tout ce qui y est rangé relève de la signature RSA-PSS.
+    assert detect("rsa::pss::SigningKey", "rsa::pss") == [
+        ("rsa-signature", 1.0, "rsa::pss"),
+        ("rsa-signature", 1.0, "rsa::pss::SigningKey"),
+    ]
+
+
+def test_symbol_does_not_match_a_longer_name() -> None:
+    # La couverture se fait par segments de chemin, pas par préfixe de texte.
+    assert detect("rsa::pssx", "aes_gcm::Aes256GcmSiv") == []
+
+
+def test_ambiguous_symbol_splits_confidence() -> None:
+    # Même règle que N1 (1/n) : la clé privée RSA sert à signer ou à déchiffrer.
+    assert detect("rsa::RsaPrivateKey") == [
+        ("rsa-encryption", 0.5, "rsa::RsaPrivateKey"),
+        ("rsa-signature", 0.5, "rsa::RsaPrivateKey"),
+    ]
+
+
+def test_hyphen_in_crate_name_becomes_underscore() -> None:
+    # Cargo accepte `aes-gcm` comme nom de crate, mais un identifiant Rust ne peut pas contenir
+    # de tiret : dans le code, la crate s'appelle `aes_gcm`.
+    assert detect("aes_gcm::Aes256Gcm") == [("aes-256-gcm", 1.0, "aes_gcm::Aes256Gcm")]
+
+
+def test_wildcard_in_pattern() -> None:
+    assert detect(
+        "ring::signature::ECDSA_P256_SHA256_ASN1_SIGNING",
+        "ring::signature::Ed25519KeyPair",
+    ) == [
+        ("ecdsa", 1.0, "ring::signature::ECDSA_P256_SHA256_ASN1_SIGNING"),
+        ("ed25519", 1.0, "ring::signature::Ed25519KeyPair"),
+    ]
+
+
+def test_path_without_matching_symbol_is_ignored() -> None:
+    # Un trait générique (`Digest`), le module parent seul ou un joker d'import ne disent pas
+    # quel algorithme est utilisé : on préfère ne rien détecter (le faux positif est le risque
+    # principal du projet).
+    assert detect("rsa::traits::PublicKeyParts", "ring::signature", "rsa::*") == []
+
+
+def test_crate_without_symbols_is_ignored() -> None:
+    # `sha2` n'a pas (encore) de symboles : il n'est détecté qu'au niveau N1.
+    assert detect("sha2::Sha256") == []
+
+
+def test_unknown_crates_and_local_paths_are_ignored() -> None:
+    assert detect("std::collections::HashMap", "crate::rsa::SigningKey", "serde::Serialize") == []
+
+
+def test_sorted_by_algorithm_then_source() -> None:
+    assert detect("rsa::pss::VerifyingKey", "aes_gcm::Aes256Gcm", "rsa::pkcs1v15::SigningKey") == [
+        ("aes-256-gcm", 1.0, "aes_gcm::Aes256Gcm"),
+        ("rsa-signature", 1.0, "rsa::pkcs1v15::SigningKey"),
+        ("rsa-signature", 1.0, "rsa::pss::VerifyingKey"),
     ]

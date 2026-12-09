@@ -93,12 +93,28 @@ class Algorithm:
 
 
 @dataclass(frozen=True)
+class Symbol:
+    """Un chemin du code d'une crate et les algorithmes qu'il désigne (détection N2).
+
+    `pattern` est relatif à la racine de la crate (`pkcs1v15::SigningKey` pour la crate `rsa`)
+    et peut contenir le joker `*` (`signature::ECDSA_*`). Il couvre aussi tout ce qui est
+    rangé dessous : `pkcs1v15` couvre `pkcs1v15::SigningKey`.
+    """
+
+    pattern: str
+    algorithms: tuple[str, ...]
+
+
+@dataclass(frozen=True)
 class Crate:
     """Une crate et les algorithmes qu'elle implémente (identifiants du catalogue)."""
 
     name: str
     kind: CrateKind
     algorithms: tuple[str, ...]
+    # Tuple plutôt que dictionnaire : un dictionnaire n'est pas hachable, ce qui casserait
+    # l'immuabilité de `frozen=True`. L'ordre du fichier est conservé.
+    symbols: tuple[Symbol, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -180,17 +196,45 @@ def _parse_crate(entry: dict[str, Any]) -> Crate:
     name = _require_str(entry, "name", context="crate")
     context = f"crate {name!r}"
 
-    algorithm_ids = entry.get("algorithms")
-    if not isinstance(algorithm_ids, list) or not algorithm_ids:
-        raise KnowledgeError(f"{context} : `algorithms` doit être une liste non vide")
-    if not all(isinstance(algorithm_id, str) for algorithm_id in algorithm_ids):
-        raise KnowledgeError(f"{context} : `algorithms` ne doit contenir que des identifiants")
-
+    algorithm_ids = _parse_id_list(entry.get("algorithms"), context=f"{context}, `algorithms`")
     return Crate(
         name=name,
         kind=_parse_enum(CrateKind, entry, "kind", context=context),
-        algorithms=tuple(algorithm_ids),
+        algorithms=algorithm_ids,
+        symbols=_parse_symbols(entry.get("symbols", {}), algorithm_ids, context=context),
     )
+
+
+def _parse_symbols(
+    raw: Any, crate_algorithms: tuple[str, ...], *, context: str
+) -> tuple[Symbol, ...]:
+    if not isinstance(raw, dict):
+        raise KnowledgeError(f"{context} : `symbols` doit associer des chemins à des algorithmes")
+
+    symbols = []
+    for pattern, raw_ids in raw.items():
+        symbol_context = f"{context}, symbole {pattern!r}"
+        algorithm_ids = _parse_id_list(raw_ids, context=symbol_context)
+        # Un symbole ne désigne qu'un algorithme que sa crate fournit : N2 affine N1 sans le
+        # contredire. Comme `algorithms` est lui-même vérifié contre le catalogue, cette règle
+        # garantit aussi que le symbole ne cite que des algorithmes existants.
+        for algorithm_id in algorithm_ids:
+            if algorithm_id not in crate_algorithms:
+                raise KnowledgeError(
+                    f"{symbol_context} : algorithme {algorithm_id!r} absent des `algorithms` "
+                    "de la crate"
+                )
+        symbols.append(Symbol(str(pattern), algorithm_ids))
+    return tuple(symbols)
+
+
+def _parse_id_list(raw: Any, *, context: str) -> tuple[str, ...]:
+    """Une liste non vide d'identifiants d'algorithmes."""
+    if not isinstance(raw, list) or not raw:
+        raise KnowledgeError(f"{context} : il faut une liste non vide d'algorithmes")
+    if not all(isinstance(algorithm_id, str) for algorithm_id in raw):
+        raise KnowledgeError(f"{context} : la liste ne doit contenir que des identifiants")
+    return tuple(raw)
 
 
 def _require_str(entry: dict[str, Any], field: str, *, context: str) -> str:

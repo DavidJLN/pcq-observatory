@@ -7,14 +7,26 @@ et il sait déplier les groupes imbriqués. Il tolère aussi les erreurs de synt
 illisible du fichier ne fait pas perdre le reste.
 
 Étape 1 : extraire les chemins importés par `use`, avec leur ligne.
-Limite connue, traitée plus tard : un `use` sous `#[cfg(test)]` ou `#[cfg(feature = "…")]` est
-extrait comme les autres, même s'il n'est pas compilé par défaut.
+Étape 2 : relier ces chemins aux algorithmes, via les `symbols` de la base de connaissances.
+
+Limites connues, traitées plus tard :
+- un `use` sous `#[cfg(test)]` ou `#[cfg(feature = "…")]` est extrait comme les autres, même
+  s'il n'est pas compilé par défaut ;
+- seuls les `use` sont lus : un chemin écrit en entier dans le code
+  (`ring::signature::Ed25519KeyPair::generate_pkcs8(…)`) ou un module importé puis utilisé
+  (`use ring::signature;` puis `signature::ECDSA_…`) échappe encore à la détection ;
+- une dépendance renommée dans Cargo.toml (`package = "…"`) n'est pas reconnue sous son alias.
 """
 
+from collections.abc import Iterable
 from dataclasses import dataclass
+from fnmatch import fnmatchcase
 
 import tree_sitter_rust
 from tree_sitter import Language, Node, Parser
+
+from pqcobs.detection import Detection, Level
+from pqcobs.knowledge import Crate, KnowledgeBase, Symbol
 
 # La grammaire Rust, compilée en C et livrée par le paquet `tree-sitter-rust`. Chargée une
 # seule fois, au premier import du module.
@@ -98,3 +110,52 @@ def _join(prefix: str, path: str) -> str:
 def _line(node: Node) -> int:
     # tree-sitter compte les lignes à partir de 0 ; les éditeurs et le CBOM, à partir de 1.
     return node.start_point.row + 1
+
+
+# --- Étape 2 : des chemins aux algorithmes ---------------------------------------------------
+
+
+def detect_from_uses(uses: Iterable[UsePath], kb: KnowledgeBase) -> list[Detection]:
+    """Détection N2 : les algorithmes désignés par les chemins importés.
+
+    Une détection par couple (algorithme, chemin), triées par algorithme puis chemin. Un chemin
+    qui ne correspond à aucun symbole connu ne produit rien : un trait générique comme
+    `sha2::Digest` ou un joker `rsa::*` ne dit pas quel algorithme est utilisé.
+
+    Confiance = 1 / nombre d'algorithmes désignés par le symbole, comme pour N1 : un symbole
+    précis (`Aes256Gcm`) vaut 1, un symbole ambigu (`RsaPrivateKey` : signer ou déchiffrer)
+    vaut 0,5.
+    """
+    # Dans le code Rust, une crate s'appelle par son nom Cargo, tirets remplacés par des
+    # soulignés : un identifiant Rust ne peut pas contenir de tiret (`aes-gcm` → `aes_gcm`).
+    crates_by_rust_name = {name.replace("-", "_"): crate for name, crate in kb.crates.items()}
+
+    detections = []
+    for use in uses:
+        root, _, relative = use.path.partition("::")
+        crate = crates_by_rust_name.get(root)
+        if crate is None or not relative:
+            continue
+        symbol = _matching_symbol(crate, relative)
+        if symbol is None:
+            continue
+        confidence = round(1 / len(symbol.algorithms), 2)
+        for algorithm in symbol.algorithms:
+            detections.append(Detection(algorithm, Level.N2, confidence, use.path))
+
+    return sorted(detections, key=lambda d: (d.algorithm, d.source))
+
+
+def _matching_symbol(crate: Crate, relative_path: str) -> Symbol | None:
+    """Le premier symbole de la crate (ordre du fichier) qui couvre `relative_path`."""
+    segments = relative_path.split("::")
+    for symbol in crate.symbols:
+        pattern = symbol.pattern.split("::")
+        # Comparaison segment par segment : le motif couvre le chemin s'il en est un début.
+        # Ainsi `pss` couvre `pss::SigningKey` mais pas `pssx`, et le joker `*` d'un motif
+        # ne déborde jamais sur le segment suivant. `fnmatchcase` respecte la casse, comme Rust.
+        if len(pattern) <= len(segments) and all(
+            fnmatchcase(segment, part) for segment, part in zip(segments, pattern, strict=False)
+        ):
+            return symbol
+    return None
