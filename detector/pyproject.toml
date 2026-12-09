@@ -35,16 +35,19 @@ testpaths = ["tests"]
 # Outillage de mesure (chargeur du corpus…) importable par les tests. Chemin relatif au dossier
 # de ce fichier. Le déclarer ici évite de dépendre du mode d'import implicite de pytest.
 pythonpath = ["tests/support"]
+# Les tests marqués `corpus` téléchargent les crates du corpus (réseau au premier passage) :
+# exclus par défaut pour garder `pytest` rapide, lancés par `pytest -m corpus` (et en CI).
+# Un `-m` passé en ligne de commande remplace celui-ci : c'est le dernier qui compte.
+markers = ["corpus: mesure du détecteur sur le corpus étiqueté (télécharge les crates)"]
+addopts = ["-m", "not corpus"]
 
 [tool.ruff]
 line-length = 100
 target-version = "py312"
+# Dossiers de notre propre code : ruff y reconnaît les modules « maison » (pqcobs, et
+# l'outillage de mesure de tests/support/) et les range à part des bibliothèques tierces.
+src = ["src", "tests/support"]
 
 [tool.ruff.lint]
 # E/F : erreurs de base, I : tri des imports, UP : syntaxe Python moderne, B : bugs fréquents.
 select = ["E", "F", "I", "UP", "B"]
-
-[tool.ruff.lint.isort]
-# Sans cette ligne, ruff prend `corpus_labels` pour une bibliothèque tierce et le range à côté
-# de `pytest` ; c'est notre code, il va avec `pqcobs`.
-known-first-party = ["pqcobs", "corpus_labels"]

@@ -20,3 +20,7 @@ jobs:
         run: ruff check detector && ruff format --check detector
       - name: Tests
         run: pytest detector
+      # Recalcule précision et rappel sur le corpus (télécharge les crates depuis crates.io)
+      # et vérifie que les chiffres publiés dans detector/tests/corpus/RESULTS.md sont à jour.
+      - name: Mesure sur le corpus
+        run: pytest detector -m corpus
