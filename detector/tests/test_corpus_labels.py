@@ -311,3 +311,10 @@ def test_real_corpus_loads(kb: KnowledgeBase) -> None:
     labels = load_corpus(CORPUS_DIR, kb)
 
     assert labels, "le corpus doit contenir au moins une étiquette"
+
+
+def test_real_corpus_covers_every_category(kb: KnowledgeBase) -> None:
+    # Un corpus sans pièges ni crates sans crypto ne mesurerait pas la précision.
+    labels = load_corpus(CORPUS_DIR, kb)
+
+    assert {label.category for label in labels} == set(Category)

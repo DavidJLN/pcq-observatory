@@ -1,0 +1,22 @@
+crate: totp-rs
+version: 6.0.0
+checksum: 49d0f9b7aa5def86d3a8d8ba926fe8c1990924dd715d2b5fc54a4aa3788c11c1
+category: crypto-user
+labeled_on: 2026-12-09
+used:
+  - algorithm: hmac
+    evidence: src/algorithm.rs:112 — Algorithm::hash::<HmacSha1>(key, counter)
+  - algorithm: sha-1
+    evidence: src/algorithm.rs:8 — type HmacSha1 = hmac::Hmac<sha1::Sha1>
+  - algorithm: sha-256
+    evidence: src/algorithm.rs:9 — type HmacSha256 = hmac::Hmac<sha2::Sha256>
+  - algorithm: sha-512
+    evidence: src/algorithm.rs:10 — type HmacSha512 = hmac::Hmac<sha2::Sha512>
+notes: >
+  Codes à usage unique TOTP / HOTP (RFC 6238 / 4226). Features par défaut : std, migration.
+  Les trois variantes HMAC sont compilées ; l'utilisateur choisit l'une d'elles à l'exécution
+  (enum Algorithm), mais c'est le code de la crate qui les nomme et les appelle
+  (src/algorithm.rs:112-114) : elles comptent donc comme utilisées (règle 4). La variante
+  Steam (feature `steam`) est hors périmètre. Piège N1 : sha2 fournit six variantes, deux
+  servent. À noter pour les rapports : SHA-1 est classé classically-broken, mais HMAC-SHA1
+  n'est pas cassé en tant que MAC.

@@ -57,9 +57,12 @@ Ces règles définissent ce que « utiliser un algorithme » veut dire. Elles s'
    dans `notes`).
 3. **Code livré seulement.** On lit `src/` et le `build.rs` éventuel. Les dossiers `tests/`,
    `examples/` et `benches/` ne comptent pas : ils ne sont pas compilés chez l'utilisateur.
-4. **Usage direct.** Un algorithme compte s'il est appelé par le code de la crate elle-même, ou
-   s'il est implémenté par elle. Ce qu'une dépendance utilise en interne relève du niveau N3
-   (transitif) et n'est pas étiqueté ici.
+4. **Usage direct.** Un algorithme compte s'il est implémenté par la crate, ou **choisi par son
+   code** : appelé, ou nommé comme paramètre d'une API générique (`SigningKey::<Sha256>`,
+   `type Kem = hpke::kem::XWing`), même si une autre crate l'implémente. Ne comptent pas :
+   - ce qu'une dépendance choisit en interne (niveau N3, transitif) ;
+   - ce que l'application fournit à l'exécution (moteur cryptographique installé par
+     l'utilisateur, comme le `CryptoProvider` de `jsonwebtoken`).
 5. **Vocabulaire de la base de connaissances.** On n'étiquette que des identifiants de
    `algorithms.yaml`. Un algorithme absent du catalogue (Poly1305 seul, RIPEMD-160…) va dans
    `notes`. Le chargeur refuse tout identifiant inconnu.

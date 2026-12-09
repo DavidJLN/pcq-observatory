@@ -1,0 +1,32 @@
+crate: age
+version: 0.13.0
+checksum: 95f35d5e320f07d2c0119da5394661991ec1044b79501ba52df3605b3da22b28
+category: crypto-user
+labeled_on: 2026-12-09
+used:
+  - algorithm: x-wing
+    evidence: src/native/pq.rs:30 — type Kem = hpke::kem::XWingRejectNonContrib
+  - algorithm: mlkem768-p256
+    evidence: src/native/tagpq.rs:23 — type Kem = hpke::kem::MlKem768P256
+  - algorithm: ecdh
+    evidence: src/native/tag.rs:30 — type Kem = hpke::kem::DhP256HkdfSha256 (DHKEM sur P-256)
+  - algorithm: x25519
+    evidence: src/native/x25519.rs:138 — self.0.diffie_hellman(&epk)
+  - algorithm: chacha20-poly1305
+    evidence: src/primitives/stream.rs:97 — ChaCha20Poly1305::new(…), chiffrement du contenu
+  - algorithm: hmac
+    evidence: src/primitives.rs:26 — Hmac<Sha256>, authentification de l'en-tête
+  - algorithm: sha-256
+    evidence: src/native.rs:27 — Hkdf::<Sha256>::extract(…)
+  - algorithm: hkdf
+    evidence: src/native.rs:27 — Hkdf::<Sha256>::extract(…)
+  - algorithm: scrypt
+    evidence: src/primitives.rs:69 — ScryptParams::new(log_n, 8, 1), destinataires par phrase de passe
+notes: >
+  Features par défaut : legacy, qui active legacy-decrypt ; les modules src/native/tag.rs
+  (P-256) et src/native/x25519.rs sont donc compilés. Hors périmètre : les clés SSH (feature
+  `ssh` : rsa, aes, aes-gcm, blowfish, bcrypt-pbkdf, curve25519-dalek), les plugins.
+  Les KEM hybrides sont implémentés par la crate hpke, mais choisis par age (règle 4).
+  AEAD et KDF de HPKE sont fixés dans age-core (hpke_seal / hpke_open) : niveau N3.
+  Pièges N1 : sha3, salsa20 et ml-kem sont des dépendances non optionnelles que src/
+  n'appelle jamais directement (ml-kem sert à hpke, en interne).
