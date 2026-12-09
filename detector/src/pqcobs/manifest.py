@@ -1,0 +1,131 @@
+"""Lecture d'un manifeste Cargo (`Cargo.toml`) : quelles crates sont réellement compilées.
+
+C'est la première brique du niveau N1. Lire la liste brute des dépendances ne suffit pas : le
+corpus montre que c'est la première source de faux positifs.
+- `jsonwebtoken` déclare `rsa`, `p256`, `aws-lc-rs`… mais toutes sont optionnelles, et aucune
+  feature par défaut ne les active ;
+- `ed25519-dalek` liste `blake2` et `sha3`, mais seulement en dev-dependencies (pour ses tests).
+
+On applique donc les règles d'étiquetage du corpus (voir `tests/corpus/README.md`) :
+features par défaut seulement, code livré seulement.
+
+Limite assumée : on ne lit que le manifeste de la crate. Les features qu'elle active chez ses
+dépendances (`sha2/asm`) et ce que ses dépendances utilisent elles-mêmes relèvent du niveau N3.
+"""
+
+import tomllib
+from pathlib import Path
+from typing import Any
+
+
+class ManifestError(ValueError):
+    """Le manifeste est absent ou illisible. Le message nomme le fichier."""
+
+
+def read_dependencies(manifest: Path) -> list[str]:
+    """Noms des crates compilées avec la crate de `manifest` (features par défaut), triés.
+
+    Ce sont des noms de paquets crates.io : un alias (`sha = { package = "sha2" }`) est résolu.
+    """
+    data = _read_toml(manifest)
+
+    # alias → (nom du paquet, optionnelle ?). L'alias est le nom de la clé dans le manifeste :
+    # c'est par lui que le code (`use sha::…`) et les features (`dep:sha`) désignent la crate.
+    dependencies: dict[str, tuple[str, bool]] = {}
+    for table in _dependency_tables(data):
+        for alias, spec in table.items():
+            package, optional = _parse_spec(alias, spec)
+            if alias in dependencies:
+                # Listée deux fois (par ex. générale et propre à une plateforme) : elle est
+                # optionnelle seulement si elle l'est partout.
+                optional = optional and dependencies[alias][1]
+            dependencies[alias] = (package, optional)
+
+    optional_aliases = {alias for alias, (_, optional) in dependencies.items() if optional}
+    activated = _activated_optional_dependencies(data.get("features", {}), optional_aliases)
+
+    return sorted(
+        {
+            package
+            for alias, (package, optional) in dependencies.items()
+            if not optional or alias in activated
+        }
+    )
+
+
+def _read_toml(manifest: Path) -> dict[str, Any]:
+    try:
+        # tomllib exige un fichier ouvert en binaire : TOML impose l'UTF-8, c'est lui qui décode.
+        with manifest.open("rb") as file:
+            return tomllib.load(file)
+    except FileNotFoundError:
+        raise ManifestError(f"{manifest} : fichier introuvable") from None
+    except tomllib.TOMLDecodeError as error:
+        raise ManifestError(f"{manifest} : TOML invalide ({error})") from None
+
+
+def _dependency_tables(data: dict[str, Any]) -> list[dict[str, Any]]:
+    """Les tables de dépendances livrées : générale et propres à une plateforme.
+
+    Les sections `[target.'cfg(unix)'.dependencies]` sont gardées : la dépendance est compilée
+    sur au moins une plateforme. `dev-dependencies` et `build-dependencies` sont ignorées.
+    """
+    tables = [data.get("dependencies", {})]
+    for target in data.get("target", {}).values():
+        tables.append(target.get("dependencies", {}))
+    return tables
+
+
+def _parse_spec(alias: str, spec: Any) -> tuple[str, bool]:
+    """(nom du paquet, optionnelle ?) d'une entrée de dépendance.
+
+    Une entrée est soit une chaîne de version (`rsa = "0.10"`), soit une table
+    (`rsa = { version = "0.10", optional = true, package = "…" }`).
+    """
+    if isinstance(spec, dict):
+        return spec.get("package", alias), bool(spec.get("optional", False))
+    return alias, False
+
+
+def _activated_optional_dependencies(
+    features: dict[str, list[str]], optional_aliases: set[str]
+) -> set[str]:
+    """Alias des dépendances optionnelles activées, en partant de la feature `default`.
+
+    Parcours de graphe : chaque feature active d'autres features ou des dépendances. Une pile
+    (les features à visiter) et un ensemble (celles déjà vues, pour ne pas boucler sur un cycle).
+    """
+    # Feature implicite : une dépendance optionnelle jamais citée sous la forme `dep:x` crée
+    # automatiquement une feature `x` qui l'active (comportement de Cargo, pour la compatibilité
+    # avec les manifestes écrits avant Rust 1.60 et la syntaxe `dep:`).
+    explicit = {
+        item.removeprefix("dep:")
+        for items in features.values()
+        for item in items
+        if item.startswith("dep:")
+    }
+    implicit_features = optional_aliases - explicit
+
+    activated: set[str] = set()
+    to_visit = ["default"] if "default" in features else []
+    visited: set[str] = set()
+    while to_visit:
+        feature = to_visit.pop()
+        if feature in visited:
+            continue
+        visited.add(feature)
+
+        if feature in implicit_features:
+            activated.add(feature)
+
+        for item in features.get(feature, []):
+            if item.startswith("dep:"):  # "dep:x" : active x
+                activated.add(item.removeprefix("dep:"))
+            elif "/" in item:  # "x/feat" active x ; "x?/feat" (dépendance faible) non
+                dependency = item.split("/", 1)[0]
+                if not dependency.endswith("?"):
+                    activated.add(dependency)
+            else:  # une autre feature de la crate
+                to_visit.append(item)
+
+    return activated & optional_aliases
