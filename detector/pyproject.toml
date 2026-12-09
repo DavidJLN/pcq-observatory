@@ -32,6 +32,9 @@ dev = [
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Outillage de mesure (chargeur du corpus…) importable par les tests. Chemin relatif au dossier
+# de ce fichier. Le déclarer ici évite de dépendre du mode d'import implicite de pytest.
+pythonpath = ["tests/support"]
 
 [tool.ruff]
 line-length = 100
@@ -40,3 +43,8 @@ target-version = "py312"
 [tool.ruff.lint]
 # E/F : erreurs de base, I : tri des imports, UP : syntaxe Python moderne, B : bugs fréquents.
 select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.isort]
+# Sans cette ligne, ruff prend `corpus_labels` pour une bibliothèque tierce et le range à côté
+# de `pytest` ; c'est notre code, il va avec `pqcobs`.
+known-first-party = ["pqcobs", "corpus_labels"]
