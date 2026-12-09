@@ -93,3 +93,12 @@ Ces règles définissent ce que « utiliser un algorithme » veut dire. Elles s'
 - **Second piège « crypto optionnelle »**, par exemple `cookie` (aucune feature par défaut ;
   signature et chiffrement derrière les features `signed` et `private`).
 - **Implémentation TLS ou SSH** (`rustls`, `russh`) : beaucoup d'algorithmes négociables.
+
+## Vérifications en attente
+
+À reprendre quand le corpus aura grossi (quelques dizaines de crates) :
+
+- **Calibration de la confiance N1** (règle 1/n) : les détections à 0,5 sont-elles justes une
+  fois sur deux ? Si non, envisager un facteur d'usage (dépendre n'est pas utiliser).
+- **Crate `scrypt` absente de la base de connaissances** : `age` en dépend, d'où un faux
+  négatif N1 (scrypt n'est fourni que par `openssl` dans la base).

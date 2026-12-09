@@ -18,6 +18,10 @@ dependencies = [
     # Lecture de la base de connaissances (phase 0). La bibliothèque standard lit le TOML,
     # pas le YAML.
     "PyYAML>=6",
+    # Analyse syntaxique du code Rust (phase 1, niveau N2). tree-sitter est le moteur (écrit en
+    # C, livré compilé) ; la grammaire de chaque langage est un paquet à part.
+    "tree-sitter>=0.25",
+    "tree-sitter-rust>=0.24",
 ]
 
 [project.optional-dependencies]
