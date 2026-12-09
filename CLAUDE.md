@@ -116,8 +116,8 @@ ruff format --check detector   # vérification du formatage, comme en CI
 
 | Phase | Contenu | État |
 |---|---|---|
-| 0 | Cadrage : base de connaissances (~30 crates), schéma CBOM, corpus de test | **à faire** |
-| 1 | Détecteur N1 + N2 + sortie CBOM + CLI (TDD) | à faire |
+| 0 | Cadrage : base de connaissances (~30 crates), schéma CBOM, corpus de test | terminé |
+| 1 | Détecteur N1 + N2 + sortie CBOM + CLI (TDD) | **en cours** |
 | 2 | Pipeline Dagster : dump crates.io, scan ~2 000 crates, incrémental | à faire |
 | 3 | Entrepôt dbt/DuckDB, tests de qualité, historique | à faire |
 | 4 | Dashboard + GitHub Action + publication PyPI | à faire |

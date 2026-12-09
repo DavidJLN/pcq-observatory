@@ -79,3 +79,17 @@ Ces règles définissent ce que « utiliser un algorithme » veut dire. Elles s'
 2. Télécharger l'archive de la version choisie, en vérifier le SHA-256, lire le code.
 3. Écrire `<crate>-<version>.yaml` en suivant les règles ci-dessus.
 4. `pytest detector` doit rester vert : le chargeur valide le format et les références.
+
+## Cas pas encore couverts
+
+À ajouter quand le détecteur concerné sera écrit (phase 1), comme test d'acceptation :
+
+- **Dépendance à une boîte à outils** (`ring`, `openssl`, `aws-lc-rs`) activée par défaut : le
+  cas où N1 doit baisser sa confiance.
+- **Utilisateur de RSA** : l'algorithme vulnérable le plus répandu, absent du corpus (seule la
+  fixture `demo-signer` l'utilise).
+- **Dépendance renommée** dans le manifeste (`nom = { package = "…" }`).
+- **Dépendance propre à une plateforme** (`[target.'cfg(…)'.dependencies]`).
+- **Second piège « crypto optionnelle »**, par exemple `cookie` (aucune feature par défaut ;
+  signature et chiffrement derrière les features `signed` et `private`).
+- **Implémentation TLS ou SSH** (`rustls`, `russh`) : beaucoup d'algorithmes négociables.
