@@ -1,0 +1,9 @@
+crate: regex
+version: 1.13.2
+checksum: 9807af0e638c12e753aa1b4e601791bf2a8f71274023c8bbeec12fc149950857
+category: no-crypto
+labeled_on: 2026-12-09
+used: []
+notes: >
+  Expressions régulières. Dépendances directes : aho-corasick, memchr, regex-automata,
+  regex-syntax ; aucune trace de cryptographie dans src/.

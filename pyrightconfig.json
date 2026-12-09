@@ -1,0 +1,16 @@
+// Configuration de pyright, l'analyseur de types utilisé par Pylance (VS Code).
+// Il ne lit pas la configuration de pytest : il faut lui redire ici où trouver nos modules.
+// Fichier à la racine du dépôt, car c'est là que l'éditeur le cherche.
+{
+  // Le venv du dépôt, où `pqcobs` est installé en mode éditable (`pip install -e`).
+  "venvPath": ".",
+  "venv": ".venv",
+  "executionEnvironments": [
+    {
+      // Pour les tests seulement : l'outillage de mesure de `tests/support/` est importable,
+      // comme le déclare `pythonpath` dans detector/pyproject.toml pour pytest.
+      "root": "detector/tests",
+      "extraPaths": ["detector/tests/support"]
+    }
+  ]
+}

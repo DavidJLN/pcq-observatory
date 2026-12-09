@@ -14,7 +14,15 @@ from textwrap import dedent
 
 import pytest
 
-from corpus_labels import Category, CorpusError, Label, Uncertain, Usage, load_corpus
+from corpus_labels import (
+    CORPUS_DIR,
+    Category,
+    CorpusError,
+    Label,
+    Uncertain,
+    Usage,
+    load_corpus,
+)
 from pqcobs.knowledge import KnowledgeBase, load_knowledge
 
 CHECKSUM = "a" * 64  # un SHA-256 s'écrit en 64 caractères hexadécimaux
@@ -45,7 +53,9 @@ def kb() -> KnowledgeBase:
     return load_knowledge()
 
 
-def write_label(directory: Path, content: str = VALID_LABEL, filename: str = "demo-1.2.3.yaml"):
+def write_label(
+    directory: Path, content: str = VALID_LABEL, filename: str = "demo-1.2.3.yaml"
+) -> Path:
     (directory / filename).write_text(content, encoding="utf-8")
     return directory
 
@@ -291,3 +301,13 @@ def test_error_message_names_the_faulty_file(tmp_path: Path, kb: KnowledgeBase) 
 
     with pytest.raises(CorpusError, match=r"demo-1\.2\.3\.yaml"):
         load_corpus(tmp_path, kb)
+
+
+# --- Le vrai corpus --------------------------------------------------------------------------
+
+
+def test_real_corpus_loads(kb: KnowledgeBase) -> None:
+    # Toutes les étiquettes de tests/corpus/ respectent le format et citent des algorithmes connus.
+    labels = load_corpus(CORPUS_DIR, kb)
+
+    assert labels, "le corpus doit contenir au moins une étiquette"

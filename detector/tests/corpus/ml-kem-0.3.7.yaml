@@ -1,0 +1,20 @@
+crate: ml-kem
+version: 0.3.7
+checksum: db23cb70644d33429056b818d723b97a1c4f830086d8240a6650c6e87331f7f1
+category: crypto-library
+labeled_on: 2026-12-09
+used:
+  - algorithm: ml-kem
+    evidence: src/lib.rs:159 — pub struct MlKem768 (aussi MlKem512 l.111, MlKem1024 l.206)
+  - algorithm: sha3-512
+    evidence: src/crypto.rs:9 — Sha3_512::new(), fonction G de FIPS 203
+  - algorithm: sha3-256
+    evidence: src/crypto.rs:24 — Sha3_256::new(), fonction H de FIPS 203
+  - algorithm: shake256
+    evidence: src/crypto.rs:36 — Shake256::default(), fonctions J et PRF de FIPS 203
+  - algorithm: shake128
+    evidence: src/crypto.rs:64 — Shake128::default(), XOF de FIPS 203
+notes: >
+  Features par défaut : alloc. SHAKE128/256 viennent de la crate `shake`, absente de la base
+  de connaissances : N1 ne peut pas les voir par elle. Piège N1 : la dépendance sha3 fournit
+  sept algorithmes, seuls SHA3-256 et SHA3-512 servent.

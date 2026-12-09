@@ -1,0 +1,11 @@
+crate: serde_json
+version: 1.0.157
+checksum: debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc
+category: no-crypto
+labeled_on: 2026-12-09
+used: []
+notes: >
+  Sérialisation JSON. Dépendances directes : foldhash, indexmap, itoa, memchr, serde_core,
+  zmij ; aucune n'est dans la base de connaissances. foldhash est un hachage non
+  cryptographique (tables de hachage), et il n'est activé que par la feature optionnelle
+  `preserve_order`.

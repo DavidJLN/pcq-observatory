@@ -1,0 +1,15 @@
+crate: jsonwebtoken
+version: 12.0.0
+checksum: f347a975eb5fa8f5c4eadce6c1152c11c326cf32cf839fb64ff12d5cb8f4ce8b
+category: false-positive-trap
+labeled_on: 2026-12-09
+used: []
+notes: >
+  Features par défaut : use_pem seulement. Les deux moteurs cryptographiques sont optionnels
+  (features `rust_crypto` et `aws_lc_rs`, src/crypto/mod.rs:18-23) : sans eux, aucune
+  implémentation n'est compilée. Signature, vérification et empreinte JWK passent par un
+  CryptoProvider installé à l'exécution par l'application (src/crypto/mod.rs:49, 67 ;
+  src/jwk.rs:662). Pièges : le Cargo.lock publié liste rsa, p256, p384, hmac, sha2,
+  ed25519-dalek et aws-lc-rs ; le code nomme RS256, ES256, EdDSA… (src/algorithms.rs) ; les
+  modules src/crypto/rust_crypto/ et src/crypto/aws_lc/ importent rsa, p256… mais ne sont pas
+  compilés par défaut.

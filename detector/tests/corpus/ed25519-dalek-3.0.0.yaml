@@ -1,0 +1,15 @@
+crate: ed25519-dalek
+version: 3.0.0
+checksum: 6ebaa1a2bf1290ab3bfe5a7b771d050ebffab2711c19a81691c683a5144a25de
+category: crypto-library
+labeled_on: 2026-12-09
+used:
+  - algorithm: ed25519
+    evidence: src/signing.rs:598 — impl Signer<Signature> for SigningKey
+  - algorithm: sha-512
+    evidence: src/signing.rs:608 — expanded.raw_sign::<Sha512>(…), SHA-512 imposé par Ed25519
+notes: >
+  Features par défaut : fast, zeroize. Hors périmètre : la vérification par lots (feature
+  `batch`, via keccak et strobe-rs), Ed25519ph et les contextes (feature `digest`), le module
+  `hazmat`. Piège N1 : la dépendance sha2 fournit six variantes de SHA-2, une seule sert.
+  La courbe elle-même vient de curve25519-dalek (absente de la base de connaissances).

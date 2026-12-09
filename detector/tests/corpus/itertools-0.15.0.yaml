@@ -1,0 +1,10 @@
+crate: itertools
+version: 0.15.0
+checksum: 8b4baf93f58d4425749ca49a51c50ebab072c5df6994d08fed93541c331481dc
+category: no-crypto
+labeled_on: 2026-12-09
+used: []
+notes: >
+  Adaptateurs d'itérateurs. Seule dépendance directe : either. Les mentions de « hash » dans
+  src/ concernent les tables de hachage de la bibliothèque standard (SipHash, non
+  cryptographique au sens de ce projet).
