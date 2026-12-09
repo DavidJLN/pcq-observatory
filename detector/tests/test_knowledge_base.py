@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from pqcobs.knowledge import Classification, CrateKind, load_knowledge
+from pqcobs.source import UsePath, detect_from_uses
 
 CYCLONEDX_SCHEMAS = Path(__file__).parent / "schemas" / "cyclonedx-1.7"
 
@@ -127,3 +128,82 @@ def test_every_algorithm_is_used_by_a_crate() -> None:
 
     used = {algorithm_id for crate in kb.crates.values() for algorithm_id in crate.algorithms}
     assert set(kb.algorithms) - used == set()
+
+
+# --- Symboles N2 -----------------------------------------------------------------------------
+# Chaque symbole a été relevé dans le code source de la crate, à la version notée dans
+# crates.yaml. Les cas témoins viennent de vrais `use` (fixture demo-signer, crates du corpus)
+# et couvrent les deux sens : ce qui doit être détecté, et ce qui ne doit pas l'être.
+
+# Crates encore sans symboles, et pourquoi. Toute autre crate doit en avoir.
+CRATES_WITHOUT_SYMBOLS = {
+    # Protocole TLS : les algorithmes sont négociés à l'exécution, pas nommés dans le code
+    # de l'utilisateur. À reprendre avec une analyse dédiée.
+    "rustls",
+    # API très large (liaisons C) : à faire dans un second temps.
+    "openssl",
+    "oqs",
+    # Liaisons PQClean et implémentation libcrux : sources pas encore relevées.
+    "pqcrypto-mlkem",
+    "pqcrypto-mldsa",
+    "libcrux-ml-kem",
+}
+
+
+def test_crates_have_symbols_unless_listed() -> None:
+    kb = load_knowledge()
+
+    without = {name for name, crate in kb.crates.items() if not crate.symbols}
+    assert without == CRATES_WITHOUT_SYMBOLS
+
+
+SYMBOL_WITNESSES = [
+    # Fixture demo-signer
+    ("rsa::pkcs1v15::SigningKey", {"rsa-signature"}),
+    ("rsa::pkcs1v15::VerifyingKey", {"rsa-signature"}),
+    ("rsa::PrivateKey", {"rsa-signature", "rsa-encryption"}),  # signer ou déchiffrer
+    ("sha2::Sha256", {"sha-256"}),
+    # age
+    ("rsa::Oaep", {"rsa-encryption"}),
+    ("x25519_dalek::StaticSecret", {"x25519"}),
+    ("chacha20poly1305::ChaCha20Poly1305", {"chacha20-poly1305"}),
+    ("hmac::Hmac", {"hmac"}),
+    ("hkdf::Hkdf", {"hkdf"}),
+    ("aes::Aes128", {"aes-128"}),
+    ("aes_gcm::Aes256Gcm", {"aes-256-gcm"}),
+    ("p256::PublicKey", {"ecdsa", "ecdh"}),  # la clé seule ne dit pas l'usage
+    # jsonwebtoken
+    ("rsa::pkcs1v15", {"rsa-signature", "rsa-encryption"}),  # le module fait les deux
+    ("rsa::Pss", {"rsa-signature"}),
+    ("rsa::Pkcs1v15Sign", {"rsa-signature"}),
+    ("p384::ecdsa::SigningKey", {"ecdsa"}),
+    ("ed25519_dalek::SigningKey", {"ed25519"}),
+    ("aws_lc_rs::signature::ECDSA_P256_SHA256_FIXED_SIGNING", {"ecdsa"}),
+    ("aws_lc_rs::signature::Ed25519KeyPair", {"ed25519"}),
+    ("aws_lc_rs::hmac", {"hmac"}),  # module dédié à HMAC
+    # ml-kem
+    ("sha3::Sha3_512", {"sha3-512"}),
+    # Variantes proches à ne pas confondre (motifs exacts, pas des préfixes)
+    ("sha2::Sha512_256", {"sha-512-256"}),
+    ("hpke::kem::MlKem768P256", {"mlkem768-p256"}),
+    ("hpke::kem::MlKem768", {"ml-kem"}),
+    ("ring::digest::SHA512_256", {"sha-512-256"}),
+    # Ne désignent aucun algorithme précis : traits génériques, encodages, modules fourre-tout
+    ("sha2::Digest", set()),
+    ("hmac::Mac", set()),
+    ("rsa::traits::PublicKeyParts", set()),
+    ("rsa::pkcs1::DecodeRsaPrivateKey", set()),
+    ("p256::elliptic_curve::sec1::ToSec1Point", set()),
+    ("aws_lc_rs::signature", set()),
+    ("aws_lc_rs::digest", set()),
+    ("hpke::Kem", set()),
+    ("chacha20::ChaCha8Rng", set()),  # générateur d'aléa, pas chiffrement
+]
+
+
+@pytest.mark.parametrize(("path", "expected"), SYMBOL_WITNESSES)
+def test_symbol_witnesses(path: str, expected: set[str]) -> None:
+    kb = load_knowledge()
+
+    found = {d.algorithm for d in detect_from_uses([UsePath(path, 1)], kb)}
+    assert found == expected

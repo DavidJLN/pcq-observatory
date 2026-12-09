@@ -14,6 +14,7 @@ from corpus_sources import DEFAULT_CACHE_DIR, fetch_crate
 from evaluation import Score, render_markdown, score_corpus
 from pqcobs.knowledge import KnowledgeBase, load_knowledge
 from pqcobs.manifest import detect_from_manifest
+from pqcobs.source import detect_from_source
 
 RESULTS_FILE = CORPUS_DIR / "RESULTS.md"
 
@@ -36,6 +37,17 @@ elle-même : il ne voit que ce que ses dépendances fournissent.
 """
 
 
+_N2_INTRO = """\
+## N2 — code source
+
+Algorithmes désignés par les chemins importés (`use`) dans `src/` et `build.rs`, via les
+symboles de la base de connaissances. Limites actuelles, qui expliquent l'essentiel des
+erreurs : les `use` sous `#[cfg(test)]` ou `#[cfg(feature = "…")]` sont comptés comme les
+autres (faux positifs) ; les chemins écrits en entier dans le code, sans `use`, et ce que la
+crate implémente elle-même ne sont pas vus (faux négatifs).
+"""
+
+
 def measure_n1(kb: KnowledgeBase, cache_dir: Path = DEFAULT_CACHE_DIR) -> dict[str, Score]:
     """Scores N1 sur tout le corpus. Une détection compte si au moins une piste la propose."""
     results = []
@@ -46,10 +58,28 @@ def measure_n1(kb: KnowledgeBase, cache_dir: Path = DEFAULT_CACHE_DIR) -> dict[s
     return score_corpus(results)
 
 
+def measure_n2(kb: KnowledgeBase, cache_dir: Path = DEFAULT_CACHE_DIR) -> dict[str, Score]:
+    """Scores N2 sur tout le corpus. Une détection compte si au moins une occurrence la propose."""
+    results = []
+    for label in load_corpus(CORPUS_DIR, kb):
+        root = fetch_crate(label.crate, label.version, label.checksum, cache_dir)
+        detected = {d.algorithm for d in detect_from_source(root, kb)}
+        results.append((label, detected))
+    return score_corpus(results)
+
+
 def render_results(cache_dir: Path = DEFAULT_CACHE_DIR) -> str:
     """Contenu complet de RESULTS.md."""
     kb = load_knowledge()
-    return "\n".join([_HEADER, _N1_INTRO, render_markdown(measure_n1(kb, cache_dir))])
+    return "\n".join(
+        [
+            _HEADER,
+            _N1_INTRO,
+            render_markdown(measure_n1(kb, cache_dir)),
+            _N2_INTRO,
+            render_markdown(measure_n2(kb, cache_dir)),
+        ]
+    )
 
 
 if __name__ == "__main__":

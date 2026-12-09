@@ -4,6 +4,9 @@
 # - dedicated : un algorithme ou une famille ; en dépendre dit presque sûrement ce qui est utilisé ;
 # - toolkit   : boîte à outils ; en dépendre ne dit pas lequel de ses algorithmes est utilisé.
 #
+# `symbols` (facultatif) relie les chemins du code aux algorithmes, pour la détection N2 :
+# règles dans README.md. Chaque symbole a été relevé dans le code source, à la version notée.
+#
 # Chaque entrée indique la version consultée (crates.io / docs.rs, décembre 2026) : quand une
 # crate évolue, on sait de quand date notre liste.
 
@@ -12,92 +15,213 @@
 - name: rsa                      # 0.10.0 — signature PKCS#1 v1.5 / PSS, chiffrement PKCS#1 / OAEP
   kind: dedicated
   algorithms: [rsa-signature, rsa-encryption]
+  symbols:
+    # Chiffrement d'abord : le module pkcs1v15 sert aux deux usages, les noms précis
+    # doivent l'emporter sur le module entier (le premier motif qui correspond gagne).
+    pkcs1v15::Pkcs1v15Encrypt: [rsa-encryption]
+    pkcs1v15::EncryptingKey: [rsa-encryption]
+    pkcs1v15::DecryptingKey: [rsa-encryption]
+    pkcs1v15::Pkcs1v15Sign: [rsa-signature]
+    pkcs1v15::SigningKey: [rsa-signature]
+    pkcs1v15::VerifyingKey: [rsa-signature]
+    pkcs1v15::Signature: [rsa-signature]
+    pkcs1v15: [rsa-signature, rsa-encryption]
+    Pkcs1v15Encrypt: [rsa-encryption]
+    Pkcs1v15Sign: [rsa-signature]
+    oaep: [rsa-encryption]
+    Oaep: [rsa-encryption]
+    pss: [rsa-signature]
+    Pss: [rsa-signature]
+    # Les clés servent aux deux usages.
+    PrivateKey: [rsa-signature, rsa-encryption]
+    PublicKey: [rsa-signature, rsa-encryption]
+    RsaPrivateKey: [rsa-signature, rsa-encryption]
+    RsaPublicKey: [rsa-signature, rsa-encryption]
 
 - name: p256                     # 0.14.0 — courbe NIST P-256
   kind: dedicated
   algorithms: [ecdsa, ecdh]
+  symbols:
+    ecdsa: [ecdsa]
+    ecdh: [ecdh]
+    # Une clé de la courbe sert à signer ou à échanger : la nommer ne dit pas l'usage.
+    PublicKey: [ecdsa, ecdh]
+    SecretKey: [ecdsa, ecdh]
 
 - name: p384                     # 0.14.0 — courbe NIST P-384
   kind: dedicated
   algorithms: [ecdsa, ecdh]
+  symbols:
+    ecdsa: [ecdsa]
+    ecdh: [ecdh]
+    PublicKey: [ecdsa, ecdh]
+    SecretKey: [ecdsa, ecdh]
 
 - name: k256                     # 0.14.0 — secp256k1 (Bitcoin, Ethereum)
   kind: dedicated
   algorithms: [ecdsa, ecdh, schnorr-bip340]
+  symbols:
+    ecdsa: [ecdsa]
+    ecdh: [ecdh]
+    schnorr: [schnorr-bip340]
+    PublicKey: [ecdsa, ecdh, schnorr-bip340]
+    SecretKey: [ecdsa, ecdh, schnorr-bip340]
 
 - name: ed25519-dalek            # 3.0.0
   kind: dedicated
   algorithms: [ed25519]
+  symbols:
+    # Pas `Sha512`, réexporté par la crate : SHA-512 n'est pas dans ses `algorithms`.
+    SigningKey: [ed25519]
+    VerifyingKey: [ed25519]
+    Signature: [ed25519]
+    SecretKey: [ed25519]
+    verify_batch: [ed25519]
+    hazmat: [ed25519]
 
 - name: x25519-dalek             # 3.0.0
   kind: dedicated
   algorithms: [x25519]
+  symbols:
+    PublicKey: [x25519]
+    EphemeralSecret: [x25519]
+    ReusableSecret: [x25519]
+    StaticSecret: [x25519]
+    SharedSecret: [x25519]
+    x25519: [x25519]
 
 - name: dsa                      # 0.7.0
   kind: dedicated
   algorithms: [dsa]
+  symbols:
+    SigningKey: [dsa]
+    VerifyingKey: [dsa]
+    Signature: [dsa]
+    Components: [dsa]
 
 # --- Symétrique ------------------------------------------------------------------------------
 
 - name: aes                      # 0.9.4 — chiffrement par bloc seul (les modes sont ailleurs)
   kind: dedicated
   algorithms: [aes-128, aes-192, aes-256]
+  symbols:
+    # `*` couvre les variantes Aes128Enc / Aes128Dec.
+    Aes128*: [aes-128]
+    Aes192*: [aes-192]
+    Aes256*: [aes-256]
 
 - name: aes-gcm                  # 0.11.1 — alias Aes128Gcm et Aes256Gcm
   kind: dedicated
   algorithms: [aes-128-gcm, aes-256-gcm]
+  symbols:
+    Aes128Gcm: [aes-128-gcm]
+    Aes256Gcm: [aes-256-gcm]
+    AesGcm: [aes-128-gcm, aes-256-gcm]  # générique : la taille de clé est un paramètre
 
 - name: chacha20                 # 0.10.2 — ChaCha20, XChaCha20, ChaCha8/12
   kind: dedicated
   algorithms: [chacha20]
+  symbols:
+    # Pas les générateurs ChaCha8Rng, ChaCha20Rng… : de l'aléa, pas du chiffrement.
+    ChaCha8: [chacha20]
+    ChaCha12: [chacha20]
+    ChaCha20: [chacha20]
+    ChaCha20Legacy: [chacha20]
+    XChaCha8: [chacha20]
+    XChaCha12: [chacha20]
+    XChaCha20: [chacha20]
 
 - name: chacha20poly1305         # 0.11.0 — ChaCha20Poly1305, XChaCha20Poly1305
   kind: dedicated
   algorithms: [chacha20-poly1305]
+  symbols:
+    ChaCha*Poly1305: [chacha20-poly1305]   # ChaCha20Poly1305, ChaCha8Poly1305, ChaChaPoly1305…
+    XChaCha*Poly1305: [chacha20-poly1305]
 
 # --- Hachage ---------------------------------------------------------------------------------
 
 - name: sha2                     # 0.11.3
   kind: dedicated
   algorithms: [sha-224, sha-256, sha-384, sha-512, sha-512-224, sha-512-256]
+  symbols:
+    Sha224: [sha-224]
+    Sha256: [sha-256]
+    Sha384: [sha-384]
+    Sha512: [sha-512]
+    Sha512_224: [sha-512-224]
+    Sha512_256: [sha-512-256]
 
 - name: sha3                     # 0.12.0
   kind: dedicated
   algorithms: [sha3-224, sha3-256, sha3-384, sha3-512, shake128, shake256, keccak-256]
+  symbols:
+    Sha3_224: [sha3-224]
+    Sha3_256: [sha3-256]
+    Sha3_384: [sha3-384]
+    Sha3_512: [sha3-512]
+    Keccak256: [keccak-256]
 
 - name: blake2                   # 0.11.0
   kind: dedicated
   algorithms: [blake2b, blake2s]
+  symbols:
+    Blake2b*: [blake2b]   # Blake2b512, Blake2bMac…
+    Blake2s*: [blake2s]
 
 - name: blake3                   # 1.8.9
   kind: dedicated
   algorithms: [blake3]
+  symbols:
+    Hasher: [blake3]
+    Hash: [blake3]
+    hash: [blake3]
+    keyed_hash: [blake3]
+    derive_key: [blake3]
 
 - name: sha1                     # 0.11.0
   kind: dedicated
   algorithms: [sha-1]
+  symbols:
+    Sha1: [sha-1]
 
 - name: md-5                     # 0.11.0
   kind: dedicated
   algorithms: [md5]
+  symbols:
+    Md5: [md5]
 
 # --- MAC / dérivation de clé -----------------------------------------------------------------
 
 - name: hmac                     # 0.13.0 — générique sur la fonction de hachage
   kind: dedicated
   algorithms: [hmac]
+  symbols:
+    # Pas `Mac` ni `KeyInit` : traits génériques, communs à tous les MAC.
+    Hmac*: [hmac]         # Hmac, HmacReset
+    SimpleHmac*: [hmac]
 
 - name: hkdf                     # 0.13.0
   kind: dedicated
   algorithms: [hkdf]
+  symbols:
+    Hkdf*: [hkdf]         # Hkdf, HkdfExtract
+    SimpleHkdf*: [hkdf]
+    GenericHkdf*: [hkdf]
 
 - name: pbkdf2                   # 0.13.0
   kind: dedicated
   algorithms: [pbkdf2]
+  symbols:
+    pbkdf2*: [pbkdf2]     # fonctions pbkdf2, pbkdf2_hmac…
+    Pbkdf2: [pbkdf2]
 
 - name: argon2                   # 0.6.0
   kind: dedicated
   algorithms: [argon2]
+  symbols:
+    Argon2: [argon2]
+    Algorithm: [argon2]   # Argon2d / Argon2i / Argon2id
+    Params: [argon2]
 
 # --- Boîtes à outils -------------------------------------------------------------------------
 
@@ -110,6 +234,27 @@
      aes-128-gcm, aes-256-gcm, chacha20-poly1305,
      sha-1, sha-256, sha-384, sha-512, sha-512-256,
      hmac, hkdf, pbkdf2]
+  symbols:
+    signature::ECDSA_*: [ecdsa]
+    signature::EcdsaKeyPair: [ecdsa]
+    signature::ED25519: [ed25519]
+    signature::Ed25519KeyPair: [ed25519]
+    signature::RSA_*: [rsa-signature]
+    signature::RsaKeyPair: [rsa-signature]
+    aead::AES_128_GCM: [aes-128-gcm]
+    aead::AES_256_GCM: [aes-256-gcm]
+    aead::CHACHA20_POLY1305: [chacha20-poly1305]
+    agreement::X25519: [x25519]
+    agreement::ECDH_*: [ecdh]
+    digest::SHA1_FOR_LEGACY_USE_ONLY: [sha-1]
+    digest::SHA256: [sha-256]
+    digest::SHA384: [sha-384]
+    digest::SHA512: [sha-512]
+    digest::SHA512_256: [sha-512-256]
+    # Modules dédiés à un seul algorithme : les importer suffit.
+    hmac: [hmac]
+    hkdf: [hkdf]
+    pbkdf2: [pbkdf2]
 
 # 1.19.0 — d'après docs.rs. API compatible avec `ring`, plus : ML-KEM (module kem), ML-DSA,
 # chiffrement RSA (OAEP), AES nu (module cipher), DES et 3DES « legacy », CMAC, SHA-3.
@@ -125,6 +270,35 @@
      sha-1, sha-224, sha-256, sha-384, sha-512, sha-512-256,
      sha3-256, sha3-384, sha3-512, keccak-256,
      hmac, cmac, hkdf, pbkdf2]
+  symbols:
+    signature::ECDSA_*: [ecdsa]
+    signature::EcdsaKeyPair: [ecdsa]
+    signature::ED25519: [ed25519]
+    signature::Ed25519KeyPair: [ed25519]
+    signature::RSA_*: [rsa-signature]
+    signature::RsaKeyPair: [rsa-signature]
+    signature::ML_DSA_*: [ml-dsa]
+    aead::AES_128_GCM: [aes-128-gcm]
+    aead::AES_192_GCM: [aes-192-gcm]
+    aead::AES_256_GCM: [aes-256-gcm]
+    aead::AES_128_GCM_SIV: [aes-128-gcm-siv]
+    aead::AES_256_GCM_SIV: [aes-256-gcm-siv]
+    aead::CHACHA20_POLY1305: [chacha20-poly1305]
+    agreement::X25519: [x25519]
+    agreement::ECDH_*: [ecdh]
+    digest::SHA1_FOR_LEGACY_USE_ONLY: [sha-1]
+    digest::SHA224: [sha-224]
+    digest::SHA256: [sha-256]
+    digest::SHA384: [sha-384]
+    digest::SHA512: [sha-512]
+    digest::SHA512_256: [sha-512-256]
+    digest::SHA3_256: [sha3-256]
+    digest::SHA3_384: [sha3-384]
+    digest::SHA3_512: [sha3-512]
+    kem::ML_KEM_*: [ml-kem]
+    hmac: [hmac]
+    hkdf: [hkdf]
+    pbkdf2: [pbkdf2]
 
 # 0.10.82 — liaisons vers la bibliothèque C OpenSSL, d'après docs.rs (symm::Cipher,
 # hash::MessageDigest, pkey::Id, kdf, pkcs5). Aucune API post-quantique exposée par la crate
@@ -163,20 +337,56 @@
     [x25519, ecdh, ml-kem, x-wing, mlkem768-p256, mlkem1024-p384,
      hkdf, sha-256, sha-384, sha-512, shake128, shake256,
      aes-128-gcm, aes-256-gcm, chacha20-poly1305]
+  symbols:
+    # Un nom DHKEM désigne à la fois l'échange de clé et la KDF (X25519HkdfSha256). On ne
+    # retient que l'échange de clé, qui définit le KEM : la base ne sait pas encore dire
+    # « tous ces algorithmes à la fois » (une liste veut dire « l'un d'eux »).
+    kem::X25519HkdfSha256: [x25519]
+    kem::DhP256HkdfSha256: [ecdh]
+    kem::DhP384HkdfSha384: [ecdh]
+    kem::DhP521HkdfSha512: [ecdh]
+    kem::XWing*: [x-wing]   # XWing, XWingRejectNonContrib
+    kem::MlKem768P256: [mlkem768-p256]
+    kem::MlKem1024P384: [mlkem1024-p384]
+    kem::MlKem768: [ml-kem]
+    kem::MlKem1024: [ml-kem]
+    kdf::HkdfSha*: [hkdf]
+    kdf::KdfShake128: [shake128]
+    kdf::KdfShake256: [shake256]
+    aead::AesGcm128: [aes-128-gcm]
+    aead::AesGcm256: [aes-256-gcm]
+    aead::ChaCha20Poly1305: [chacha20-poly1305]
 
 # --- Post-quantique --------------------------------------------------------------------------
 
 - name: ml-kem                   # 0.3.5 — ML-KEM-512/768/1024
   kind: dedicated
   algorithms: [ml-kem]
+  symbols:
+    MlKem*: [ml-kem]      # MlKem512, MlKem768, MlKem1024
+    ml_kem_*: [ml-kem]
+    DecapsulationKey*: [ml-kem]
+    EncapsulationKey*: [ml-kem]
 
 - name: ml-dsa                   # 0.1.2 — ML-DSA-44/65/87
   kind: dedicated
   algorithms: [ml-dsa]
+  symbols:
+    MlDsa*: [ml-dsa]      # MlDsa44, MlDsa65, MlDsa87
+    SigningKey: [ml-dsa]
+    ExpandedSigningKey: [ml-dsa]
+    VerifyingKey: [ml-dsa]
+    Signature: [ml-dsa]
 
 - name: slh-dsa                  # 0.2.0 — les 12 jeux de paramètres de FIPS 205
   kind: dedicated
   algorithms: [slh-dsa]
+  symbols:
+    SigningKey: [slh-dsa]
+    VerifyingKey: [slh-dsa]
+    Signature: [slh-dsa]
+    Sha2_*: [slh-dsa]     # jeux de paramètres Sha2_128s…
+    Shake*: [slh-dsa]     # jeux de paramètres Shake128f…
 
 - name: pqcrypto-mlkem           # 0.1.1 — liaisons vers PQClean
   kind: dedicated
