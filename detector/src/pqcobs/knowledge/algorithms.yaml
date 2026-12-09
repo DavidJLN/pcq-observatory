@@ -220,6 +220,30 @@
   classification: hybrid
   standard: draft-ietf-tls-ecdhe-mlkem
 
+# Mêmes composantes que X25519MLKEM768, mais pas la même construction : X25519MLKEM768
+# concatène deux secrets dans la négociation TLS, X-Wing est un KEM autonome qui les combine
+# par SHA3-256. On sépare donc les deux, comme leurs standards.
+- id: x-wing
+  name: X-Wing
+  family: Hybrid ML-KEM
+  primitive: kem
+  classification: hybrid
+  standard: draft-connolly-cfrg-xwing-kem
+
+- id: mlkem768-p256
+  name: MLKEM768-P256
+  family: Hybrid ML-KEM
+  primitive: kem
+  classification: hybrid
+  standard: draft-irtf-cfrg-concrete-hybrid-kems
+
+- id: mlkem1024-p384
+  name: MLKEM1024-P384
+  family: Hybrid ML-KEM
+  primitive: kem
+  classification: hybrid
+  standard: draft-irtf-cfrg-concrete-hybrid-kems
+
 # --- Chiffrement symétrique ------------------------------------------------------------------
 
 - id: aes-128

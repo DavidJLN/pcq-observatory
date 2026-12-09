@@ -152,6 +152,18 @@
      aes-128-gcm, aes-256-gcm, chacha20-poly1305,
      sha-256, sha-384, hmac, hkdf]
 
+# 0.15.2 — chiffrement hybride à clé publique (HPKE, RFC 9180), d'après le code source
+# (src/kem.rs, src/kdf.rs, src/aead/). KEM : DHKEM sur X25519, P-256, P-384, P-521 ; ML-KEM
+# seul ; hybrides X-Wing, MLKEM768-P256, MLKEM1024-P384. KDF : HKDF-SHA-256/384/512,
+# SHAKE128/256. AEAD : AES-128/256-GCM, ChaCha20-Poly1305.
+# Omis : TurboSHAKE (KDF, absent du catalogue).
+- name: hpke
+  kind: toolkit
+  algorithms:
+    [x25519, ecdh, ml-kem, x-wing, mlkem768-p256, mlkem1024-p384,
+     hkdf, sha-256, sha-384, sha-512, shake128, shake256,
+     aes-128-gcm, aes-256-gcm, chacha20-poly1305]
+
 # --- Post-quantique --------------------------------------------------------------------------
 
 - name: ml-kem                   # 0.3.5 — ML-KEM-512/768/1024

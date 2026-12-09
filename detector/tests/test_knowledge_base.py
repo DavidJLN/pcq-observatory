@@ -25,13 +25,14 @@ EXPECTED_CRATES = {
     # MAC / dérivation de clé
     "hmac", "hkdf", "pbkdf2", "argon2",
     # Boîtes à outils
-    "ring", "openssl", "aws-lc-rs", "rustls",
+    "ring", "openssl", "aws-lc-rs", "rustls", "hpke",
     # Post-quantique
     "ml-kem", "ml-dsa", "slh-dsa", "pqcrypto-mlkem", "pqcrypto-mldsa", "oqs", "libcrux-ml-kem",
 }  # fmt: skip
 
 # `oqs` propose une quinzaine de schémas post-quantiques : en dépendre ne dit pas lequel.
-TOOLKITS = {"ring", "openssl", "aws-lc-rs", "rustls", "oqs"}
+# `hpke` propose des KEM classiques, post-quantiques et hybrides : même chose.
+TOOLKITS = {"ring", "openssl", "aws-lc-rs", "rustls", "oqs", "hpke"}
 
 
 def test_packaged_knowledge_loads_without_argument() -> None:
