@@ -525,6 +525,28 @@ def test_detects_algorithms_of_known_dependencies(tmp_path: Path, kb: KnowledgeB
     ]
 
 
+def test_crate_of_the_knowledge_base_implements_its_algorithms(
+    tmp_path: Path, kb: KnowledgeBase
+) -> None:
+    # La crate analysée figure elle-même dans la base : elle *implémente* ses algorithmes
+    # (règle 4 du corpus). Confiance 1,0 pour chacun, et non 1/n comme pour une dépendance :
+    # la question n'est pas « lequel sert ? », ils sont tous dans son code. Source : le nom du
+    # paquet, sans ambiguïté avec une dépendance (une crate ne dépend pas d'elle-même).
+    path = tmp_path / "Cargo.toml"
+    path.write_text(
+        '[package]\nname = "sha2"\nversion = "0.11.3"\n\n[dependencies]\nhmac = "0.13"\n',
+        encoding="utf-8",
+    )
+
+    found = detect_from_manifest(path, kb)
+
+    assert Detection("hmac", Level.N1, 1.0, "hmac") in found
+    assert [d for d in found if d.source == "sha2"] == [
+        Detection(algorithm, Level.N1, 1.0, "sha2")
+        for algorithm in sorted(kb.crates["sha2"].algorithms)
+    ]
+
+
 def test_confidence_is_one_over_number_of_algorithms(tmp_path: Path, kb: KnowledgeBase) -> None:
     # Arrondie à deux décimales : au-delà, la précision serait illusoire.
     manifest = write_manifest(tmp_path, '[dependencies]\nsha2 = "0.11"\nring = "0.17"\n')

@@ -26,9 +26,9 @@ Ce que le détecteur sait déjà faire :
 - **base de connaissances** : 32 crates, 65 algorithmes, chacun classé (`quantum-vulnerable`,
   `quantum-resistant`, `quantum-weakened`, `quantum-safe-symmetric`, `hybrid`,
   `classically-broken`) ;
-- **N1, dépendances** : lit `Cargo.toml` (features par défaut, dépendances optionnelles,
+- **N1, manifeste** : lit `Cargo.toml` (features par défaut, dépendances optionnelles,
   renommées, propres à une plateforme) et `Cargo.lock` (versions exactes), et en déduit les
-  algorithmes possibles ;
+  algorithmes possibles ; une crate présente dans la base (`ml-kem`…) implémente les siens ;
 - **N2, code source** : analyse le code Rust avec tree-sitter (`use` et chemins écrits
   directement, comme `md5::Md5::new()`) et relie les symboles aux algorithmes, avec fichier
   et ligne. Comme le compilateur, il ne lit que le code
@@ -40,10 +40,9 @@ Ce que le détecteur sait déjà faire :
 - **mesure de la précision** : sur un corpus de crates étiquetées à la main, avec les chiffres
   publiés dans [`detector/tests/corpus/RESULTS.md`](detector/tests/corpus/RESULTS.md).
 
-Mesure actuelle sur le corpus (14 crates) : précision 0,29 et rappel 0,84 pour N1,
+Mesure actuelle sur le corpus (14 crates) : précision 0,30 et rappel 0,89 pour N1,
 précision 0,92 et rappel 0,61 pour N2. Reste à faire en phase 1 : un meilleur rappel de N2
-(algorithmes implémentés par la crate elle-même, réexports locaux) et l'agrandissement du
-corpus.
+(réexports locaux, algorithmes recodés à la main) et l'agrandissement du corpus.
 
 ## Composants
 

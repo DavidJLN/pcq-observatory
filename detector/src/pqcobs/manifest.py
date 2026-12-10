@@ -1,7 +1,8 @@
 """Lecture d'un manifeste Cargo (`Cargo.toml`) : quelles crates sont réellement compilées.
 
-C'est la première brique du niveau N1. Lire la liste brute des dépendances ne suffit pas : le
-corpus montre que c'est la première source de faux positifs.
+C'est le niveau N1 : ce que dit le manifeste (identité de la crate et dépendances). Lire la
+liste brute des dépendances ne suffit pas : le corpus montre que c'est la première source de
+faux positifs.
 - `jsonwebtoken` déclare `rsa`, `p256`, `aws-lc-rs`… mais toutes sont optionnelles, et aucune
   feature par défaut ne les active ;
 - `ed25519-dalek` liste `blake2` et `sha3`, mais seulement en dev-dependencies (pour ses tests).
@@ -75,9 +76,16 @@ def read_locked_versions(lockfile: Path, package: str) -> dict[str, str]:
 
 
 def detect_from_manifest(manifest: Path, kb: KnowledgeBase) -> list[Detection]:
-    """Détection N1 : les algorithmes des dépendances connues de la base de connaissances.
+    """Détection N1 : ce que dit le manifeste, via la base de connaissances.
 
-    Une détection par couple (algorithme, dépendance), triées par algorithme puis dépendance.
+    Deux sources :
+    - **l'identité de la crate** : si elle figure elle-même dans la base (`ml-kem`), elle
+      implémente ses algorithmes. Confiance 1,0 pour chacun : ils sont tous dans son code.
+      La source est le nom du paquet ; une crate ne dépendant pas d'elle-même, ce nom ne se
+      confond pas avec une dépendance ;
+    - **ses dépendances**, avec une confiance de 1/n (ci-dessous).
+
+    Une détection par couple (algorithme, source), triées par algorithme puis source.
 
     Confiance = 1 / nombre d'algorithmes que fournit la crate. C'est la probabilité qu'un de
     ses algorithmes, pris au hasard, soit celui utilisé. Le corpus (phase 1) montre que c'est le
@@ -86,6 +94,13 @@ def detect_from_manifest(manifest: Path, kb: KnowledgeBase) -> list[Detection]:
     la mesure sur le corpus sera automatisée.
     """
     detections = []
+    package = _read_toml(manifest).get("package", {})
+    own = kb.crates.get(package.get("name", "")) if isinstance(package, dict) else None
+    if own is not None:
+        detections += [
+            Detection(algorithm, Level.N1, 1.0, own.name) for algorithm in own.algorithms
+        ]
+
     for dependency in read_dependencies(manifest):
         crate = kb.crates.get(dependency)
         if crate is None:  # crate inconnue de la base : sans crypto connue, rien à dire

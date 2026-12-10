@@ -149,6 +149,30 @@ def test_algorithm_family_outside_registry_is_omitted(kb: KnowledgeBase) -> None
     assert properties == {"primitive": "signature"}
 
 
+def test_algorithm_implemented_by_the_analyzed_crate(kb: KnowledgeBase) -> None:
+    # La crate analysée est dans la base (`ml-kem`) : la détection N1 a pour source son propre
+    # nom. Le CBOM le dit (« implémenté par la crate »), et c'est la crate elle-même qui
+    # fournit l'algorithme (`provides` sur sa propre entrée de `dependencies`).
+    cbom = render_cbom(
+        Package("ml-kem", "0.3.7"),
+        libraries={},
+        detections=[Detection("ml-kem", Level.N1, 1.0, "ml-kem")],
+        kb=kb,
+    )
+
+    assert asset(cbom, "ml-kem")["evidence"]["identity"][0]["methods"] == [
+        {
+            "technique": "manifest-analysis",
+            "confidence": 1.0,
+            "value": "implémenté par la crate ml-kem 0.3.7",
+        }
+    ]
+    assert cbom["dependencies"] == [
+        {"ref": "pkg:cargo/ml-kem@0.3.7", "provides": ["crypto/algorithm/ml-kem"]}
+    ]
+    cyclonedx_validator().validate(cbom)
+
+
 def test_no_detection_gives_a_valid_empty_cbom(kb: KnowledgeBase) -> None:
     # Une crate sans cryptographie (le cas le plus fréquent sur crates.io) a quand même un CBOM :
     # il affirme « rien trouvé », ce qui est une information.

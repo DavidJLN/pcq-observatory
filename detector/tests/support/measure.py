@@ -31,11 +31,11 @@ inventé, seul chiffre qui juge les crates sans crypto. Un « — » signale un 
 """
 
 _N1_INTRO = """\
-## N1 — dépendances
+## N1 — manifeste
 
-Algorithmes déduits des dépendances compilées par défaut, via la base de connaissances.
-Sur `crypto-library`, N1 rate par construction les algorithmes que la crate implémente
-elle-même : il ne voit que ce que ses dépendances fournissent.
+Algorithmes déduits des dépendances compilées par défaut, via la base de connaissances, et
+ceux de la crate elle-même quand elle figure dans la base (elle les implémente). Une crate
+absente de la base qui recode un algorithme à la main n'est pas vue.
 """
 
 

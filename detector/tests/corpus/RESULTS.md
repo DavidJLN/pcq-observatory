@@ -8,19 +8,19 @@ VP : vrais positifs, FP : faux positifs, FN : faux négatifs (définitions dans
 inventé, seul chiffre qui juge les crates sans crypto. Un « — » signale un ratio indéfini
 (division par zéro).
 
-## N1 — dépendances
+## N1 — manifeste
 
-Algorithmes déduits des dépendances compilées par défaut, via la base de connaissances.
-Sur `crypto-library`, N1 rate par construction les algorithmes que la crate implémente
-elle-même : il ne voit que ce que ses dépendances fournissent.
+Algorithmes déduits des dépendances compilées par défaut, via la base de connaissances, et
+ceux de la crate elle-même quand elle figure dans la base (elle les implémente). Une crate
+absente de la base qui recode un algorithme à la main n'est pas vue.
 
 | Catégorie | Crates | Sans FP | VP | FP | FN | Précision | Rappel |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| crypto-library | 2 | 0 | 5 | 8 | 2 | 0.38 | 0.71 |
+| crypto-library | 2 | 0 | 7 | 8 | 0 | 0.47 | 1.00 |
 | crypto-user | 6 | 1 | 26 | 37 | 4 | 0.41 | 0.87 |
 | false-positive-trap | 3 | 2 | 1 | 35 | 0 | 0.03 | 1.00 |
 | no-crypto | 3 | 3 | 0 | 0 | 0 | — | — |
-| **total** | 14 | 6 | 32 | 80 | 6 | 0.29 | 0.84 |
+| **total** | 14 | 6 | 34 | 80 | 4 | 0.30 | 0.89 |
 
 ## N2 — code source
 

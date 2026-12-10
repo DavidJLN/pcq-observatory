@@ -105,13 +105,23 @@ def render_cbom(
 
     components = [_library(name, libraries[name]) for name in library_names]
     components += [
-        _crypto_asset(kb.algorithms[algorithm_id], by_algorithm[algorithm_id], libraries)
+        _crypto_asset(kb.algorithms[algorithm_id], by_algorithm[algorithm_id], libraries, package)
         for algorithm_id in sorted(by_algorithm)
     ]
 
     root_dependency: dict[str, Any] = {"ref": root_ref}
     if library_names:
         root_dependency["dependsOn"] = [_purl(name, libraries[name]) for name in library_names]
+    # Algorithmes que la crate analysée implémente elle-même (voir `detect_from_manifest`).
+    implemented = sorted(
+        {
+            _asset_ref(d.algorithm)
+            for d in detections
+            if d.level is Level.N1 and d.source == package.name
+        }
+    )
+    if implemented:
+        root_dependency["provides"] = implemented
     dependencies = [root_dependency] + [
         {
             "ref": _purl(name, libraries[name]),
@@ -162,14 +172,17 @@ def _library(name: str, version: str | None) -> dict[str, Any]:
 
 
 def _crypto_asset(
-    algorithm: Algorithm, detections: list[Detection], libraries: dict[str, str | None]
+    algorithm: Algorithm,
+    detections: list[Detection],
+    libraries: dict[str, str | None],
+    package: Package,
 ) -> dict[str, Any]:
     algorithm_properties: dict[str, Any] = {"primitive": str(algorithm.primitive)}
     if algorithm.family not in FAMILIES_OUTSIDE_REGISTRY:
         algorithm_properties["algorithmFamily"] = algorithm.family
 
     methods = [
-        _method(level, [d for d in detections if d.level is level], libraries)
+        _method(level, [d for d in detections if d.level is level], libraries, package)
         for level in _TECHNIQUES
         if any(d.level is level for d in detections)
     ]
@@ -209,11 +222,14 @@ def _crypto_asset(
 
 
 def _method(
-    level: Level, detections: list[Detection], libraries: dict[str, str | None]
+    level: Level, detections: list[Detection], libraries: dict[str, str | None], package: Package
 ) -> dict[str, Any]:
     """La méthode d'un niveau : sa meilleure détection (à égalité, la première par source)."""
     best = min(detections, key=lambda d: (-d.confidence, d.source))
-    if level is Level.N1:
+    if level is Level.N1 and best.source == package.name:
+        # La crate analysée implémente l'algorithme (elle figure dans la base).
+        value = " ".join(filter(None, ["implémenté par la crate", package.name, package.version]))
+    elif level is Level.N1:
         version = libraries.get(best.source)
         value = f"dépendance {best.source} {version}" if version else f"dépendance {best.source}"
     else:

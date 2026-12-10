@@ -45,8 +45,9 @@ reports/     rapports publiés (« État de crates.io, <mois> <année> »)      
 
 ## Niveaux de détection
 
-- **N1 — dépendances** : une crate dépend de `rsa`, `p256`, `ml-kem`… → algorithmes déduits via la
-  base de connaissances. Rapide, mais surestime (dépendre ≠ utiliser).
+- **N1 — manifeste** : une crate dépend de `rsa`, `p256`, `ml-kem`… → algorithmes déduits via la
+  base de connaissances (confiance 1/n). Rapide, mais surestime (dépendre ≠ utiliser). Si la
+  crate analysée figure elle-même dans la base, elle implémente ses algorithmes (confiance 1,0).
 - **N2 — code source** : `use rsa::...`, types et constantes réellement utilisés, tailles de clés.
 - **N3 — transitif** : quelle crate hérite de quelle crypto via le graphe de dépendances.
 
