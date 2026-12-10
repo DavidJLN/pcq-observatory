@@ -14,9 +14,11 @@ illisible du fichier ne fait pas perdre le reste.
   les déclarations `mod x;` actives depuis les racines (`src/lib.rs`…).
 
 Limites connues, traitées plus tard :
-- un réexport local (`pub(crate) use ring::*;` dans un module de la crate) et les noms
-  importés par un joker (`use ring::signature::*;` puis `ED25519`) échappent encore à la
-  détection ;
+- les noms importés par un joker et utilisés seuls (`use ring::signature::*;` puis
+  `ED25519`) échappent encore à la détection ;
+- un joker réexporté (`use ring::*;`) est supposé fournir tout nom cherché dans son module,
+  même un nom défini localement : approximation, sans effet tant que ce nom n'est pas un
+  symbole de la base ;
 - les noms importés par `use` ou déclarés par `mod` valent pour tout le fichier, sans tenir
   compte de la portée (bloc, fonction) : approximation ;
 - les chemins écrits à l'intérieur d'une macro (`vec![…]`, `format!(…)`) ne sont pas lus ;
@@ -94,6 +96,10 @@ class _FileScan:
     # (`None` si le chemin est écrit en entier).
     code_paths: list[tuple[UsePath, str | None]]
     modules: list[_ModuleDeclaration]
+    # Ce que le fichier importe, donc ce que son module rend accessible à travers lui (un
+    # « réexport ») : noms importés → chemin, et cibles des jokers (`use ring::*;` → `ring`).
+    imported: dict[str, str]
+    globs: list[str]
 
 
 _PATH_NODES = {"scoped_identifier", "scoped_type_identifier"}
@@ -125,17 +131,26 @@ def _scan(source: bytes, features: Set[str]) -> _FileScan:
         elif _is_outermost_code_path(node):
             path_nodes.append(node)
 
+    def local(path: str) -> str:
+        # Rust 2018 : un chemin qui commence par un module déclaré dans le fichier désigne ce
+        # module, pas une crate. On le marque `self::`, relatif au module courant.
+        return _join("self", path) if path.partition("::")[0] in declared else path
+
+    uses = [UsePath(local(use.path), use.line) for use in uses]
+    imported = {name: local(target) for name, target in imported.items()}
+    globs = [use.path.removesuffix("::*") for use in uses if use.path.endswith("::*")]
+
     code_paths: list[tuple[UsePath, str | None]] = []
     for node in path_nodes:
         path = _strip_generics(_text(node))
         root, _, rest = path.partition("::")
-        if not root.isidentifier() or root in declared:
+        if not root.isidentifier():
             continue
         origin = imported.get(root)
         if origin is not None:
             path = _join(origin, rest)
-        code_paths.append((UsePath(path, _line(node)), origin))
-    return _FileScan(uses, code_paths, modules)
+        code_paths.append((UsePath(local(path), _line(node)), origin))
+    return _FileScan(uses, code_paths, modules, imported, globs)
 
 
 def _is_outermost_code_path(node: Node) -> bool:
@@ -401,10 +416,16 @@ def _line(node: Node) -> int:
 def detect_from_source(root: Path, kb: KnowledgeBase) -> list[Detection]:
     """Détection N2 sur une crate entière : le code que compile une installation par défaut.
 
-    On procède comme le compilateur : on part des fichiers racines (`_crate_roots`) et on suit
-    les déclarations `mod x;` actives avec les features par défaut. Un fichier qu'aucun module
-    actif ne déclare n'est pas lu : code de test, exemples, et surtout modules entiers réservés
-    à une feature optionnelle (`#[cfg(feature = "ssh")] mod ssh;`).
+    On procède comme le compilateur, en deux passes :
+    1. on part des fichiers racines (`_crate_roots`) et on suit les déclarations `mod x;`
+       actives avec les features par défaut, en notant le chemin de module de chaque fichier
+       (`crate::ring_like`) et ce qu'il importe. Un fichier qu'aucun module actif ne déclare
+       n'est pas lu : code de test, exemples, modules réservés à une feature optionnelle ;
+    2. on rend chaque chemin absolu, on le résout à travers les réexports de la crate
+       (`crate::ring_like::signature::…` → `ring::signature::…`), puis on cherche ses symboles.
+
+    Chaque racine (bibliothèque, programme, script de construction) est une crate à part :
+    `crate::` y désigne sa propre racine.
     """
     manifest = root / "Cargo.toml"
     has_manifest = manifest.is_file()
@@ -413,34 +434,133 @@ def detect_from_source(root: Path, kb: KnowledgeBase) -> list[Detection]:
     root = root.resolve()
     roots = _crate_roots(root)
 
+    def designates_nothing(path: str) -> bool:
+        return not detect_from_uses([UsePath(path, 0)], kb, None, renamed)
+
     detections = []
-    to_visit = list(roots)
     seen: set[Path] = set()
+    for crate_root in roots:
+        files = _module_tree(crate_root, root, set(roots), features, seen)
+        exports = _exports(files)
+        for file, module, scan in files:
+            # `as_posix()` : séparateur `/` même sous Windows, pour un CBOM identique partout.
+            location = file.relative_to(root).as_posix()
+            paths = [
+                UsePath(resolved, use.line)
+                for use in scan.uses
+                for resolved in _resolve(_absolute(use.path, module), exports)
+            ]
+            for path, origin in scan.code_paths:
+                # Un chemin complété par un import ne compte que si l'import lui-même ne
+                # désigne aucun algorithme : sinon, chaque `Sha256::new()` ne serait qu'un
+                # doublon de `use sha2::Sha256;`, déjà détecté.
+                if origin is not None and not all(
+                    designates_nothing(o) for o in _resolve(_absolute(origin, module), exports)
+                ):
+                    continue
+                paths += [
+                    UsePath(resolved, path.line)
+                    for resolved in _resolve(_absolute(path.path, module), exports)
+                ]
+            detections.extend(detect_from_uses(paths, kb, location, renamed))
+
+    return sorted(detections, key=_sort_key)
+
+
+def _module_tree(
+    crate_root: Path, root: Path, roots: set[Path], features: Set[str], seen: set[Path]
+) -> list[tuple[Path, str, _FileScan]]:
+    """Première passe : (fichier, chemin de module, analyse) de chaque fichier compilé.
+
+    `seen` est partagé entre les racines : un fichier n'est lu qu'une fois.
+    """
+    files = []
+    to_visit = [(crate_root, "crate")]
     while to_visit:
-        file = to_visit.pop().resolve()
+        file, module = to_visit.pop()
+        file = file.resolve()
         # Déjà lu (un `#[path]` peut boucler), ou hors de la crate (`#[path = "../…"]`).
         if file in seen or not file.is_relative_to(root):
             continue
         seen.add(file)
 
         scan = _scan(file.read_bytes(), features)
-        # `as_posix()` : séparateur `/` même sous Windows, pour un CBOM identique partout.
-        location = file.relative_to(root).as_posix()
-        paths = scan.uses + [
-            path
-            for path, origin in scan.code_paths
-            # Un chemin complété par un import ne compte que si l'import lui-même ne désigne
-            # aucun algorithme : sinon, chaque `Sha256::new()` ne serait qu'un doublon de
-            # `use sha2::Sha256;`, déjà détecté.
-            if origin is None or not detect_from_uses([UsePath(origin, 0)], kb, None, renamed)
-        ]
-        detections.extend(detect_from_uses(paths, kb, location, renamed))
+        files.append((file, module, scan))
 
         owns_directory = file in roots or file.name == "mod.rs"
-        for module in scan.modules:
-            to_visit.extend(_module_files(file, owns_directory, module))
+        for declaration in scan.modules:
+            child = "::".join([module, *declaration.inline, declaration.name])
+            to_visit += [(f, child) for f in _module_files(file, owns_directory, declaration)]
+    return files
 
-    return sorted(detections, key=_sort_key)
+
+@dataclass
+class _Exports:
+    """Ce qu'un module rend accessible à travers lui : noms importés et jokers, absolus."""
+
+    named: dict[str, str]
+    globs: list[str]
+
+
+def _exports(files: list[tuple[Path, str, _FileScan]]) -> dict[str, _Exports]:
+    """Réexports de chaque module de la crate, indexés par chemin de module.
+
+    Approximation : tout import compte, quelle que soit sa visibilité (`pub`, `pub(crate)`
+    ou privé, visible des sous-modules), et les imports d'un module en ligne sont attribués
+    au module du fichier.
+    """
+    exports: dict[str, _Exports] = {}
+    for _, module, scan in files:
+        entry = exports.setdefault(module, _Exports({}, []))
+        for name, target in scan.imported.items():
+            entry.named[name] = _absolute(target, module)
+        entry.globs += [_absolute(target, module) for target in scan.globs]
+    return exports
+
+
+def _absolute(path: str, module: str) -> str:
+    """Chemin absolu : `self::` et `super::` résolus par rapport à `module` (`crate::a::b`).
+
+    Un chemin qui commence par une crate externe (`ring::…`) ou par `crate::` est déjà absolu.
+    """
+    segments = path.split("::")
+    if segments[0] == "self":
+        return "::".join([module, *segments[1:]])
+    if segments[0] == "super":
+        current = module
+        while segments and segments[0] == "super":
+            current = current.rsplit("::", 1)[0] if "::" in current else current
+            segments = segments[1:]
+        return "::".join([current, *segments])
+    return path
+
+
+def _resolve(path: str, exports: dict[str, _Exports], depth: int = 0) -> list[str]:
+    """Les chemins externes que désigne `path`, à travers les réexports de la crate.
+
+    On cherche le plus long préfixe qui est un module de la crate, puis le segment suivant
+    dans ses réexports : nommé (`pub use rsa::pss as sig;`) ou par joker (`use ring::*;`,
+    qui peut en donner plusieurs). Un chemin local sans réexport reste tel quel : il ne
+    correspond alors à aucun symbole de la base.
+    """
+    segments = path.split("::")
+    # La profondeur borne les réexports en cycle (`a` réexporte `b` qui réexporte `a`).
+    if segments[0] != "crate" or depth > 8:
+        return [path]
+    for end in range(len(segments) - 1, 0, -1):
+        entry = exports.get("::".join(segments[:end]))
+        if entry is None:
+            continue
+        name, rest = segments[end], segments[end + 1 :]
+        if name in entry.named:
+            return _resolve("::".join([entry.named[name], *rest]), exports, depth + 1)
+        resolved = [
+            found
+            for glob in entry.globs
+            for found in _resolve("::".join([glob, *segments[end:]]), exports, depth + 1)
+        ]
+        return resolved or [path]
+    return [path]
 
 
 def _crate_roots(root: Path) -> list[Path]:

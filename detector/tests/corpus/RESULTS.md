@@ -28,14 +28,15 @@ Algorithmes désignés par les chemins du code (importés par `use` ou écrits d
 comme `md5::Md5::new()`), via les symboles de la base de connaissances, dans le code compilé
 par une installation par défaut : fichiers atteints depuis les racines (`src/lib.rs`,
 `build.rs`…) par les `mod` actifs, code sous `#[cfg(test)]` ou sous une feature non activée
-exclu. Limites actuelles, qui expliquent l'essentiel des erreurs : ce que la crate implémente
-elle-même et les réexports locaux (`pub(crate) use ring::*;`) ne sont pas vus (faux
+exclu. Les chemins sont résolus à travers les imports et les réexports de la crate
+(`pub(crate) use ring::*;` dans un module). Limites actuelles, qui expliquent l'essentiel des
+erreurs : ce que la crate implémente elle-même, avec ou sans bibliothèque, n'est pas vu (faux
 négatifs) ; un symbole ambigu de la base désigne plusieurs algorithmes (faux positifs).
 
 | Catégorie | Crates | Sans FP | VP | FP | FN | Précision | Rappel |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | crypto-library | 2 | 2 | 3 | 0 | 4 | 1.00 | 0.43 |
-| crypto-user | 6 | 4 | 21 | 2 | 9 | 0.91 | 0.70 |
+| crypto-user | 6 | 4 | 27 | 2 | 3 | 0.93 | 0.90 |
 | false-positive-trap | 3 | 3 | 1 | 0 | 0 | 1.00 | 1.00 |
 | no-crypto | 3 | 3 | 0 | 0 | 0 | — | — |
-| **total** | 14 | 12 | 25 | 2 | 13 | 0.93 | 0.66 |
+| **total** | 14 | 12 | 31 | 2 | 7 | 0.94 | 0.82 |

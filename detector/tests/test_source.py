@@ -307,8 +307,8 @@ def test_path_rooted_in_an_import_is_completed_by_it() -> None:
 
 def test_local_names_do_not_become_crates() -> None:
     # Le cas d'ironrdp-pdu : un module local s'appelle `rsa`. Importé, il se complète en un
-    # chemin local (`crate::…`) ; déclaré par `mod`, il est écarté. Dans les deux cas,
-    # `rsa::encrypt…` ne désigne pas la crate `rsa`.
+    # chemin local (`crate::…`) ; déclaré par `mod`, il devient `self::rsa::…` (relatif au
+    # module courant). Dans les deux cas, `rsa::encrypt…` ne désigne pas la crate `rsa`.
     imported = """\
         use crate::crypto::rsa;
         fn f() { rsa::encrypt_with_public_key(m, k); }
@@ -319,7 +319,13 @@ def test_local_names_do_not_become_crates() -> None:
         """
 
     assert code_paths(imported) == [("crate::crypto::rsa::encrypt_with_public_key", 2)]
-    assert code_paths(declared) == []
+    assert code_paths(declared) == [("self::rsa::encrypt_with_public_key", 2)]
+
+
+def test_use_of_a_declared_module_is_relative_to_the_current_module() -> None:
+    # Rust 2018 : dans `src/lib.rs`, `use ring_like::digest;` désigne le module local
+    # `ring_like` déclaré par `mod ring_like;`, pas une crate. C'est le cas de rcgen.
+    assert uses("mod ring_like;\nuse ring_like::digest;\n") == [("self::ring_like::digest", 2)]
 
 
 def test_importing_the_crate_itself_does_not_shadow_it() -> None:
@@ -740,3 +746,82 @@ def test_completed_path_is_not_counted_twice(tmp_path: Path) -> None:
     found = detect_from_source(root, KB)
 
     assert [(d.source, d.line) for d in found] == [("rsa::pss::SigningKey", 1)]
+
+
+# --- Réexports locaux --------------------------------------------------------------------
+# Le cas de rcgen : un module de la crate réexporte une autre crate (`pub(crate) use ring::*;`
+# dans `src/ring_like.rs`), et le reste du code passe par lui (`use crate::ring_like::signature;`).
+# Comme le compilateur, N2 connaît le chemin de module de chaque fichier (`crate::ring_like`) et
+# ses réexports, et résout chaque chemin jusqu'à une crate externe.
+
+
+def detections_in(root: Path) -> list[tuple[str, str, str, int]]:
+    return [
+        (d.algorithm, d.source, d.location or "", d.line or 0) for d in detect_from_source(root, KB)
+    ]
+
+
+def test_glob_reexport_is_resolved(tmp_path: Path) -> None:
+    root = write_crate(
+        tmp_path,
+        {
+            "src/lib.rs": "mod backend;\nmod keys;\n",
+            "src/backend.rs": "pub(crate) use ring::*;\n",
+            "src/keys.rs": (
+                "use crate::backend::signature::{self, Ed25519KeyPair};\n"
+                "fn f() { let a = &signature::ECDSA_P256_SHA256_ASN1; }\n"
+            ),
+        },
+    )
+
+    assert detections_in(root) == [
+        ("ecdsa", "ring::signature::ECDSA_P256_SHA256_ASN1", "src/keys.rs", 2),
+        ("ed25519", "ring::signature::Ed25519KeyPair", "src/keys.rs", 1),
+    ]
+
+
+def test_named_reexport_and_relative_paths_are_resolved(tmp_path: Path) -> None:
+    # `pub use rsa::pss as sig;` réexporte sous un autre nom ; `super::` remonte d'un module ;
+    # `use backend::…` dans `src/lib.rs` désigne le module local `backend`.
+    root = write_crate(
+        tmp_path,
+        {
+            "src/lib.rs": "mod backend;\nmod user;\nuse backend::sig::VerifyingKey;\n",
+            "src/backend.rs": "pub use rsa::pss as sig;\n",
+            "src/user.rs": "fn f() { super::backend::sig::SigningKey::new(k); }\n",
+        },
+    )
+
+    assert detections_in(root) == [
+        # Le réexport est lui-même un `use` qui désigne l'algorithme.
+        ("rsa-signature", "rsa::pss", "src/backend.rs", 1),
+        ("rsa-signature", "rsa::pss::SigningKey::new", "src/user.rs", 1),
+        ("rsa-signature", "rsa::pss::VerifyingKey", "src/lib.rs", 3),
+    ]
+
+
+def test_inactive_reexport_is_ignored(tmp_path: Path) -> None:
+    # Un réexport sous une feature non activée n'existe pas dans la crate compilée.
+    root = write_crate(
+        tmp_path,
+        {
+            "src/lib.rs": "mod backend;\nmod keys;\n",
+            "src/backend.rs": '#[cfg(feature = "ring")]\npub(crate) use ring::*;\n',
+            "src/keys.rs": "use crate::backend::signature::Ed25519KeyPair;\n",
+        },
+    )
+
+    assert detections_in(root) == []
+
+
+def test_local_item_that_is_not_a_reexport_stays_local(tmp_path: Path) -> None:
+    # Le cas d'ironrdp-pdu : `mod rsa;` local, sans réexport de la crate `rsa`.
+    root = write_crate(
+        tmp_path,
+        {
+            "src/lib.rs": "mod rsa;\nfn f() { rsa::encrypt_with_public_key(m, k); }\n",
+            "src/rsa.rs": "use num_bigint::BigUint;\npub fn encrypt_with_public_key() {}\n",
+        },
+    )
+
+    assert detections_in(root) == []
