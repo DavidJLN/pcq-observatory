@@ -1,0 +1,15 @@
+crate: chacha20poly1305
+version: 0.11.0
+checksum: 9b89e1c441e926b9c82a8d023f6e1b7ae0adcfaa7d621814e4d60789bac751cb
+category: crypto-library
+labeled_on: 2026-12-10
+used:
+  - algorithm: chacha20-poly1305
+    evidence: "src/lib.rs:189 — pub type ChaCha20Poly1305 = ChaChaPoly1305<ChaCha20, U12>"
+  - algorithm: chacha20
+    evidence: "src/lib.rs:159 — use chacha20::{ChaCha20, XChaCha20}, chiffrement de flot paramètre"
+notes: >
+  Implémente la construction AEAD ChaCha20-Poly1305 (RFC 8439) au-dessus des crates chacha20
+  et poly1305. XChaCha20-Poly1305 (src/lib.rs:192, nonce de 192 bits) n'a pas d'entrée au
+  catalogue ; Poly1305 seul non plus. Les variantes à tours réduits (ChaCha8, ChaCha12)
+  exigent la feature optionnelle `reduced-round`.

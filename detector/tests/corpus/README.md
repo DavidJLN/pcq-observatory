@@ -99,6 +99,10 @@ Ces règles définissent ce que « utiliser un algorithme » veut dire. Elles s'
 | Traits génériques au vocabulaire cryptographique, sans algorithme | `digest` |
 | Un seul algorithme parmi ceux d'une dépendance à plusieurs variantes (`sha2`) | `oauth2` |
 | Encodage confondu avec de la crypto | `base64` |
+| Famille complète implémentée par une crate (SHA-2) | `sha2` |
+| Mode générique paramétré par un chiffrement par bloc (`AesGcm<Aes128, U12>`) | `aes-gcm`, `chacha20poly1305` |
+| Algorithme de la base derrière une feature non activée (ECDH de `p256`) | `p256` |
+| Algorithme post-quantique et ses fonctions imposées par le standard (SHAKE) | `ml-dsa` |
 | Utilisateur de RSA | `cloudfront_sign`, `rcgen`, `ironrdp-pdu` |
 | Dépendance renommée (`md5 = { package = "md-5" }`) | `ironrdp-pdu` |
 | Bibliothèque dont le nom diffère du paquet (`md-5` → `md5`) | `postgres-protocol`, `ironrdp-pdu` |
@@ -112,13 +116,15 @@ Ces règles définissent ce que « utiliser un algorithme » veut dire. Elles s'
   `build.rs`) : absent de l'archive de la crate, il échappe à N2.
 - **Macros procédurales et `macro_rules!`** qui produisent des chemins vers de la crypto.
 
-## Limites connues de N2 révélées par le corpus
+## Limites connues révélées par le corpus
 
-- **Crates absentes de la base** : `curve25519-dalek` (X25519 dans `russh`), `ssh-key`
-  (types de clés ML-DSA), `pkcs5` (PBKDF2 du chiffrement PKCS#8).
-- **Deux paquets, un même nom Rust** : la crate `md5` (utilisée par `russh`) et la
+- **Crates absentes de la base** (N1 et N2) : `curve25519-dalek` (X25519 dans `russh`),
+  `ssh-key` (types de clés ML-DSA), `pkcs5` (PBKDF2 du chiffrement PKCS#8).
+- **Deux paquets, un même nom Rust** (N2) : la crate `md5` (utilisée par `russh`) et la
   bibliothèque de `md-5` s'appellent toutes deux `md5` dans le code. La base ne connaît que
   `md-5` ; les symboles de `md5` (`md5::Context`) n'y figurent pas.
+- **Base de connaissances sans notion de feature** (N1) : une crate de la base implémente tous
+  ses algorithmes aux yeux de N1, même ceux derrière une feature non activée (ECDH de `p256`).
 
 ## Vérifications en attente
 

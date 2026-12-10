@@ -15,11 +15,11 @@ from pqcobs.source import UsePath, detect_from_uses
 # Périmètre validé en phase 0. Ajouter une crate ici *avant* de l'ajouter à la base.
 EXPECTED_CRATES = {
     # Asymétrique classique
-    "rsa", "p256", "p384", "k256", "ed25519-dalek", "x25519-dalek", "dsa",
+    "rsa", "p256", "p384", "k256", "ed25519-dalek", "x25519-dalek", "dsa", "ecdsa",
     # Symétrique
     "aes", "aes-gcm", "chacha20", "chacha20poly1305",
     # Hachage
-    "sha2", "sha3", "blake2", "blake3", "sha1", "md-5",
+    "sha2", "sha3", "shake", "blake2", "blake3", "sha1", "md-5",
     # MAC / dérivation de clé
     "hmac", "hkdf", "pbkdf2", "argon2", "scrypt",
     # Boîtes à outils
@@ -209,6 +209,13 @@ SYMBOL_WITNESSES = [
     # russh : variante OpenSSH de ChaCha20-Poly1305
     ("aws_lc_rs::aead::chacha20_poly1305_openssh::SealingKey", {"chacha20-poly1305"}),
     ("ring::aead::chacha20_poly1305_openssh", {"chacha20-poly1305"}),
+    # ml-dsa : SHAKE de la crate shake
+    ("shake::Shake128", {"shake128"}),
+    ("shake::Shake256Reader", {"shake256"}),
+    # p256 : ECDSA générique sur la courbe, sous un nom renommé (ecdsa-core)
+    ("ecdsa::SigningKey", {"ecdsa"}),
+    ("ecdsa::EcdsaCurve", {"ecdsa"}),
+    ("ecdsa::der::Signature", {"ecdsa"}),
     # native-tls et autres utilisateurs d'openssl
     ("openssl::hash::MessageDigest::sha256", {"sha-256"}),
     ("openssl::hash::MessageDigest::sha3_256", {"sha3-256"}),
@@ -242,6 +249,9 @@ SYMBOL_WITNESSES = [
     ("openssl::sign::Signer", set()),
     ("openssl::symm::Cipher::camellia_128_cbc", set()),  # absent du catalogue
     ("scrypt::errors::InvalidParams", set()),
+    ("shake::Shake", set()),  # générique sur le débit : l'alias choisit la variante
+    ("ecdsa::elliptic_curve", set()),  # réexport générique des courbes
+    ("ecdsa::Error", set()),
 ]
 
 

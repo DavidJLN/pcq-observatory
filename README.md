@@ -77,7 +77,7 @@ main.
 
 Ce que le détecteur sait déjà faire :
 
-- **base de connaissances** : 35 crates, 71 algorithmes, chacun classé (`quantum-vulnerable`,
+- **base de connaissances** : 37 crates, 71 algorithmes, chacun classé (`quantum-vulnerable`,
   `quantum-resistant`, `quantum-weakened`, `quantum-safe-symmetric`, `hybrid`,
   `classically-broken`) ;
 - **N1, manifeste** : lit `Cargo.toml` (features par défaut, dépendances optionnelles,
@@ -96,8 +96,8 @@ Ce que le détecteur sait déjà faire :
 - **mesure de la précision** : sur un corpus de crates étiquetées à la main, avec les chiffres
   publiés dans [`detector/tests/corpus/RESULTS.md`](detector/tests/corpus/RESULTS.md).
 
-Mesure actuelle sur le corpus (26 crates) : précision 0,38 et rappel 0,97 pour N1,
-précision 0,96 et rappel 0,77 pour N2. Reste à faire en phase 1 : l'agrandissement du corpus.
+Mesure actuelle sur le corpus (31 crates) : précision 0,41 et rappel 0,97 pour N1,
+précision 0,96 et rappel 0,73 pour N2. Reste à faire en phase 1 : l'agrandissement du corpus.
 Les algorithmes recodés à la main, sans bibliothèque, échappent par nature à N1 et N2.
 
 ## Composants

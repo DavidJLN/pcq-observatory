@@ -1,0 +1,15 @@
+crate: p256
+version: 0.14.0
+checksum: d2c9239b2dbc807adbbe147e8cf72ea7450c3a0aabe62cb8e75ff4ec22e1f72a
+category: crypto-library
+labeled_on: 2026-12-10
+used:
+  - algorithm: ecdsa
+    evidence: "src/ecdsa.rs:65 — pub type SigningKey = ecdsa_core::SigningKey<NistP256>"
+  - algorithm: sha-256
+    evidence: "src/ecdsa.rs:73 — type Digest = sha2::Sha256, hachage par défaut d'ECDSA P-256"
+notes: >
+  Courbe NIST P-256 : arithmétique (feature arithmetic) et ECDSA (feature ecdsa), activés
+  par défaut. ECDH exige la feature optionnelle `ecdh` (src/lib.rs:21) : non étiqueté.
+  Piège pour les symboles ambigus : `p256::PublicKey` sert à ECDSA comme à ECDH. SHA-384
+  n'apparaît que dans les tests (src/ecdsa.rs:118).

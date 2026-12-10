@@ -1,0 +1,22 @@
+crate: sha2
+version: 0.11.3
+checksum: 820083d430c52864bf834423fc988cbcf61685d6f9d22a765a64e3f6cfe3521c
+category: crypto-library
+labeled_on: 2026-12-10
+used:
+  - algorithm: sha-224
+    evidence: "src/lib.rs:54 — pub struct Sha224"
+  - algorithm: sha-256
+    evidence: "src/lib.rs:36 — pub struct Sha256 (compression dans src/sha256.rs)"
+  - algorithm: sha-384
+    evidence: "src/lib.rs:42 — pub struct Sha384"
+  - algorithm: sha-512
+    evidence: "src/lib.rs:48 — pub struct Sha512 (compression dans src/sha512.rs)"
+  - algorithm: sha-512-224
+    evidence: "src/lib.rs:60 — pub struct Sha512_224"
+  - algorithm: sha-512-256
+    evidence: "src/lib.rs:66 — pub struct Sha512_256"
+notes: >
+  Implémente toute la famille SHA-2 (FIPS 180-4) : deux fonctions de compression (SHA-256
+  et SHA-512), dont les autres variantes sont des troncatures avec d'autres valeurs
+  initiales. Features par défaut : alloc, oid (identifiants d'objet ASN.1).

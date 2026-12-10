@@ -101,6 +101,20 @@
 
 # --- Symétrique ------------------------------------------------------------------------------
 
+- name: ecdsa                    # 0.17.1 — ECDSA générique sur la courbe (src/lib.rs)
+  kind: dedicated
+  algorithms: [ecdsa]
+  symbols:
+    # Tout ce que la crate définit est propre à ECDSA ; ses réexports génériques
+    # (`elliptic_curve`, `signature::Error`…) n'ont pas de symbole.
+    SigningKey: [ecdsa]
+    VerifyingKey: [ecdsa]
+    Signature: [ecdsa]
+    EcdsaCurve: [ecdsa]
+    RecoveryId: [ecdsa]
+    der: [ecdsa]
+    hazmat: [ecdsa]
+
 - name: aes                      # 0.9.4 — chiffrement par bloc seul (les modes sont ailleurs)
   kind: dedicated
   algorithms: [aes-128, aes-192, aes-256]
@@ -160,6 +174,16 @@
     Sha3_384: [sha3-384]
     Sha3_512: [sha3-512]
     Keccak256: [keccak-256]
+
+- name: shake                    # 0.1.0 — SHAKE128/256, sortis de sha3 (src/lib.rs)
+  kind: dedicated
+  algorithms: [shake128, shake256]
+  symbols:
+    # `Shake<RATE>` est générique sur le débit : seuls les alias nomment une variante.
+    Shake128: [shake128]
+    Shake128Reader: [shake128]
+    Shake256: [shake256]
+    Shake256Reader: [shake256]
 
 - name: blake2                   # 0.11.0
   kind: dedicated

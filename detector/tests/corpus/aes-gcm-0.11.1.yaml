@@ -1,0 +1,20 @@
+crate: aes-gcm
+version: 0.11.1
+checksum: 7f2b8006a0c83f52b62ba44a97b58bf76fe2f70a329e588f67f89691d93d498f
+category: crypto-library
+labeled_on: 2026-12-10
+used:
+  - algorithm: aes-128-gcm
+    evidence: "src/lib.rs:148 — pub type Aes128Gcm = AesGcm<Aes128, U12>"
+  - algorithm: aes-256-gcm
+    evidence: "src/lib.rs:153 — pub type Aes256Gcm = AesGcm<Aes256, U12>"
+  - algorithm: aes-128
+    evidence: "src/lib.rs:104 — use aes::Aes128, chiffrement par bloc paramètre de Aes128Gcm"
+  - algorithm: aes-256
+    evidence: "src/lib.rs:104 — use aes::Aes256, chiffrement par bloc paramètre de Aes256Gcm"
+notes: >
+  Implémente le mode GCM (compteur + GHASH, crate ghash) au-dessus d'un chiffrement par
+  bloc générique ; la feature par défaut `aes` fournit les alias Aes128Gcm et Aes256Gcm.
+  AES-128 et AES-256 sont nommés comme paramètres de AesGcm : ils comptent (règle 4, comme
+  SigningKey::<Sha256>). AES-192-GCM n'a pas d'alias : il faudrait que l'appelant écrive
+  AesGcm<Aes192, U12> lui-même. GHASH n'est pas au catalogue.
