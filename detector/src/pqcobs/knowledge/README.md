@@ -23,6 +23,9 @@ sans toucher au détecteur.
 # crates.yaml
 - name: rsa
   kind: dedicated            # dedicated (un algorithme ou une famille) ou toolkit
+  # lib: md5                 # facultatif : nom de la bibliothèque s'il diffère du paquet
+  #                          # (`md-5` déclare `[lib] name = "md5"`) ; par défaut, le nom du
+  #                          # paquet avec des soulignés à la place des tirets
   algorithms: [rsa-signature, rsa-encryption]
   symbols:                   # facultatif : détection N2 dans le code source
     pkcs1v15::SigningKey: [rsa-signature]

@@ -115,6 +115,16 @@ def read_dependencies(manifest: Path) -> list[str]:
     )
 
 
+def read_renamed_dependencies(manifest: Path) -> dict[str, str]:
+    """alias → paquet, pour les dépendances renommées (`md5 = { package = "md-5" }`).
+
+    Le code importe une dépendance renommée sous son alias (`use md5::Md5`) : N2 en a besoin
+    pour la relier à la base de connaissances, qui connaît le paquet.
+    """
+    dependencies = _declared_dependencies(_read_toml(manifest))
+    return {alias: package for alias, (package, _) in dependencies.items() if alias != package}
+
+
 def read_enabled_features(manifest: Path) -> set[str]:
     """Features de la crate activées par défaut : celles que `#[cfg(feature = "…")]` voit."""
     data = _read_toml(manifest)

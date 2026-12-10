@@ -152,6 +152,8 @@ SYMBOL_WITNESSES = [
     ("aws_lc_rs::hmac", {"hmac"}),  # module dédié à HMAC
     # ml-kem
     ("sha3::Sha3_512", {"sha3-512"}),
+    # postgres-protocol : le paquet `md-5` déclare une bibliothèque nommée `md5` (`lib`)
+    ("md5::Md5", {"md5"}),
     # Variantes proches à ne pas confondre (motifs exacts, pas des préfixes)
     ("sha2::Sha512_256", {"sha-512-256"}),
     ("hpke::kem::MlKem768P256", {"mlkem768-p256"}),

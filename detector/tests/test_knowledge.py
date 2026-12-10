@@ -263,3 +263,31 @@ def test_rejects_symbols_that_are_not_a_mapping(tmp_path: Path) -> None:
 
     with pytest.raises(KnowledgeError, match="symbols"):
         load_knowledge(write_knowledge(tmp_path, crates=crates))
+
+
+# --- Nom de la bibliothèque (`lib`) ----------------------------------------------------------
+# Dans le code, une crate s'appelle par le nom de sa bibliothèque. Par défaut, c'est le nom du
+# paquet, tirets remplacés par des soulignés (`ml-kem` → `ml_kem`) ; un paquet peut en déclarer
+# un autre dans son `[lib] name` (`md-5` → `md5`). Le champ `lib` de la base le note.
+
+
+def test_rust_name_defaults_to_package_name_with_underscores(tmp_path: Path) -> None:
+    kb = load_knowledge(write_knowledge(tmp_path))
+
+    assert kb.crates["ml-kem"].lib is None
+    assert kb.crates["ml-kem"].rust_name == "ml_kem"
+
+
+def test_lib_overrides_rust_name(tmp_path: Path) -> None:
+    crates = VALID_CRATES.replace("- name: ml-kem\n", "- name: ml-kem\n  lib: mlkem\n")
+
+    assert load_knowledge(write_knowledge(tmp_path, crates=crates)).crates["ml-kem"].rust_name == (
+        "mlkem"
+    )
+
+
+def test_rejects_non_textual_lib(tmp_path: Path) -> None:
+    crates = VALID_CRATES.replace("- name: ml-kem\n", "- name: ml-kem\n  lib: 5\n")
+
+    with pytest.raises(KnowledgeError, match="lib"):
+        load_knowledge(write_knowledge(tmp_path, crates=crates))

@@ -115,6 +115,18 @@ class Crate:
     # Tuple plutôt que dictionnaire : un dictionnaire n'est pas hachable, ce qui casserait
     # l'immuabilité de `frozen=True`. L'ordre du fichier est conservé.
     symbols: tuple[Symbol, ...] = ()
+    # Nom de la bibliothèque quand le paquet en déclare un autre (`[lib] name`) : le paquet
+    # `md-5` s'importe sous le nom `md5`. `None` : nom par défaut (voir `rust_name`).
+    lib: str | None = None
+
+    @property
+    def rust_name(self) -> str:
+        """Le nom sous lequel le code Rust importe la crate (`use md5::Md5`).
+
+        Par défaut, le nom du paquet avec des soulignés à la place des tirets : un identifiant
+        Rust ne peut pas contenir de tiret (`aes-gcm` → `aes_gcm`).
+        """
+        return self.lib or self.name.replace("-", "_")
 
 
 @dataclass(frozen=True)
@@ -202,6 +214,7 @@ def _parse_crate(entry: dict[str, Any]) -> Crate:
         kind=_parse_enum(CrateKind, entry, "kind", context=context),
         algorithms=algorithm_ids,
         symbols=_parse_symbols(entry.get("symbols", {}), algorithm_ids, context=context),
+        lib=_optional_str(entry, "lib", context=context),
     )
 
 

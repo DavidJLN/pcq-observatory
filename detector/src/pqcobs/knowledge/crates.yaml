@@ -185,6 +185,7 @@
     Sha1: [sha-1]
 
 - name: md-5                     # 0.11.0
+  lib: md5                       # `[lib] name = "md5"` : le code écrit `use md5::Md5`
   kind: dedicated
   algorithms: [md5]
   symbols:
