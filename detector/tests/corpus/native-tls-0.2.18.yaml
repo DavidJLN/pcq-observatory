@@ -1,0 +1,23 @@
+crate: native-tls
+version: 0.2.18
+checksum: 465500e14ea162429d264d44189adc38b199b62b1c21eea9f69e4b73cb03bbf2
+category: false-positive-trap
+labeled_on: 2026-12-10
+used:
+  - algorithm: sha-256
+    evidence: "src/imp/openssl.rs:486 — Nid::MD5 | Nid::SHA1 => MessageDigest::sha256(), liaison de canal tls-server-end-point"
+uncertain:
+  - algorithm: sha-224
+    reason: "src/imp/security_framework.rs:554 : choisi à l'exécution d'après l'algorithme de signature du certificat"
+  - algorithm: sha-384
+    reason: "src/imp/openssl.rs:487 et src/imp/security_framework.rs:563 : choisi à l'exécution d'après le certificat"
+  - algorithm: sha-512
+    reason: "src/imp/openssl.rs:487 et src/imp/security_framework.rs:567 : choisi à l'exécution d'après le certificat"
+notes: >
+  Façade TLS sur la bibliothèque du système, choisie par plateforme : OpenSSL hors Windows
+  et Apple, schannel sous Windows, Security.framework sous Apple (src/lib.rs:104-110, par
+  `#[cfg_attr(…, path = "imp/….rs")] mod imp;`). Le code propre à une plateforme compte
+  (règle 2). Suites, échanges de clés et signatures TLS sont négociés par la bibliothèque
+  du système : niveau N3 ou exécution, non étiquetés. Piège N1 : openssl, dépendance propre
+  à une plateforme, fournit des dizaines d'algorithmes. MD5 et SHA-1 sont nommés
+  (src/imp/openssl.rs:486) mais seulement pour être remplacés par SHA-256.

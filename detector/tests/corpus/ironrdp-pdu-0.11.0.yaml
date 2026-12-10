@@ -1,0 +1,23 @@
+crate: ironrdp-pdu
+version: 0.11.0
+checksum: 52d2251374ed85a74ece0cbf582db91257d7b078aa377dd89feac649fb61769f
+category: crypto-user
+labeled_on: 2026-12-10
+used:
+  - algorithm: rsa-encryption
+    evidence: "src/crypto/rsa.rs:62 — m.modpow(&e, &n) : RSA brut recodé, appelé par src/rdp/server_license/client_new_license_request/mod.rs:72"
+  - algorithm: rc4
+    evidence: "src/crypto/rc4.rs:4 — struct Rc4 recodée, appelée par src/rdp/server_license/client_license_info.rs:81"
+  - algorithm: md5
+    evidence: src/rdp/server_license/mod.rs:452 — md5::Md5::new()
+  - algorithm: sha-1
+    evidence: src/rdp/server_license/mod.rs:442 — sha1::Sha1::new()
+  - algorithm: hmac
+    evidence: src/rdp/client_info.rs:422 — hmac::Hmac::<md5::Md5>::new_from_slice(…), reconnexion automatique
+notes: >
+  Messages du protocole RDP. La crypto sert à la licence serveur (MS-RDPELE : RSA sans
+  bourrage, RC4, MD5, SHA-1) et à la reconnexion automatique (HMAC-MD5). RSA et RC4 sont
+  implémentés par la crate (src/crypto/), sur num-bigint pour RSA. Aucune feature par
+  défaut, aucune crypto optionnelle. Cas témoin : dépendance renommée dans le manifeste
+  (`md5 = { package = "md-5" }`). Les crates pkcs1 et x509-cert ne servent qu'à décoder
+  des clés et des certificats (src/rdp/server_license/server_license_request/mod.rs:219-241).

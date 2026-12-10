@@ -1,0 +1,15 @@
+crate: cloudfront_sign
+version: 0.4.1
+checksum: 645d040530a8e39d8a31083d956c72ff77ec6dc13609763080b15360474c7d00
+category: crypto-user
+labeled_on: 2026-12-10
+used:
+  - algorithm: rsa-signature
+    evidence: src/lib.rs:141 — rsa.sign(rsa::Pkcs1v15Sign::new::<Sha1>(), &sha1_digest)
+  - algorithm: sha-1
+    evidence: src/lib.rs:136 — Sha1::new(), empreinte de la politique avant signature
+notes: >
+  URL et cookies signés pour AWS CloudFront : la politique est signée en RSA PKCS#1 v1.5 sur
+  une empreinte SHA-1, comme l'impose CloudFront (src/lib.rs:132-145). Un seul fichier,
+  aucune feature. Cas témoin : algorithme vulnérable au quantique (RSA) combiné à un
+  algorithme déjà cassé (SHA-1).

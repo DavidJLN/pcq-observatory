@@ -1,0 +1,12 @@
+crate: cookie
+version: 0.18.3
+checksum: d55f2d6c30eeec7d5c6f98bd4395d4abb1895629eab97ee6522d340623615f8a
+category: false-positive-trap
+labeled_on: 2026-12-10
+used: []
+notes: >
+  Cookies HTTP. Aucune feature par défaut. Toute la crypto est dans src/secure/, déclaré
+  par `#[cfg(any(feature = "private", feature = "signed"))] mod secure;` (src/lib.rs:90) :
+  AES-256-GCM (feature private), HMAC-SHA-256 (feature signed), HKDF-SHA-256 (feature
+  key-expansion). Ces dépendances sont toutes optionnelles : piège pour N2 surtout, qui
+  verrait les `use aes_gcm::…` de src/secure/ sans l'arbre des modules.

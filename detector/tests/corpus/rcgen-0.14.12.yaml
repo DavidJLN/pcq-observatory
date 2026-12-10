@@ -1,0 +1,27 @@
+crate: rcgen
+version: 0.14.12
+checksum: 583c44c2a24fa99b42f798a62fb22a13ec819d1d381d58a424453ebfda8e724e
+category: crypto-user
+labeled_on: 2026-12-10
+used:
+  - algorithm: ecdsa
+    evidence: src/key_pair.rs:101 — EcdsaKeyPair::generate_pkcs8(…) ; KeyPair::generate() choisit PKCS_ECDSA_P384_SHA384 (ligne 86)
+  - algorithm: ed25519
+    evidence: src/key_pair.rs:112 — Ed25519KeyPair::generate_pkcs8(rng)
+  - algorithm: rsa-signature
+    evidence: src/key_pair.rs:252 — KeyPairKind::Rsa(rsakp, &signature::RSA_PKCS1_SHA256)
+  - algorithm: sha-256
+    evidence: src/certificate.rs:463 — digest::digest(&digest::SHA256, pub_key.der_bytes())
+  - algorithm: sha-384
+    evidence: src/lib.rs:726 — Self::Sha384 => &digest::SHA384 (identifiant de clé)
+  - algorithm: sha-512
+    evidence: src/lib.rs:728 — Self::Sha512 => &digest::SHA512 (identifiant de clé)
+notes: >
+  Génération de certificats X.509. Features par défaut : crypto, pem, ring ; le moteur est
+  la boîte à outils ring (src/ring_like.rs:3, `pub(crate) use ring::*`). L'algorithme de
+  signature est un paramètre de l'API (SignatureAlgorithm), mais le code nomme lui-même
+  chaque variante prise en charge et l'appelle (src/key_pair.rs:236-258) : ECDSA P-256 et
+  P-384, Ed25519, RSA PKCS#1 avec SHA-256/384/512 (signature seulement : ring ne génère pas
+  de clé RSA). Hors périmètre, derrière la feature aws_lc_rs : ML-DSA (PqdsaKeyPair), ECDSA
+  P-521, génération de clés RSA. Piège N1 : ring fournit aussi AES-GCM, ChaCha20-Poly1305,
+  X25519, HMAC, HKDF, PBKDF2…, que rcgen n'appelle pas.

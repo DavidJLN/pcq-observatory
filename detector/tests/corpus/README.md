@@ -54,7 +54,8 @@ Ces règles définissent ce que « utiliser un algorithme » veut dire. Elles s'
    plus tard exactement les mêmes octets que ceux qu'on a lus.
 2. **Features par défaut.** Seul compte le code compilé avec les features par défaut de la crate.
    Un algorithme derrière une feature optionnelle n'est pas « utilisé » (on peut le mentionner
-   dans `notes`).
+   dans `notes`). Le code propre à une plateforme (`#[cfg(unix)]`, dépendance
+   `[target.'cfg(…)'.dependencies]`) compte : il est compilé sur au moins une plateforme.
 3. **Code livré seulement.** On lit `src/` et le `build.rs` éventuel. Les dossiers `tests/`,
    `examples/` et `benches/` ne comptent pas : ils ne sont pas compilés chez l'utilisateur.
 4. **Usage direct.** Un algorithme compte s'il est implémenté par la crate, ou **choisi par son
@@ -80,18 +81,20 @@ Ces règles définissent ce que « utiliser un algorithme » veut dire. Elles s'
 3. Écrire `<crate>-<version>.yaml` en suivant les règles ci-dessus.
 4. `pytest detector` doit rester vert : le chargeur valide le format et les références.
 
+## Cas couverts
+
+| Cas | Crate |
+|---|---|
+| Dépendance à une boîte à outils (`ring`) activée par défaut | `rcgen` |
+| Utilisateur de RSA | `cloudfront_sign`, `rcgen`, `ironrdp-pdu` |
+| Dépendance renommée (`md5 = { package = "md-5" }`) | `ironrdp-pdu` |
+| Bibliothèque dont le nom diffère du paquet (`md-5` → `md5`) | `postgres-protocol`, `ironrdp-pdu` |
+| Dépendance propre à une plateforme, module choisi par `cfg_attr(…, path)` | `native-tls` |
+| Crypto optionnelle, modules entiers derrière une feature | `jsonwebtoken`, `age`, `cookie` |
+| Algorithmes implémentés par la crate elle-même | `ml-kem`, `ed25519-dalek`, `ironrdp-pdu` (RSA, RC4), `postgres-protocol` (PBKDF2) |
+
 ## Cas pas encore couverts
 
-À ajouter quand le détecteur concerné sera écrit (phase 1), comme test d'acceptation :
-
-- **Dépendance à une boîte à outils** (`ring`, `openssl`, `aws-lc-rs`) activée par défaut : le
-  cas où N1 doit baisser sa confiance.
-- **Utilisateur de RSA** : l'algorithme vulnérable le plus répandu, absent du corpus (seule la
-  fixture `demo-signer` l'utilise).
-- **Dépendance renommée** dans le manifeste (`nom = { package = "…" }`).
-- **Dépendance propre à une plateforme** (`[target.'cfg(…)'.dependencies]`).
-- **Second piège « crypto optionnelle »**, par exemple `cookie` (aucune feature par défaut ;
-  signature et chiffrement derrière les features `signed` et `private`).
 - **Implémentation TLS ou SSH** (`rustls`, `russh`) : beaucoup d'algorithmes négociables.
 
 ## Vérifications en attente

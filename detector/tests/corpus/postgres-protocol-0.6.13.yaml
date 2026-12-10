@@ -1,0 +1,20 @@
+crate: postgres-protocol
+version: 0.6.13
+checksum: 66fa7b6325c7a79f4910bff926c57c858fd5fcd64ce0d8e8da19ab0719466ce0
+category: crypto-user
+labeled_on: 2026-12-10
+used:
+  - algorithm: md5
+    evidence: src/authentication/mod.rs:14 — Md5::new(), authentification « md5 » de PostgreSQL
+  - algorithm: sha-256
+    evidence: src/authentication/sasl.rs:224 — Sha256::default(), clé stockée SCRAM
+  - algorithm: hmac
+    evidence: src/authentication/sasl.rs:50 — Hmac::<Sha256>::new_from_slice(str)
+  - algorithm: pbkdf2
+    evidence: "src/authentication/sasl.rs:48 — fn hi(…) : PBKDF2-HMAC-SHA-256 (un bloc) recodé à la main, la fonction Hi de SCRAM (RFC 5802)"
+notes: >
+  Protocole client de PostgreSQL : authentification md5 (src/authentication/mod.rs,
+  src/password/mod.rs:103) et SCRAM-SHA-256 (src/authentication/sasl.rs,
+  src/password/mod.rs:67-78). PBKDF2 n'est pas appelé depuis une crate : la crate
+  l'implémente (règle 4). Cas témoin : le paquet `md-5` déclare une bibliothèque nommée
+  `md5`, et c'est sous ce nom que le code l'importe (`use md5::Md5`).

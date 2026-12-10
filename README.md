@@ -39,8 +39,8 @@ Ce que le détecteur sait déjà faire :
 - **mesure de la précision** : sur un corpus de crates étiquetées à la main, avec les chiffres
   publiés dans [`detector/tests/corpus/RESULTS.md`](detector/tests/corpus/RESULTS.md).
 
-Mesure actuelle sur le corpus : précision 0,37 et rappel 0,85 pour N1, précision 0,90 et
-rappel 0,45 pour N2. Reste à faire en phase 1 : un meilleur rappel de N2 (chemins écrits en
+Mesure actuelle sur le corpus (14 crates) : précision 0,29 et rappel 0,84 pour N1,
+précision 0,92 et rappel 0,32 pour N2. Reste à faire en phase 1 : un meilleur rappel de N2 (chemins écrits en
 entier dans le code, sans `use`) et l'agrandissement du corpus.
 
 ## Composants

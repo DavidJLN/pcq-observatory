@@ -15,10 +15,10 @@ elle-même : il ne voit que ce que ses dépendances fournissent.
 | Catégorie | Crates | VP | FP | FN | Précision | Rappel |
 |---|---:|---:|---:|---:|---:|---:|
 | crypto-library | 2 | 5 | 8 | 2 | 0.38 | 0.71 |
-| crypto-user | 2 | 12 | 21 | 1 | 0.36 | 0.92 |
-| false-positive-trap | 1 | 0 | 0 | 0 | — | — |
+| crypto-user | 6 | 26 | 37 | 4 | 0.41 | 0.87 |
+| false-positive-trap | 3 | 1 | 35 | 0 | 0.03 | 1.00 |
 | no-crypto | 3 | 0 | 0 | 0 | — | — |
-| **total** | 8 | 17 | 29 | 3 | 0.37 | 0.85 |
+| **total** | 14 | 32 | 80 | 6 | 0.29 | 0.84 |
 
 ## N2 — code source
 
@@ -33,7 +33,7 @@ sont pas vus (faux négatifs) ; un symbole ambigu de la base désigne plusieurs 
 | Catégorie | Crates | VP | FP | FN | Précision | Rappel |
 |---|---:|---:|---:|---:|---:|---:|
 | crypto-library | 2 | 3 | 0 | 4 | 1.00 | 0.43 |
-| crypto-user | 2 | 6 | 1 | 7 | 0.86 | 0.46 |
-| false-positive-trap | 1 | 0 | 0 | 0 | — | — |
+| crypto-user | 6 | 9 | 1 | 21 | 0.90 | 0.30 |
+| false-positive-trap | 3 | 0 | 0 | 1 | — | 0.00 |
 | no-crypto | 3 | 0 | 0 | 0 | — | — |
-| **total** | 8 | 9 | 1 | 11 | 0.90 | 0.45 |
+| **total** | 14 | 12 | 1 | 26 | 0.92 | 0.32 |
