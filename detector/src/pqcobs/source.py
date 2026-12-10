@@ -58,7 +58,7 @@ def extract_uses(source: bytes, features: Set[str] = frozenset()) -> list[UsePat
     Le code sûrement désactivé avec les `features` actives est sauté (voir `_active_children`).
     """
     # tree-sitter travaille sur des octets (UTF-8), pas sur des chaînes Python.
-    return _scan(source, features).uses
+    return [use for use, _ in _scan(source, features).uses]
 
 
 def extract_code_paths(source: bytes, features: Set[str] = frozenset()) -> list[UsePath]:
@@ -71,7 +71,7 @@ def extract_code_paths(source: bytes, features: Set[str] = frozenset()) -> list[
     Un chemin dont la racine est un module déclaré dans le fichier (`mod rsa;`) est écarté :
     il désigne un élément local, pas une crate.
     """
-    return [path for path, _ in _scan(source, features).code_paths]
+    return [path for path, _, _ in _scan(source, features).code_paths]
 
 
 @dataclass(frozen=True)
@@ -87,19 +87,28 @@ class _ModuleDeclaration:
     conventional: bool = True
 
 
+# Suite des modules en ligne (`mod shim { … }`) qui entourent un élément dans son fichier.
+Scope = tuple[str, ...]
+
+
 @dataclass(frozen=True)
 class _FileScan:
-    """Ce qu'une seule analyse d'un fichier fournit."""
+    """Ce qu'une seule analyse d'un fichier fournit.
 
-    uses: list[UsePath]
+    Un fichier peut contenir des modules en ligne (`mod shim { … }`) : chacun a ses propres
+    imports. Une portée (`Scope`) est la suite des modules en ligne qui entourent un élément,
+    `()` pour le module du fichier lui-même.
+    """
+
+    uses: list[tuple[UsePath, Scope]]
     # Chemins du code, dans l'ordre du fichier, avec l'import qui a complété leur racine
-    # (`None` si le chemin est écrit en entier).
-    code_paths: list[tuple[UsePath, str | None]]
+    # (`None` si le chemin est écrit en entier) et leur portée.
+    code_paths: list[tuple[UsePath, str | None, Scope]]
     modules: list[_ModuleDeclaration]
-    # Ce que le fichier importe, donc ce que son module rend accessible à travers lui (un
+    # Ce que chaque portée importe, donc ce que son module rend accessible à travers lui (un
     # « réexport ») : noms importés → chemin, et cibles des jokers (`use ring::*;` → `ring`).
-    imported: dict[str, str]
-    globs: list[str]
+    imported: dict[Scope, dict[str, str]]
+    globs: dict[Scope, list[str]]
 
 
 _PATH_NODES = {"scoped_identifier", "scoped_type_identifier"}
@@ -109,48 +118,80 @@ def _scan(source: bytes, features: Set[str]) -> _FileScan:
     """Les `use`, les chemins du code et les déclarations de modules actifs d'un fichier."""
     # tree-sitter travaille sur des octets (UTF-8), pas sur des chaînes Python.
     tree = Parser(_RUST).parse(source)
-    uses: list[UsePath] = []
+    raw_uses: list[tuple[UsePath, Scope]] = []
     modules: list[_ModuleDeclaration] = []
-    path_nodes: list[Node] = []
-    imported: dict[str, str] = {}  # nom introduit par un `use` → chemin importé
-    declared: set[str] = set()  # modules déclarés dans le fichier (`mod x;`, `mod x { … }`)
+    path_nodes: list[tuple[Node, Scope]] = []
+    raw_imported: dict[Scope, dict[str, str]] = {}  # nom introduit par un `use` → chemin
+    declared: dict[Scope, set[str]] = {}  # modules déclarés (`mod x;`, `mod x { … }`)
     for node in _find_active(
         tree.root_node, {"use_declaration", "mod_item", *_PATH_NODES}, features
     ):
+        scope = _scope(node)
         if node.type == "use_declaration":
             argument = node.child_by_field_name("argument")
             if argument is not None:
-                uses.extend(_expand(argument, prefix=""))
-                imported |= _imported_names(argument, prefix="")
+                raw_uses += [(use, scope) for use in _expand(argument, prefix="")]
+                raw_imported.setdefault(scope, {}).update(_imported_names(argument, prefix=""))
         elif node.type == "mod_item":
             name = node.child_by_field_name("name")
             if name is not None:
-                declared.add(_text(name))
+                declared.setdefault(scope, set()).add(_text(name))
             if node.child_by_field_name("body") is None:  # `mod x;` et non `mod x { … }`
                 modules.append(_module_declaration(node, features))
         elif _is_outermost_code_path(node):
-            path_nodes.append(node)
+            path_nodes.append((node, scope))
 
-    def local(path: str) -> str:
-        # Rust 2018 : un chemin qui commence par un module déclaré dans le fichier désigne ce
-        # module, pas une crate. On le marque `self::`, relatif au module courant.
-        return _join("self", path) if path.partition("::")[0] in declared else path
+    def local(path: str, scope: Scope, excluded: str = "") -> str:
+        """Rend explicite la racine d'un chemin quand elle est un nom de la portée (Rust 2018).
 
-    uses = [UsePath(local(use.path), use.line) for use in uses]
-    imported = {name: local(target) for name, target in imported.items()}
-    globs = [use.path.removesuffix("::*") for use in uses if use.path.endswith("::*")]
+        Un module déclaré dans la portée est marqué `self::` (relatif au module courant, pas
+        une crate) ; un nom importé est remplacé par son chemin (`use ring as ring_like;` puis
+        `use ring_like::rand;`). `excluded` évite qu'un import se remplace par lui-même.
+        """
+        names = raw_imported.get(scope, {})
+        for _ in range(8):  # borne les imports qui se citent en boucle
+            root, _, rest = path.partition("::")
+            if root in declared.get(scope, set()):
+                return _join("self", path)
+            target = names.get(root) if root != excluded else None
+            if target is None:
+                return path
+            path = _join(target, rest)
+        return path
 
-    code_paths: list[tuple[UsePath, str | None]] = []
-    for node in path_nodes:
+    imported = {
+        scope: {name: local(target, scope, excluded=name) for name, target in names.items()}
+        for scope, names in raw_imported.items()
+    }
+    uses = [(UsePath(local(use.path, scope), use.line), scope) for use, scope in raw_uses]
+    globs: dict[Scope, list[str]] = {}
+    for use, scope in uses:
+        if use.path.endswith("::*"):
+            globs.setdefault(scope, []).append(use.path.removesuffix("::*"))
+
+    code_paths: list[tuple[UsePath, str | None, Scope]] = []
+    for node, scope in path_nodes:
         path = _strip_generics(_text(node))
         root, _, rest = path.partition("::")
         if not root.isidentifier():
             continue
-        origin = imported.get(root)
-        if origin is not None:
-            path = _join(origin, rest)
-        code_paths.append((UsePath(local(path), _line(node)), origin))
+        origin = imported.get(scope, {}).get(root)
+        path = _join(origin, rest) if origin is not None else local(path, scope)
+        code_paths.append((UsePath(path, _line(node)), origin, scope))
     return _FileScan(uses, code_paths, modules, imported, globs)
+
+
+def _scope(node: Node) -> Scope:
+    """Les modules en ligne qui entourent `node`, du plus extérieur au plus intérieur."""
+    names = []
+    parent = node.parent
+    while parent is not None:
+        if parent.type == "mod_item":
+            name = parent.child_by_field_name("name")
+            if name is not None:
+                names.append(_text(name))
+        parent = parent.parent
+    return tuple(reversed(names))
 
 
 def _is_outermost_code_path(node: Node) -> bool:
@@ -447,20 +488,21 @@ def detect_from_source(root: Path, kb: KnowledgeBase) -> list[Detection]:
             location = file.relative_to(root).as_posix()
             paths = [
                 UsePath(resolved, use.line)
-                for use in scan.uses
-                for resolved in _resolve(_absolute(use.path, module), exports)
+                for use, scope in scan.uses
+                for resolved in _resolve(_absolute(use.path, _in(module, scope)), exports)
             ]
-            for path, origin in scan.code_paths:
+            for path, origin, scope in scan.code_paths:
+                current = _in(module, scope)
                 # Un chemin complété par un import ne compte que si l'import lui-même ne
                 # désigne aucun algorithme : sinon, chaque `Sha256::new()` ne serait qu'un
                 # doublon de `use sha2::Sha256;`, déjà détecté.
                 if origin is not None and not all(
-                    designates_nothing(o) for o in _resolve(_absolute(origin, module), exports)
+                    designates_nothing(o) for o in _resolve(_absolute(origin, current), exports)
                 ):
                     continue
                 paths += [
                     UsePath(resolved, path.line)
-                    for resolved in _resolve(_absolute(path.path, module), exports)
+                    for resolved in _resolve(_absolute(path.path, current), exports)
                 ]
             detections.extend(detect_from_uses(paths, kb, location, renamed))
 
@@ -503,19 +545,28 @@ class _Exports:
 
 
 def _exports(files: list[tuple[Path, str, _FileScan]]) -> dict[str, _Exports]:
-    """Réexports de chaque module de la crate, indexés par chemin de module.
+    """Réexports de chaque module de la crate (modules en ligne compris), par chemin de module.
 
     Approximation : tout import compte, quelle que soit sa visibilité (`pub`, `pub(crate)`
-    ou privé, visible des sous-modules), et les imports d'un module en ligne sont attribués
-    au module du fichier.
+    ou privé, visible des sous-modules).
     """
     exports: dict[str, _Exports] = {}
     for _, module, scan in files:
-        entry = exports.setdefault(module, _Exports({}, []))
-        for name, target in scan.imported.items():
-            entry.named[name] = _absolute(target, module)
-        entry.globs += [_absolute(target, module) for target in scan.globs]
+        for scope, names in scan.imported.items():
+            current = _in(module, scope)
+            entry = exports.setdefault(current, _Exports({}, []))
+            for name, target in names.items():
+                entry.named[name] = _absolute(target, current)
+        for scope, targets in scan.globs.items():
+            current = _in(module, scope)
+            entry = exports.setdefault(current, _Exports({}, []))
+            entry.globs += [_absolute(target, current) for target in targets]
     return exports
+
+
+def _in(module: str, scope: Scope) -> str:
+    """Chemin du module en ligne `scope` du fichier dont le module est `module`."""
+    return "::".join([module, *scope])
 
 
 def _absolute(path: str, module: str) -> str:

@@ -161,6 +161,12 @@ SYMBOL_WITNESSES = [
     # age : dérivation de clé par phrase de passe
     ("scrypt::Params", {"scrypt"}),
     ("scrypt::scrypt", {"scrypt"}),
+    # rustls : protection des en-têtes QUIC et chiffrement des tickets
+    ("ring::aead::quic::AES_128", {"aes-128"}),
+    ("ring::aead::quic::CHACHA20", {"chacha20"}),
+    ("aws_lc_rs::aead::quic::AES_256", {"aes-256"}),
+    ("aws_lc_rs::cipher::AES_256", {"aes-256"}),
+    ("aws_lc_rs::cipher::AES_192", {"aes-192"}),
     # native-tls et autres utilisateurs d'openssl
     ("openssl::hash::MessageDigest::sha256", {"sha-256"}),
     ("openssl::hash::MessageDigest::sha3_256", {"sha3-256"}),

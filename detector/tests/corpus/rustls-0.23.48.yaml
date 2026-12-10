@@ -1,0 +1,65 @@
+crate: rustls
+version: 0.23.48
+checksum: 86c8de8f13bac4bb046743409c751e2343621c0293a805c143ede57c5c95c3f8
+category: crypto-user
+labeled_on: 2026-12-10
+used:
+  # Chiffrement des enregistrements (suites TLS 1.3 et TLS 1.2)
+  - algorithm: aes-128-gcm
+    evidence: "src/crypto/aws_lc_rs/tls13.rs:74 — aead::AES_128_GCM, suite TLS13_AES_128_GCM_SHA256"
+  - algorithm: aes-256-gcm
+    evidence: "src/crypto/aws_lc_rs/tls13.rs:52 — aead::AES_256_GCM, suite TLS13_AES_256_GCM_SHA384"
+  - algorithm: chacha20-poly1305
+    evidence: "src/crypto/aws_lc_rs/tls13.rs:32 — aead::CHACHA20_POLY1305, suite TLS13_CHACHA20_POLY1305_SHA256"
+  # Protection des en-têtes QUIC (bloc seul) et chiffrement des tickets de session
+  - algorithm: aes-128
+    evidence: "src/crypto/aws_lc_rs/tls13.rs:77 — aead::quic::AES_128, protection des en-têtes QUIC"
+  - algorithm: aes-256
+    evidence: "src/crypto/aws_lc_rs/tls13.rs:55 — aead::quic::AES_256 ; aussi src/crypto/aws_lc_rs/ticketer.rs:78 (AES-256-CBC des tickets)"
+  - algorithm: chacha20
+    evidence: "src/crypto/aws_lc_rs/tls13.rs:35 — aead::quic::CHACHA20, protection des en-têtes QUIC"
+  # Hachage, MAC et dérivation de clé
+  - algorithm: sha-256
+    evidence: "src/crypto/ring/hash.rs:9 — digest::SHA256 (module inclus par #[path] depuis src/crypto/aws_lc_rs/mod.rs:27)"
+  - algorithm: sha-384
+    evidence: "src/crypto/ring/hash.rs:10 — digest::SHA384"
+  - algorithm: sha-512
+    evidence: "src/crypto/aws_lc_rs/sign.rs:71 — signature::ECDSA_P521_SHA512_ASN1_SIGNING ; aussi sign.rs:175 (RSA_PKCS1_SHA512)"
+  - algorithm: hmac
+    evidence: "src/crypto/ring/hmac.rs:8 — ring_like::hmac::HMAC_SHA256 (PRF TLS 1.2, tickets)"
+  - algorithm: hkdf
+    evidence: "src/crypto/aws_lc_rs/tls13.rs:31 — hkdf::HKDF_SHA256, ordonnancement des clés TLS 1.3"
+  # Échange de clé
+  - algorithm: x25519
+    evidence: "src/crypto/ring/kx.rs:83 — agreement::X25519, groupe X25519"
+  - algorithm: ecdh
+    evidence: "src/crypto/ring/kx.rs:98 — agreement::ECDH_P256, groupe secp256r1 (et ECDH_P384 ligne 106)"
+  - algorithm: x25519-mlkem768
+    evidence: "src/crypto/aws_lc_rs/pq/mod.rs:14 — X25519MLKEM768, premier groupe par défaut (src/crypto/aws_lc_rs/mod.rs:255)"
+  - algorithm: secp256r1-mlkem768
+    evidence: "src/crypto/aws_lc_rs/pq/mod.rs:29 — SECP256R1MLKEM768, dans ALL_KX_GROUPS"
+  - algorithm: ml-kem
+    evidence: "src/crypto/aws_lc_rs/pq/mod.rs:45 — kem::ML_KEM_768 (et ML_KEM_1024 ligne 53), groupes ML-KEM seuls"
+  # Signature (authentification et vérification des certificats)
+  - algorithm: ecdsa
+    evidence: "src/crypto/aws_lc_rs/sign.rs:55 — signature::ECDSA_P256_SHA256_ASN1_SIGNING"
+  - algorithm: ed25519
+    evidence: "src/crypto/aws_lc_rs/sign.rs:470 — Ed25519KeyPair::from_pkcs8_maybe_unchecked"
+  - algorithm: rsa-signature
+    evidence: "src/crypto/aws_lc_rs/sign.rs:173 — signature::RSA_PKCS1_SHA256 (et RSA_PSS_* lignes 176-178)"
+  - algorithm: ml-dsa
+    evidence: "src/crypto/aws_lc_rs/sign.rs:427 — signature::ML_DSA_44_SIGNING ; vérification par webpki_algs::ML_DSA_44 (src/crypto/aws_lc_rs/mod.rs:180)"
+notes: >
+  Implémentation du protocole TLS ; la cryptographie vient d'un fournisseur. Avec les
+  features par défaut (aws_lc_rs, prefer-post-quantum, std, tls12, logging), rustls compile
+  son propre fournisseur aws-lc-rs (src/crypto/aws_lc_rs/), dont le code nomme chaque
+  algorithme : suites de chiffrement, groupes d'échange de clé, schémas de signature, HPKE
+  (src/crypto/aws_lc_rs/hpke.rs). Ils comptent (règle 4 : choisis par son code), y compris
+  ceux qui ne sont pas proposés par défaut mais compilés et publics (SECP256R1MLKEM768,
+  MLKEM768 et MLKEM1024 seuls, dans ALL_KX_GROUPS). Le fournisseur ring (src/crypto/ring/)
+  exige la feature `ring`, non activée ; seuls ses fichiers hash.rs, hmac.rs, kx.rs et
+  quic.rs sont compilés, inclus par #[path] depuis le fournisseur aws-lc-rs. SHA-1, MD5,
+  RC4, DES… n'apparaissent que comme identifiants du protocole (src/enums.rs), jamais
+  utilisés. Ed448 n'est pas pris en charge (src/crypto/aws_lc_rs/sign.rs:88). Une
+  application peut installer un autre fournisseur à l'exécution : cela ne change pas ce que
+  la crate livre.

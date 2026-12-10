@@ -95,8 +95,8 @@ Ce que le détecteur sait déjà faire :
 - **mesure de la précision** : sur un corpus de crates étiquetées à la main, avec les chiffres
   publiés dans [`detector/tests/corpus/RESULTS.md`](detector/tests/corpus/RESULTS.md).
 
-Mesure actuelle sur le corpus (14 crates) : précision 0,30 et rappel 0,92 pour N1,
-précision 0,94 et rappel 0,82 pour N2. Reste à faire en phase 1 : l'agrandissement du corpus.
+Mesure actuelle sur le corpus (15 crates) : précision 0,36 et rappel 0,95 pour N1,
+précision 0,96 et rappel 0,83 pour N2. Reste à faire en phase 1 : l'agrandissement du corpus.
 Les algorithmes recodés à la main, sans bibliothèque, échappent par nature à N1 et N2.
 
 ## Composants

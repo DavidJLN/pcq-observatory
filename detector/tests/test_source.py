@@ -825,3 +825,47 @@ def test_local_item_that_is_not_a_reexport_stays_local(tmp_path: Path) -> None:
     )
 
     assert detections_in(root) == []
+
+
+def test_imports_of_an_inline_module_belong_to_it(tmp_path: Path) -> None:
+    # Le cas de rustls (src/crypto/aws_lc_rs/mod.rs) : un module en ligne a ses propres imports,
+    # résolus depuis lui (`super::` y désigne le module du fichier). Ils ne remplacent pas ceux
+    # du fichier, et il réexporte sous son propre chemin (`crate::backend::groups::…`).
+    root = write_crate(
+        tmp_path,
+        {
+            "src/lib.rs": "mod backend;\nmod keys;\n",
+            "src/backend.rs": (
+                "pub(crate) use ring as ring_like;\n"
+                "mod shim {\n"
+                "    use super::ring_like;\n"
+                "}\n"
+                "pub mod groups {\n"
+                "    pub use super::ring_like::signature::Ed25519KeyPair;\n"
+                "}\n"
+            ),
+            "src/keys.rs": (
+                "use crate::backend::ring_like::signature;\n"
+                "fn f() { let a = &signature::ECDSA_P256_SHA256_ASN1; }\n"
+                "use crate::backend::groups::Ed25519KeyPair;\n"
+            ),
+        },
+    )
+
+    assert detections_in(root) == [
+        ("ecdsa", "ring::signature::ECDSA_P256_SHA256_ASN1", "src/keys.rs", 2),
+        ("ed25519", "ring::signature::Ed25519KeyPair", "src/backend.rs", 6),
+        ("ed25519", "ring::signature::Ed25519KeyPair", "src/keys.rs", 3),
+    ]
+
+
+def test_use_may_start_with_an_imported_name(tmp_path: Path) -> None:
+    # Rust 2018 : un `use` peut partir d'un nom importé dans le même module.
+    root = write_crate(
+        tmp_path,
+        {"src/lib.rs": "use ring as ring_like;\nuse ring_like::signature::Ed25519KeyPair;\n"},
+    )
+
+    assert detections_in(root) == [
+        ("ed25519", "ring::signature::Ed25519KeyPair", "src/lib.rs", 2),
+    ]

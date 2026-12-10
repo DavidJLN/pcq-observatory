@@ -86,6 +86,9 @@ Ces règles définissent ce que « utiliser un algorithme » veut dire. Elles s'
 | Cas | Crate |
 |---|---|
 | Dépendance à une boîte à outils (`ring`) activée par défaut | `rcgen` |
+| Réexport local d'une crate (`pub(crate) use ring::*;`, `use aws_lc_rs as ring_like;`) | `rcgen`, `rustls` |
+| Modules en ligne avec leurs propres imports, fichiers partagés par `#[path]` | `rustls` |
+| Implémentation TLS : suites, groupes d'échange de clé, signatures, hybrides post-quantiques | `rustls` |
 | Utilisateur de RSA | `cloudfront_sign`, `rcgen`, `ironrdp-pdu` |
 | Dépendance renommée (`md5 = { package = "md-5" }`) | `ironrdp-pdu` |
 | Bibliothèque dont le nom diffère du paquet (`md-5` → `md5`) | `postgres-protocol`, `ironrdp-pdu` |
@@ -95,12 +98,16 @@ Ces règles définissent ce que « utiliser un algorithme » veut dire. Elles s'
 
 ## Cas pas encore couverts
 
-- **Implémentation TLS ou SSH** (`rustls`, `russh`) : beaucoup d'algorithmes négociables.
+- **Implémentation SSH** (`russh`) : beaucoup d'algorithmes négociables.
 
 ## Vérifications en attente
 
 À reprendre quand le corpus aura grossi (quelques dizaines de crates) :
 
+- **Symboles qui désignent plusieurs algorithmes à la fois** : `ECDSA_P521_SHA512_ASN1_SIGNING`
+  (ECDSA **et** SHA-512), `X25519HkdfSha256` (X25519 **et** HKDF). La base ne sait dire que
+  « l'un d'eux » : on retient l'algorithme principal, d'où des faux négatifs N2 sur le second
+  (SHA-512 dans `rustls`). Envisager une syntaxe « tous ces algorithmes ».
 - **Calibration de la confiance N1** (règle 1/n) : les détections à 0,5 sont-elles justes une
   fois sur deux ? Si non, envisager un facteur d'usage (dépendre n'est pas utiliser).
 - **Crypto activée par les crates dépendantes (niveau N3)** : une étiquette décrit la crate
