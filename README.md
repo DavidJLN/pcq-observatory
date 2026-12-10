@@ -33,11 +33,12 @@ Ce que le détecteur sait déjà faire :
   importés aux algorithmes, avec fichier et ligne ;
 - **CBOM** : assemble les détections en un document CycloneDX 1.7 valide et reproductible
   (même code analysé, même document, octet pour octet) ;
+- **CLI** : `pqcobs scan <dossier>` écrit le CBOM d'une crate ;
 - **mesure de la précision** : sur un corpus de crates étiquetées à la main, avec les chiffres
   publiés dans [`detector/tests/corpus/RESULTS.md`](detector/tests/corpus/RESULTS.md).
 
-Reste à faire en phase 1 : l'interface en ligne de commande, une meilleure précision de N2
-(ignorer le code de test et les features non activées) et l'agrandissement du corpus.
+Reste à faire en phase 1 : une meilleure précision de N2 (ignorer le code de test et les
+features non activées) et l'agrandissement du corpus.
 
 ## Composants
 
@@ -75,17 +76,13 @@ pytest detector
 
 ## Produire un CBOM
 
-En attendant la CLI, depuis Python, sur le dossier d'une crate (qui contient son `Cargo.toml`) :
+Une fois le paquet installé (voir ci-dessus), la commande `pqcobs` analyse le dossier d'une
+crate, celui qui contient son `Cargo.toml` :
 
-```python
-import json
-from pathlib import Path
-
-from pqcobs.cbom import build_cbom
-from pqcobs.knowledge import load_knowledge
-
-cbom = build_cbom(Path("detector/tests/fixtures/demo-signer"), load_knowledge())
-print(json.dumps(cbom, indent=2, ensure_ascii=False))
+```sh
+pqcobs scan detector/tests/fixtures/demo-signer                 # CBOM sur la sortie standard
+pqcobs scan chemin/vers/ma-crate -o ma-crate.cbom.json          # CBOM dans un fichier
+pqcobs --help
 ```
 
 Chaque algorithme trouvé y apparaît avec sa classification post-quantique, la façon dont il a

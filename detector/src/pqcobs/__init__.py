@@ -5,7 +5,7 @@ Modules (phase 1, voir CLAUDE.md) :
 - manifest  : niveau N1, dépendances déclarées (Cargo.toml, Cargo.lock) ;
 - source    : niveau N2, analyse du code source ;
 - cbom      : sortie au format CycloneDX 1.7 ;
-- cli       : interface en ligne de commande (à venir).
+- cli       : interface en ligne de commande (`pqcobs scan`).
 """
 
 __version__ = "0.0.1"

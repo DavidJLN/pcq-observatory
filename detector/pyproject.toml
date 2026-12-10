@@ -24,6 +24,10 @@ dependencies = [
     "tree-sitter-rust>=0.24",
 ]
 
+[project.scripts]
+# Crée la commande `pqcobs` à l'installation : elle appelle `main()` du module `pqcobs.cli`.
+pqcobs = "pqcobs.cli:main"
+
 [project.optional-dependencies]
 # Outils de développement, installés avec `pip install -e "./detector[dev]"`.
 dev = [
