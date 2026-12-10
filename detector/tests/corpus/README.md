@@ -103,5 +103,11 @@ Ces règles définissent ce que « utiliser un algorithme » veut dire. Elles s'
 
 - **Calibration de la confiance N1** (règle 1/n) : les détections à 0,5 sont-elles justes une
   fois sur deux ? Si non, envisager un facteur d'usage (dépendre n'est pas utiliser).
+- **Crypto activée par les crates dépendantes (niveau N3)** : une étiquette décrit la crate
+  installée avec ses features par défaut. `cookie` est étiquetée sans crypto, mais les
+  frameworks web qui en dépendent activent souvent ses features `secure` ou `private`
+  (AES-256-GCM, HMAC-SHA-256). Additionner les CBOM des crates prises une à une
+  **sous-estimerait** donc la crypto réellement livrée. Le rapport sur l'écosystème (phase 5)
+  devra résoudre les features activées par les dépendants avant d'agréger.
 - **Crate `scrypt` absente de la base de connaissances** : `age` en dépend, d'où un faux
   négatif N1 (scrypt n'est fourni que par `openssl` dans la base).

@@ -17,6 +17,9 @@ class Score:
     """Compteurs d'une crate ou d'un groupe de crates. Les ratios s'en déduisent."""
 
     crates: int = 0
+    # Crates sans aucun faux positif. Une crate sans crypto bien traitée ne pèse rien dans la
+    # précision (ratio 0 / 0) : ce compteur rend visible qu'on n'y a rien inventé.
+    clean_crates: int = 0
     true_positives: int = 0
     false_positives: int = 0
     false_negatives: int = 0
@@ -24,6 +27,7 @@ class Score:
     def __add__(self, other: "Score") -> "Score":
         return Score(
             crates=self.crates + other.crates,
+            clean_crates=self.clean_crates + other.clean_crates,
             true_positives=self.true_positives + other.true_positives,
             false_positives=self.false_positives + other.false_positives,
             false_negatives=self.false_negatives + other.false_negatives,
@@ -45,10 +49,12 @@ def score(label: Label, detected: set[str]) -> Score:
     excluded = {item.algorithm for item in label.uncertain}
     predicted = detected - excluded
     truth = label.used_ids
+    false_positives = len(predicted - truth)
     return Score(
         crates=1,
+        clean_crates=1 if false_positives == 0 else 0,
         true_positives=len(predicted & truth),
-        false_positives=len(predicted - truth),
+        false_positives=false_positives,
         false_negatives=len(truth - predicted),
     )
 
@@ -67,14 +73,14 @@ def score_corpus(results: Iterable[tuple[Label, set[str]]]) -> dict[str, Score]:
 def render_markdown(scores: dict[str, Score]) -> str:
     """Tableau Markdown des scores, dans un ordre fixe : le fichier publié reste stable."""
     lines = [
-        "| Catégorie | Crates | VP | FP | FN | Précision | Rappel |",
-        "|---|---:|---:|---:|---:|---:|---:|",
+        "| Catégorie | Crates | Sans FP | VP | FP | FN | Précision | Rappel |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for key in [*Category, TOTAL]:
         s = scores[key]
         name = f"**{key}**" if key == TOTAL else str(key)
         lines.append(
-            f"| {name} | {s.crates} | {s.true_positives} | {s.false_positives} "
+            f"| {name} | {s.crates} | {s.clean_crates} | {s.true_positives} | {s.false_positives} "
             f"| {s.false_negatives} | {_format(s.precision)} | {_format(s.recall)} |"
         )
     return "\n".join(lines) + "\n"

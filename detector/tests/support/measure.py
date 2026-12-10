@@ -25,7 +25,9 @@ Fichier généré par `python detector/tests/support/measure.py` : ne pas modifi
 `pytest detector -m corpus` vérifie qu'il est à jour.
 
 VP : vrais positifs, FP : faux positifs, FN : faux négatifs (définitions dans
-`tests/test_evaluation.py`). Un « — » signale un ratio indéfini (division par zéro).
+`tests/test_evaluation.py`). « Sans FP » : nombre de crates où le détecteur n'a rien
+inventé, seul chiffre qui juge les crates sans crypto. Un « — » signale un ratio indéfini
+(division par zéro).
 """
 
 _N1_INTRO = """\
