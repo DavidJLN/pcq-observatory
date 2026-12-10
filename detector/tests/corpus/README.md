@@ -94,6 +94,11 @@ Ces règles définissent ce que « utiliser un algorithme » veut dire. Elles s'
 | Hachage, DH, échange hybride recodés à la main avec des crates génériques | `russh` |
 | Crate générique sur le hachage (`Hkdf<H>`) | `hkdf` |
 | Algorithmes derrière des features optionnelles (UUID v3 et v5) | `uuid` |
+| Adaptateur autour d'une boîte à outils, sans choix d'algorithme (piège N1) | `tokio-rustls` |
+| Fournisseurs de crypto tous optionnels, vérification par trait générique | `rustls-webpki` |
+| Traits génériques au vocabulaire cryptographique, sans algorithme | `digest` |
+| Un seul algorithme parmi ceux d'une dépendance à plusieurs variantes (`sha2`) | `oauth2` |
+| Encodage confondu avec de la crypto | `base64` |
 | Utilisateur de RSA | `cloudfront_sign`, `rcgen`, `ironrdp-pdu` |
 | Dépendance renommée (`md5 = { package = "md-5" }`) | `ironrdp-pdu` |
 | Bibliothèque dont le nom diffère du paquet (`md-5` → `md5`) | `postgres-protocol`, `ironrdp-pdu` |

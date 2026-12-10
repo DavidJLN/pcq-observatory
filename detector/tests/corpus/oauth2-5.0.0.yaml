@@ -1,0 +1,14 @@
+crate: oauth2
+version: 5.0.0
+checksum: 51e219e79014df21a225b1860a479e2dcd7cbd9130f4defd4bd0e191ea31d67d
+category: crypto-user
+labeled_on: 2026-12-10
+used:
+  - algorithm: sha-256
+    evidence: "src/types.rs:491 — Sha256::digest, défi PKCE S256 (RFC 7636)"
+notes: >
+  Client OAuth 2.0. SHA-256 sert au défi PKCE (`from_code_verifier_sha256`) et à la
+  comparaison des secrets (src/types.rs:186). Le jeton CSRF et le vérificateur PKCE
+  viennent de rand (générateur d'aléa, pas un algorithme du catalogue) et sont encodés en
+  base64. Le TLS des requêtes HTTP (reqwest avec rustls-tls par défaut) est négocié par
+  ces dépendances : niveau N3, non étiqueté.

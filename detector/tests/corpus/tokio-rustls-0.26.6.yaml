@@ -1,0 +1,13 @@
+crate: tokio-rustls
+version: 0.26.6
+checksum: c9cc2678c2cdd569ef8215e2afd7954ada2ae20b4fdd2c5fe6139a3b02d105db
+category: false-positive-trap
+labeled_on: 2026-12-10
+used: []
+notes: >
+  Adaptateur asynchrone (tokio) autour de rustls : il transporte les octets, rustls choisit
+  et exécute toute la cryptographie (niveau N3). Aucun algorithme n'est nommé dans le code
+  compilé ; la seule mention d'un fournisseur (src/common/test_stream.rs:1) est dans un
+  module de test (src/common/mod.rs:436, #[cfg(test)]). Piège N1 : rustls, dépendance
+  obligatoire, est une boîte à outils qui négocie une vingtaine d'algorithmes. Les features
+  par défaut (aws_lc_rs, tls12, logging) ne font qu'activer celles de rustls.

@@ -1,0 +1,15 @@
+crate: rustls-webpki
+version: 0.103.17
+checksum: e3a0760a887c14823fca5a1c970b01d47c328c696c0c64829d1df50e8f853fd5
+category: false-positive-trap
+labeled_on: 2026-12-10
+used: []
+notes: >
+  Vérification de chaînes de certificats X.509. Avec la seule feature par défaut (`std`),
+  aucun fournisseur n'est compilé : les modules d'algorithmes ring_algs et aws_lc_rs_algs
+  exigent les features optionnelles `ring` ou `aws-lc-rs` (src/lib.rs:59-65). La
+  vérification des signatures passe par le trait générique SignatureVerificationAlgorithm
+  (src/signed_data.rs), fourni par l'appelant. Les algorithmes nommés ailleurs le sont dans
+  des tests (src/trust_anchor.rs:145) ou des commentaires. En pratique, rustls active la
+  feature aws-lc-rs de cette crate : crypto activée par une crate dépendante (niveau N3,
+  comme cookie).

@@ -1,0 +1,8 @@
+crate: base64
+version: 0.23.1
+checksum: ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5
+category: no-crypto
+labeled_on: 2026-12-10
+used: []
+notes: >
+  Encodage et décodage base64 : un encodage, pas une cryptographie. Aucune dépendance.

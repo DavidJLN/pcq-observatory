@@ -1,0 +1,11 @@
+crate: digest
+version: 0.11.3
+checksum: f1dd6dbb5841937940781866fa1281a1ff7bd3bf827091440879f9994983d5c2
+category: false-positive-trap
+labeled_on: 2026-12-10
+used: []
+notes: >
+  Traits génériques des fonctions de hachage de RustCrypto (Digest, Update, FixedOutput,
+  Mac…) et outils de mise en tampon (block-buffer). N'implémente ni ne nomme aucun
+  algorithme : sha2, sha3, md-5… implémentent ces traits. Piège de vocabulaire : le nom de
+  la crate et de ses traits évoque la cryptographie.
