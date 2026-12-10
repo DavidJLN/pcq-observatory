@@ -20,6 +20,14 @@ sans toucher au détecteur.
   classification: quantum-vulnerable
   standard: FIPS 186-5       # facultatif
 
+- id: mlkem768x25519-sha256  # un hybride est identifié par sa construction (son standard)
+  name: mlkem768x25519-sha256
+  family: Hybrid ML-KEM
+  primitive: kem
+  classification: hybrid
+  standard: draft-ietf-sshm-mlkem-hybrid-kex
+  components: [ml-kem, x25519]   # hybrides seulement : les échanges de clé combinés
+
 # crates.yaml
 - name: rsa
   kind: dedicated            # dedicated (un algorithme ou une famille) ou toolkit
@@ -55,11 +63,18 @@ segment aux chemins importés par `use` (crate `aes-gcm` → `aes_gcm::…` dans
   d'une recherche exhaustive. Sécurité restante ≥ 128 bits → `quantum-safe-symmetric` (AES-256,
   ChaCha20, SHA-256…), sinon `quantum-weakened` (AES-128, AES-192, SHA-224…). Des cas témoins
   dans `tests/test_knowledge_base.py` protègent cette règle.
+- **Hybrides, une entrée par construction** : mêmes composantes ne veut pas dire même
+  algorithme. `x25519-mlkem768` (TLS, secrets concaténés), `mlkem768x25519-sha256` (SSH,
+  secrets hachés) et `x-wing` (KEM autonome) sont trois entrées, chacune avec son standard.
+  Leur champ `components` liste les échanges de clé combinés, dans l'ordre du nom et sans la
+  fonction de combinaison, pour pouvoir les regrouper. Un hybride a au moins une composante
+  `quantum-resistant` et une `quantum-vulnerable` ; seuls les hybrides ont des composantes.
 - **Pas d'algorithme orphelin** : le catalogue se déduit des crates.
 - **Traçabilité** : chaque crate indique en commentaire la version consultée.
 
 Le chargeur (`load_knowledge()`) refuse toute base incohérente : valeur hors vocabulaire, champ
-manquant, doublon, référence vers un algorithme inconnu. Les tests de
+manquant, doublon, référence vers un algorithme inconnu, hybride dont les composantes ne
+mêlent pas classique et post-quantique. Les tests de
 `tests/test_knowledge_base.py` vérifient en plus le périmètre attendu.
 
 ## Ajouter une crate

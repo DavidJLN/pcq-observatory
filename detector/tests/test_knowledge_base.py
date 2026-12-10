@@ -80,22 +80,39 @@ def test_grover_rule_witnesses(algorithm_id: str, expected: Classification) -> N
 # Un hybride est défini par sa construction, donc par son standard : mêmes composantes ne veut
 # pas dire même algorithme. TLS concatène les secrets dans la négociation ; SSH les hache avec
 # la fonction nommée dans l'identifiant ; X-Wing est un KEM autonome.
+# Les composantes (`components`) disent ce qu'un hybride combine, pour regrouper par
+# composantes sans perdre la construction. Les courbes NIST n'ont pas d'identifiant propre au
+# catalogue : P-256 et P-384 sont la composante `ecdh`.
 HYBRIDS_BY_CONSTRUCTION = [
-    ("x25519-mlkem768", "draft-ietf-tls-ecdhe-mlkem"),
-    ("mlkem768x25519-sha256", "draft-ietf-sshm-mlkem-hybrid-kex"),
-    ("mlkem768nistp256-sha256", "draft-ietf-sshm-mlkem-hybrid-kex"),
-    ("mlkem1024nistp384-sha384", "draft-ietf-sshm-mlkem-hybrid-kex"),
-    ("x-wing", "draft-connolly-cfrg-xwing-kem"),
+    ("x25519-mlkem768", "draft-ietf-tls-ecdhe-mlkem", ("x25519", "ml-kem")),
+    ("secp256r1-mlkem768", "draft-ietf-tls-ecdhe-mlkem", ("ecdh", "ml-kem")),
+    ("mlkem768x25519-sha256", "draft-ietf-sshm-mlkem-hybrid-kex", ("ml-kem", "x25519")),
+    ("mlkem768nistp256-sha256", "draft-ietf-sshm-mlkem-hybrid-kex", ("ml-kem", "ecdh")),
+    ("mlkem1024nistp384-sha384", "draft-ietf-sshm-mlkem-hybrid-kex", ("ml-kem", "ecdh")),
+    ("x-wing", "draft-connolly-cfrg-xwing-kem", ("ml-kem", "x25519")),
+    ("mlkem768-p256", "draft-irtf-cfrg-concrete-hybrid-kems", ("ml-kem", "ecdh")),
+    ("mlkem1024-p384", "draft-irtf-cfrg-concrete-hybrid-kems", ("ml-kem", "ecdh")),
 ]
 
 
-@pytest.mark.parametrize(("algorithm_id", "standard"), HYBRIDS_BY_CONSTRUCTION)
-def test_hybrids_are_told_apart_by_their_standard(algorithm_id: str, standard: str) -> None:
+@pytest.mark.parametrize(("algorithm_id", "standard", "components"), HYBRIDS_BY_CONSTRUCTION)
+def test_hybrids_are_told_apart_by_their_standard(
+    algorithm_id: str, standard: str, components: tuple[str, ...]
+) -> None:
     kb = load_knowledge()
 
     algorithm = kb.algorithms[algorithm_id]
     assert algorithm.classification is Classification.HYBRID
     assert algorithm.standard == standard
+    assert algorithm.components == components
+
+
+def test_every_hybrid_is_a_witness() -> None:
+    # Un nouvel hybride doit rejoindre la liste ci-dessus, avec ses composantes vérifiées.
+    kb = load_knowledge()
+
+    hybrids = {a.id for a in kb.algorithms.values() if a.classification is Classification.HYBRID}
+    assert hybrids == {algorithm_id for algorithm_id, _, _ in HYBRIDS_BY_CONSTRUCTION}
 
 
 def test_families_follow_cyclonedx_registry() -> None:

@@ -291,3 +291,93 @@ def test_rejects_non_textual_lib(tmp_path: Path) -> None:
 
     with pytest.raises(KnowledgeError, match="lib"):
         load_knowledge(write_knowledge(tmp_path, crates=crates))
+
+
+# --- Composantes des hybrides ----------------------------------------------------------------
+# Un hybride garde son identifiant propre (sa construction, son standard), mais déclare les
+# échanges de clé qu'il combine. L'entrepôt pourra ainsi regrouper TLS et SSH par composantes.
+
+X25519 = dedent(
+    """\
+
+    - id: x25519
+      name: X25519
+      family: X25519
+      primitive: key-agree
+      classification: quantum-vulnerable
+    """
+)
+
+
+def hybrid(components: str, classification: str = "hybrid") -> str:
+    """Catalogue valide + X25519 + un hybride `x25519-mlkem768` aux composantes données."""
+    return (
+        VALID_ALGORITHMS
+        + X25519
+        + dedent(
+            f"""\
+
+            - id: x25519-mlkem768
+              name: X25519MLKEM768
+              family: Hybrid ML-KEM
+              primitive: kem
+              classification: {classification}
+            """
+        )
+        + (f"  components: {components}\n" if components else "")
+    )
+
+
+def test_hybrid_lists_its_components(tmp_path: Path) -> None:
+    kb = load_knowledge(write_knowledge(tmp_path, algorithms=hybrid("[x25519, ml-kem-768]")))
+
+    assert kb.algorithms["x25519-mlkem768"].components == ("x25519", "ml-kem-768")
+
+
+def test_components_may_be_declared_before_being_defined(tmp_path: Path) -> None:
+    # L'ordre du fichier est libre : on vérifie les références une fois tout chargé.
+    algorithms = hybrid("[x25519, ml-kem-768]")
+    hybrid_entry = algorithms[algorithms.index("- id: x25519-mlkem768") :]
+    reordered = hybrid_entry + "\n" + algorithms[: algorithms.index("- id: x25519-mlkem768")]
+
+    kb = load_knowledge(write_knowledge(tmp_path, algorithms=reordered))
+
+    assert kb.algorithms["x25519-mlkem768"].components == ("x25519", "ml-kem-768")
+
+
+def test_other_algorithms_have_no_components(tmp_path: Path) -> None:
+    kb = load_knowledge(write_knowledge(tmp_path))
+
+    assert kb.algorithms["ml-kem-768"].components == ()
+
+
+@pytest.mark.parametrize("components", ["", "[ml-kem-768]"])
+def test_rejects_hybrid_without_two_components(tmp_path: Path, components: str) -> None:
+    with pytest.raises(KnowledgeError, match="au moins deux composantes"):
+        load_knowledge(write_knowledge(tmp_path, algorithms=hybrid(components)))
+
+
+def test_rejects_components_on_a_non_hybrid(tmp_path: Path) -> None:
+    algorithms = hybrid("[x25519, ml-kem-768]", classification="quantum-resistant")
+
+    with pytest.raises(KnowledgeError, match="réservées aux hybrides"):
+        load_knowledge(write_knowledge(tmp_path, algorithms=algorithms))
+
+
+def test_rejects_unknown_component(tmp_path: Path) -> None:
+    with pytest.raises(KnowledgeError, match="composante inconnue 'x448'"):
+        load_knowledge(write_knowledge(tmp_path, algorithms=hybrid("[x448, ml-kem-768]")))
+
+
+@pytest.mark.parametrize(
+    ("components", "missing"),
+    [
+        ("[x25519, rsa-encryption]", "quantum-resistant"),  # rien de post-quantique
+        ("[ml-kem-768, ml-kem-768]", "quantum-vulnerable"),  # rien de classique
+    ],
+)
+def test_rejects_hybrid_that_does_not_mix_both_worlds(
+    tmp_path: Path, components: str, missing: str
+) -> None:
+    with pytest.raises(KnowledgeError, match=f"aucune composante {missing}"):
+        load_knowledge(write_knowledge(tmp_path, algorithms=hybrid(components)))

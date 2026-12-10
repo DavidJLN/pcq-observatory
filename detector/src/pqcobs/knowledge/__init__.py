@@ -90,6 +90,10 @@ class Algorithm:
     primitive: Primitive
     classification: Classification
     standard: str | None = None  # référence normative facultative (« FIPS 203 »…)
+    # Hybrides seulement : les échanges de clé combinés (`x25519`, `ml-kem`), sans la fonction
+    # qui combine les secrets. Deux hybrides de constructions différentes (TLS, SSH) restent
+    # deux algorithmes, mais leurs composantes permettent de les regrouper.
+    components: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -160,6 +164,9 @@ def load_knowledge(directory: Path = PACKAGED_KNOWLEDGE_DIR) -> KnowledgeBase:
         if algorithm.id in algorithms:
             raise KnowledgeError(f"algorithme en double : {algorithm.id!r}")
         algorithms[algorithm.id] = algorithm
+    # Après le chargement complet : une composante peut être définie plus bas dans le fichier.
+    for algorithm in algorithms.values():
+        _check_components(algorithm, algorithms)
 
     crates: dict[str, Crate] = {}
     for entry in _read_entries(directory / "crates.yaml"):
@@ -201,7 +208,40 @@ def _parse_algorithm(entry: dict[str, Any]) -> Algorithm:
         primitive=_parse_enum(Primitive, entry, "primitive", context=context),
         classification=_parse_enum(Classification, entry, "classification", context=context),
         standard=_optional_str(entry, "standard", context=context),
+        components=_parse_components(entry.get("components"), context=context),
     )
+
+
+def _parse_components(raw: Any, *, context: str) -> tuple[str, ...]:
+    if raw is None:
+        return ()
+    if not isinstance(raw, list) or not all(isinstance(item, str) for item in raw):
+        raise KnowledgeError(f"{context} : `components` doit être une liste d'identifiants")
+    return tuple(raw)
+
+
+def _check_components(algorithm: Algorithm, algorithms: dict[str, Algorithm]) -> None:
+    """Un hybride combine au moins un algorithme classique et un algorithme post-quantique.
+
+    C'est sa définition : si ses composantes ne mêlent pas les deux, sa classification est
+    fausse. À l'inverse, seuls les hybrides ont des composantes.
+    """
+    context = f"algorithme {algorithm.id!r}"
+    if algorithm.classification is not Classification.HYBRID:
+        if algorithm.components:
+            raise KnowledgeError(f"{context} : les `components` sont réservées aux hybrides")
+        return
+    if len(algorithm.components) < 2:
+        raise KnowledgeError(f"{context} : un hybride déclare au moins deux composantes")
+    for component in algorithm.components:
+        if component not in algorithms:
+            raise KnowledgeError(
+                f"{context} : composante inconnue {component!r} (absente de algorithms.yaml)"
+            )
+    classes = {algorithms[component].classification for component in algorithm.components}
+    for required in (Classification.QUANTUM_RESISTANT, Classification.QUANTUM_VULNERABLE):
+        if required not in classes:
+            raise KnowledgeError(f"{context} : aucune composante {required.value}")
 
 
 def _parse_crate(entry: dict[str, Any]) -> Crate:
