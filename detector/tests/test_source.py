@@ -287,9 +287,28 @@ def test_use_declarations_are_not_code_paths() -> None:
     assert code_paths("use sha2::Sha256;\n") == []
 
 
-def test_local_name_shadows_a_crate() -> None:
-    # Le cas d'ironrdp-pdu : un module local s'appelle `rsa`. Un nom introduit par un `use` ou
-    # un `mod` du fichier masque la crate du même nom : `rsa::encrypt` est alors local.
+def test_path_rooted_in_an_import_is_completed_by_it() -> None:
+    # Le cas de native-tls : `use openssl::hash::MessageDigest;` puis `MessageDigest::sha256()`.
+    # La racine du chemin est un nom importé : on la remplace par le chemin de l'import.
+    code = """\
+        use openssl::hash::MessageDigest;
+        use ring::signature as sig;
+        fn f() {
+            let md = MessageDigest::sha256();
+            let alg = &sig::ED25519;
+        }
+        """
+
+    assert code_paths(code) == [
+        ("openssl::hash::MessageDigest::sha256", 4),
+        ("ring::signature::ED25519", 5),
+    ]
+
+
+def test_local_names_do_not_become_crates() -> None:
+    # Le cas d'ironrdp-pdu : un module local s'appelle `rsa`. Importé, il se complète en un
+    # chemin local (`crate::…`) ; déclaré par `mod`, il est écarté. Dans les deux cas,
+    # `rsa::encrypt…` ne désigne pas la crate `rsa`.
     imported = """\
         use crate::crypto::rsa;
         fn f() { rsa::encrypt_with_public_key(m, k); }
@@ -299,7 +318,7 @@ def test_local_name_shadows_a_crate() -> None:
         fn f() { rsa::encrypt_with_public_key(m, k); }
         """
 
-    assert code_paths(imported) == []
+    assert code_paths(imported) == [("crate::crypto::rsa::encrypt_with_public_key", 2)]
     assert code_paths(declared) == []
 
 
@@ -687,3 +706,37 @@ def test_crate_detects_paths_written_in_code(tmp_path: Path) -> None:
     assert [(d.algorithm, d.source, d.line) for d in found] == [
         ("rsa-signature", "rsa::pss::SigningKey::new", 2)
     ]
+
+
+def test_completed_path_counts_when_the_import_designates_nothing(tmp_path: Path) -> None:
+    # `use ring::signature;` ne désigne aucun algorithme ; `signature::Ed25519KeyPair`, si.
+    root = write_crate(
+        tmp_path,
+        {
+            "src/lib.rs": (
+                "use ring::signature;\n"
+                "fn f() {\n"
+                "    let k = signature::Ed25519KeyPair::from_pkcs8(der);\n"
+                "}\n"
+            )
+        },
+    )
+
+    found = detect_from_source(root, KB)
+
+    assert [(d.algorithm, d.source, d.line) for d in found] == [
+        ("ed25519", "ring::signature::Ed25519KeyPair::from_pkcs8", 3)
+    ]
+
+
+def test_completed_path_is_not_counted_twice(tmp_path: Path) -> None:
+    # `use rsa::pss::SigningKey;` désigne déjà l'algorithme : chaque `SigningKey::new(…)` du
+    # code n'ajouterait qu'un doublon. Seul l'import compte.
+    root = write_crate(
+        tmp_path,
+        {"src/lib.rs": "use rsa::pss::SigningKey;\nfn f() {\n    SigningKey::new(k);\n}\n"},
+    )
+
+    found = detect_from_source(root, KB)
+
+    assert [(d.source, d.line) for d in found] == [("rsa::pss::SigningKey", 1)]

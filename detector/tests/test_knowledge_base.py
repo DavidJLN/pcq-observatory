@@ -21,7 +21,7 @@ EXPECTED_CRATES = {
     # Hachage
     "sha2", "sha3", "blake2", "blake3", "sha1", "md-5",
     # MAC / dérivation de clé
-    "hmac", "hkdf", "pbkdf2", "argon2",
+    "hmac", "hkdf", "pbkdf2", "argon2", "scrypt",
     # Boîtes à outils
     "ring", "openssl", "aws-lc-rs", "rustls", "hpke",
     # Post-quantique
@@ -110,7 +110,6 @@ CRATES_WITHOUT_SYMBOLS = {
     # de l'utilisateur. À reprendre avec une analyse dédiée.
     "rustls",
     # API très large (liaisons C) : à faire dans un second temps.
-    "openssl",
     "oqs",
     # Liaisons PQClean et implémentation libcrux : sources pas encore relevées.
     "pqcrypto-mlkem",
@@ -159,6 +158,26 @@ SYMBOL_WITNESSES = [
     ("hpke::kem::MlKem768P256", {"mlkem768-p256"}),
     ("hpke::kem::MlKem768", {"ml-kem"}),
     ("ring::digest::SHA512_256", {"sha-512-256"}),
+    # age : dérivation de clé par phrase de passe
+    ("scrypt::Params", {"scrypt"}),
+    ("scrypt::scrypt", {"scrypt"}),
+    # native-tls et autres utilisateurs d'openssl
+    ("openssl::hash::MessageDigest::sha256", {"sha-256"}),
+    ("openssl::hash::MessageDigest::sha3_256", {"sha3-256"}),
+    ("openssl::hash::MessageDigest::shake_128", {"shake128"}),
+    ("openssl::sha::sha1", {"sha-1"}),
+    ("openssl::symm::Cipher::aes_256_gcm", {"aes-256-gcm"}),
+    ("openssl::symm::Cipher::aes_128_cbc", {"aes-128"}),  # mode CBC : le bloc seul compte
+    ("openssl::symm::Cipher::chacha20_poly1305", {"chacha20-poly1305"}),
+    ("openssl::symm::Cipher::chacha20", {"chacha20"}),
+    ("openssl::symm::Cipher::des_ede3_cbc", {"3des"}),  # pas « des » : motif plus précis d'abord
+    ("openssl::symm::Cipher::des_cbc", {"des"}),
+    ("openssl::pkey::Id::ED25519", {"ed25519"}),
+    ("openssl::pkey::PKey::generate_x25519", {"x25519"}),
+    ("openssl::pkey::PKey::hmac", {"hmac"}),
+    ("openssl::rsa::Rsa", {"rsa-signature", "rsa-encryption"}),
+    ("openssl::ec::EcKey", {"ecdsa", "ecdh"}),
+    ("openssl::pkcs5::pbkdf2_hmac", {"pbkdf2"}),
     # Ne désignent aucun algorithme précis : traits génériques, encodages, modules fourre-tout
     ("sha2::Digest", set()),
     ("hmac::Mac", set()),
@@ -169,6 +188,12 @@ SYMBOL_WITNESSES = [
     ("aws_lc_rs::digest", set()),
     ("hpke::Kem", set()),
     ("chacha20::ChaCha8Rng", set()),  # générateur d'aléa, pas chiffrement
+    ("openssl::hash::MessageDigest", set()),  # le constructeur choisit l'algorithme
+    ("openssl::hash::MessageDigest::from_nid", set()),  # choisi à l'exécution
+    ("openssl::pkey::PKey", set()),
+    ("openssl::sign::Signer", set()),
+    ("openssl::symm::Cipher::camellia_128_cbc", set()),  # absent du catalogue
+    ("scrypt::errors::InvalidParams", set()),
 ]
 
 

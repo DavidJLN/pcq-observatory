@@ -14,11 +14,11 @@ illisible du fichier ne fait pas perdre le reste.
   les déclarations `mod x;` actives depuis les racines (`src/lib.rs`…).
 
 Limites connues, traitées plus tard :
-- un module importé puis utilisé (`use ring::signature;` puis `signature::ECDSA_…`) et un
-  réexport local (`pub(crate) use ring::*;` dans un module de la crate) échappent encore à la
+- un réexport local (`pub(crate) use ring::*;` dans un module de la crate) et les noms
+  importés par un joker (`use ring::signature::*;` puis `ED25519`) échappent encore à la
   détection ;
-- un nom introduit par un `use` ou un `mod` masque une crate du même nom dans tout le fichier,
-  sans tenir compte de la portée (bloc, fonction) : approximation prudente ;
+- les noms importés par `use` ou déclarés par `mod` valent pour tout le fichier, sans tenir
+  compte de la portée (bloc, fonction) : approximation ;
 - les chemins écrits à l'intérieur d'une macro (`vec![…]`, `format!(…)`) ne sont pas lus ;
 - les modules produits par une macro ou un `include!` ne sont pas suivis.
 """
@@ -63,11 +63,13 @@ def extract_code_paths(source: bytes, features: Set[str] = frozenset()) -> list[
     """Les chemins qualifiés écrits dans le code, hors `use` : `md5::Md5::new()`, types…
 
     On garde le chemin le plus long (`md5::Md5::new`, pas aussi `md5::Md5`), sans ses
-    paramètres génériques (`::<Sha256>`). Un chemin dont la racine est un nom introduit dans
-    le fichier par un `use` ou un `mod` est écarté : il désigne un élément local, pas une crate
-    (`use crate::crypto::rsa;` puis `rsa::encrypt(…)`).
+    paramètres génériques (`::<Sha256>`). Quand la racine du chemin est un nom importé par un
+    `use` du fichier, elle est remplacée par le chemin de l'import (`use openssl::hash::
+    MessageDigest;` puis `MessageDigest::sha256()` → `openssl::hash::MessageDigest::sha256`).
+    Un chemin dont la racine est un module déclaré dans le fichier (`mod rsa;`) est écarté :
+    il désigne un élément local, pas une crate.
     """
-    return _scan(source, features).code_paths
+    return [path for path, _ in _scan(source, features).code_paths]
 
 
 @dataclass(frozen=True)
@@ -88,7 +90,9 @@ class _FileScan:
     """Ce qu'une seule analyse d'un fichier fournit."""
 
     uses: list[UsePath]
-    code_paths: list[UsePath]
+    # Chemins du code, dans l'ordre du fichier, avec l'import qui a complété leur racine
+    # (`None` si le chemin est écrit en entier).
+    code_paths: list[tuple[UsePath, str | None]]
     modules: list[_ModuleDeclaration]
 
 
@@ -102,32 +106,35 @@ def _scan(source: bytes, features: Set[str]) -> _FileScan:
     uses: list[UsePath] = []
     modules: list[_ModuleDeclaration] = []
     path_nodes: list[Node] = []
-    # Noms introduits dans le fichier : ils masquent une crate du même nom (`_local_names`).
-    local_names: set[str] = set()
+    imported: dict[str, str] = {}  # nom introduit par un `use` → chemin importé
+    declared: set[str] = set()  # modules déclarés dans le fichier (`mod x;`, `mod x { … }`)
     for node in _find_active(
         tree.root_node, {"use_declaration", "mod_item", *_PATH_NODES}, features
     ):
         if node.type == "use_declaration":
             argument = node.child_by_field_name("argument")
             if argument is not None:
-                expanded = _expand(argument, prefix="")
-                uses.extend(expanded)
-                local_names |= _local_names(argument, expanded)
+                uses.extend(_expand(argument, prefix=""))
+                imported |= _imported_names(argument, prefix="")
         elif node.type == "mod_item":
             name = node.child_by_field_name("name")
             if name is not None:
-                local_names.add(_text(name))
+                declared.add(_text(name))
             if node.child_by_field_name("body") is None:  # `mod x;` et non `mod x { … }`
                 modules.append(_module_declaration(node, features))
         elif _is_outermost_code_path(node):
             path_nodes.append(node)
 
-    code_paths = []
+    code_paths: list[tuple[UsePath, str | None]] = []
     for node in path_nodes:
         path = _strip_generics(_text(node))
-        root = path.split("::", 1)[0]
-        if root.isidentifier() and root not in local_names:
-            code_paths.append(UsePath(path, _line(node)))
+        root, _, rest = path.partition("::")
+        if not root.isidentifier() or root in declared:
+            continue
+        origin = imported.get(root)
+        if origin is not None:
+            path = _join(origin, rest)
+        code_paths.append((UsePath(path, _line(node)), origin))
     return _FileScan(uses, code_paths, modules)
 
 
@@ -150,33 +157,37 @@ def _is_outermost_code_path(node: Node) -> bool:
     return True
 
 
-def _local_names(argument: Node, expanded: list[UsePath]) -> set[str]:
-    """Noms qu'un `use` introduit dans le fichier, sauf ceux qui désignent une crate entière.
+def _imported_names(node: Node, prefix: str) -> dict[str, str]:
+    """Noms qu'un argument de `use` introduit dans le fichier → chemin complet importé.
 
-    `use crate::crypto::rsa;` introduit `rsa` (local) ; `use sha2;` aussi, mais c'est la crate
-    elle-même : il ne masque rien. Un alias (`as H`) introduit son propre nom.
+    Même parcours que `_expand`, mais on garde le nom local : le dernier segment, ou l'alias
+    (`use ring::signature as sig;` introduit `sig`). Les jokers n'introduisent aucun nom
+    connu, `as _` non plus. Un import d'une crate entière (`use sha2;`) ne change rien : le nom
+    désigne déjà la crate.
     """
-    names = {
-        use.path.rsplit("::", 1)[-1]
-        for use in expanded
-        if "::" in use.path and not use.path.endswith("*")
-    }
-    for clause in _descendants(argument, "use_as_clause"):
-        alias = clause.child_by_field_name("alias")
-        if alias is not None:
-            names.add(_text(alias))
-    return names
-
-
-def _descendants(node: Node, node_type: str) -> list[Node]:
-    found = []
-    stack = [node]
-    while stack:
-        current = stack.pop()
-        if current.type == node_type:
-            found.append(current)
-        stack.extend(current.children)
-    return found
+    match node.type:
+        case "use_as_clause":
+            path = node.child_by_field_name("path")
+            alias = node.child_by_field_name("alias")
+            if path is None or alias is None or _text(alias) == "_":
+                return {}
+            return {_text(alias): _join(prefix, _text(path))}
+        case "scoped_use_list":
+            path = node.child_by_field_name("path")
+            group = node.child_by_field_name("list")
+            inner = _join(prefix, _text(path)) if path is not None else prefix
+            return _imported_names(group, inner) if group is not None else {}
+        case "use_list":
+            names: dict[str, str] = {}
+            for child in node.named_children:
+                names |= _imported_names(child, prefix)
+            return names
+        case "use_wildcard":
+            return {}
+        case _:  # chemin simple, ou `self` dans un groupe (il désigne le préfixe)
+            full = prefix if node.type == "self" else _join(prefix, _text(node))
+            name = full.rsplit("::", 1)[-1]
+            return {name: full} if "::" in full else {}
 
 
 def _strip_generics(path: str) -> str:
@@ -415,7 +426,15 @@ def detect_from_source(root: Path, kb: KnowledgeBase) -> list[Detection]:
         scan = _scan(file.read_bytes(), features)
         # `as_posix()` : séparateur `/` même sous Windows, pour un CBOM identique partout.
         location = file.relative_to(root).as_posix()
-        detections.extend(detect_from_uses(scan.uses + scan.code_paths, kb, location, renamed))
+        paths = scan.uses + [
+            path
+            for path, origin in scan.code_paths
+            # Un chemin complété par un import ne compte que si l'import lui-même ne désigne
+            # aucun algorithme : sinon, chaque `Sha256::new()` ne serait qu'un doublon de
+            # `use sha2::Sha256;`, déjà détecté.
+            if origin is None or not detect_from_uses([UsePath(origin, 0)], kb, None, renamed)
+        ]
+        detections.extend(detect_from_uses(paths, kb, location, renamed))
 
         owns_directory = file in roots or file.name == "mod.rs"
         for module in scan.modules:

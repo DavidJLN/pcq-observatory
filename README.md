@@ -23,7 +23,7 @@ agrégeant les résultats pour suivre l'évolution de l'écosystème dans le tem
 
 Ce que le détecteur sait déjà faire :
 
-- **base de connaissances** : 32 crates, 65 algorithmes, chacun classé (`quantum-vulnerable`,
+- **base de connaissances** : 34 crates, 68 algorithmes, chacun classé (`quantum-vulnerable`,
   `quantum-resistant`, `quantum-weakened`, `quantum-safe-symmetric`, `hybrid`,
   `classically-broken`) ;
 - **N1, manifeste** : lit `Cargo.toml` (features par défaut, dépendances optionnelles,
@@ -40,8 +40,8 @@ Ce que le détecteur sait déjà faire :
 - **mesure de la précision** : sur un corpus de crates étiquetées à la main, avec les chiffres
   publiés dans [`detector/tests/corpus/RESULTS.md`](detector/tests/corpus/RESULTS.md).
 
-Mesure actuelle sur le corpus (14 crates) : précision 0,30 et rappel 0,89 pour N1,
-précision 0,92 et rappel 0,61 pour N2. Reste à faire en phase 1 : un meilleur rappel de N2
+Mesure actuelle sur le corpus (14 crates) : précision 0,30 et rappel 0,92 pour N1,
+précision 0,93 et rappel 0,66 pour N2. Reste à faire en phase 1 : un meilleur rappel de N2
 (réexports locaux, algorithmes recodés à la main) et l'agrandissement du corpus.
 
 ## Composants
