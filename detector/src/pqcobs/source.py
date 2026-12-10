@@ -16,11 +16,11 @@ Limites connues, traitées plus tard :
 - seuls les `use` sont lus : un chemin écrit en entier dans le code
   (`ring::signature::Ed25519KeyPair::generate_pkcs8(…)`) ou un module importé puis utilisé
   (`use ring::signature;` puis `signature::ECDSA_…`) échappe encore à la détection ;
-- une dépendance renommée dans Cargo.toml (`package = "…"`) n'est pas reconnue sous son alias ;
 - les modules produits par une macro ou un `include!` ne sont pas suivis.
 """
 
-from collections.abc import Iterable, Set
+import re
+from collections.abc import Iterable, Mapping, Set
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
 from pathlib import Path
@@ -31,7 +31,7 @@ from tree_sitter import Language, Node, Parser
 from pqcobs.cfg import evaluate_cfg
 from pqcobs.detection import Detection, Level
 from pqcobs.knowledge import Crate, KnowledgeBase, Symbol
-from pqcobs.manifest import read_enabled_features, read_target_paths
+from pqcobs.manifest import read_enabled_features, read_renamed_dependencies, read_target_paths
 
 # La grammaire Rust, compilée en C et livrée par le paquet `tree-sitter-rust`. Chargée une
 # seule fois, au premier import du module.
@@ -62,7 +62,11 @@ class _ModuleDeclaration:
 
     name: str
     inline: tuple[str, ...]  # modules en ligne (`mod a { … }`) qui l'entourent, du plus externe
-    path: str | None  # attribut `#[path = "…"]`, qui remplace l'emplacement par convention
+    # Chemins donnés par `#[path = "…"]` ou `#[cfg_attr(prédicat, path = "…")]`, qui remplacent
+    # l'emplacement par convention. Plusieurs chemins : un par plateforme possible.
+    paths: tuple[str, ...] = ()
+    # L'emplacement par convention reste-t-il possible ? Non si un `path` s'applique sûrement.
+    conventional: bool = True
 
 
 def _scan(source: bytes, features: Set[str]) -> tuple[list[UsePath], list[_ModuleDeclaration]]:
@@ -77,11 +81,11 @@ def _scan(source: bytes, features: Set[str]) -> tuple[list[UsePath], list[_Modul
             if argument is not None:
                 uses.extend(_expand(argument, prefix=""))
         elif node.child_by_field_name("body") is None:  # `mod x;` et non `mod x { … }`
-            modules.append(_module_declaration(node))
+            modules.append(_module_declaration(node, features))
     return uses, modules
 
 
-def _module_declaration(node: Node) -> _ModuleDeclaration:
+def _module_declaration(node: Node, features: Set[str]) -> _ModuleDeclaration:
     name_node = node.child_by_field_name("name")
     name = _text(name_node) if name_node is not None else ""
 
@@ -93,17 +97,68 @@ def _module_declaration(node: Node) -> _ModuleDeclaration:
         ancestor = ancestor.parent
 
     # Les attributs sont les frères qui précèdent la déclaration (voir `_active_children`).
-    path = None
+    unconditional: str | None = None
+    conditional: list[tuple[bool | None, str]] = []  # (valeur du prédicat, chemin)
     sibling = node.prev_sibling
     while sibling is not None and sibling.type in _ATTRIBUTES_AND_COMMENTS:
         attribute = next((c for c in sibling.named_children if c.type == "attribute"), None)
-        value = attribute.child_by_field_name("value") if attribute is not None else None
-        if attribute is not None and value is not None and _attribute_name(attribute) == "path":
-            raw = value.text.decode("utf-8") if value.text is not None else ""
-            path = raw.strip('"')
+        if attribute is not None:
+            name_of_attribute = _attribute_name(attribute)
+            value = attribute.child_by_field_name("value")
+            arguments = attribute.child_by_field_name("arguments")
+            if name_of_attribute == "path" and value is not None and value.text is not None:
+                unconditional = value.text.decode("utf-8").strip('"')
+            elif name_of_attribute == "cfg_attr" and arguments is not None:
+                conditional.extend(_conditional_path(arguments, features))
         sibling = sibling.prev_sibling
 
-    return _ModuleDeclaration(name, tuple(reversed(inline)), path)
+    inline_path = tuple(reversed(inline))
+    if unconditional is not None:
+        return _ModuleDeclaration(name, inline_path, (unconditional,), conventional=False)
+    # Ordre du fichier (on a lu les attributs à l'envers).
+    paths = tuple(path for _, path in reversed(conditional))
+    # Si aucun prédicat n'est sûrement vrai, une plateforme peut n'en satisfaire aucun : elle
+    # compile alors le module à l'emplacement par convention.
+    conventional = not any(predicate is True for predicate, _ in conditional)
+    return _ModuleDeclaration(name, inline_path, paths, conventional)
+
+
+_PATH_ARGUMENT = re.compile(r'^path\s*=\s*"(.*)"$', re.DOTALL)
+
+
+def _conditional_path(arguments: Node, features: Set[str]) -> list[tuple[bool | None, str]]:
+    """`(prédicat, path = "…")` d'un `cfg_attr` : [(valeur, chemin)], vide si sûrement faux.
+
+    `cfg_attr(prédicat, attribut, …)` applique les attributs si le prédicat est vrai.
+    """
+    raw = arguments.text.decode("utf-8").strip()[1:-1] if arguments.text is not None else ""
+    predicate, *attributes = _split_top_level(raw)
+    value = evaluate_cfg(predicate, features)
+    if value is False:
+        return []
+    found = []
+    for attribute in attributes:
+        match = _PATH_ARGUMENT.match(attribute.strip())
+        if match:
+            found.append((value, match.group(1)))
+    return found
+
+
+def _split_top_level(text: str) -> list[str]:
+    """Découpe aux virgules qui ne sont ni entre parenthèses ni dans une chaîne."""
+    parts, depth, in_string, start = [], 0, False, 0
+    for index, char in enumerate(text):
+        if char == '"' and (index == 0 or text[index - 1] != "\\"):
+            in_string = not in_string
+        elif not in_string and char == "(":
+            depth += 1
+        elif not in_string and char == ")":
+            depth -= 1
+        elif not in_string and depth == 0 and char == ",":
+            parts.append(text[start:index])
+            start = index + 1
+    parts.append(text[start:])
+    return parts
 
 
 def _find_active(node: Node, node_types: Set[str], features: Set[str]) -> list[Node]:
@@ -232,7 +287,9 @@ def detect_from_source(root: Path, kb: KnowledgeBase) -> list[Detection]:
     à une feature optionnelle (`#[cfg(feature = "ssh")] mod ssh;`).
     """
     manifest = root / "Cargo.toml"
-    features = read_enabled_features(manifest) if manifest.is_file() else set()
+    has_manifest = manifest.is_file()
+    features = read_enabled_features(manifest) if has_manifest else set()
+    renamed = read_renamed_dependencies(manifest) if has_manifest else {}
     root = root.resolve()
     roots = _crate_roots(root)
 
@@ -249,13 +306,11 @@ def detect_from_source(root: Path, kb: KnowledgeBase) -> list[Detection]:
         uses, modules = _scan(file.read_bytes(), features)
         # `as_posix()` : séparateur `/` même sous Windows, pour un CBOM identique partout.
         location = file.relative_to(root).as_posix()
-        detections.extend(detect_from_uses(uses, kb, location))
+        detections.extend(detect_from_uses(uses, kb, location, renamed))
 
         owns_directory = file in roots or file.name == "mod.rs"
         for module in modules:
-            module_file = _module_file(file, owns_directory, module)
-            if module_file is not None:
-                to_visit.append(module_file)
+            to_visit.extend(_module_files(file, owns_directory, module))
 
     return sorted(detections, key=_sort_key)
 
@@ -281,35 +336,40 @@ def _crate_roots(root: Path) -> list[Path]:
     return roots
 
 
-def _module_file(file: Path, owns_directory: bool, module: _ModuleDeclaration) -> Path | None:
-    """Le fichier qui contient le module déclaré par `mod nom;` dans `file`, s'il existe.
+def _module_files(file: Path, owns_directory: bool, module: _ModuleDeclaration) -> list[Path]:
+    """Les fichiers existants qui peuvent contenir le module déclaré par `mod nom;` dans `file`.
 
     Règle de Rust 2018 : les sous-modules d'une racine ou d'un `mod.rs` sont dans le même
     dossier (`src/lib.rs` → `src/nom.rs`) ; ceux d'un autre fichier, dans un dossier à son nom
     (`src/keys.rs` → `src/keys/nom.rs`). Dans les deux cas, `nom/mod.rs` est l'autre forme
     permise. Un module en ligne (`mod a { mod b; }`) ajoute son nom au chemin.
 
-    `#[path = "…"]` remplace tout cela par un chemin relatif au dossier du fichier.
+    `#[path = "…"]` remplace tout cela par un chemin relatif au dossier du fichier ; avec
+    `#[cfg_attr(…, path = "…")]`, il peut y avoir un chemin par plateforme.
     Approximation : à l'intérieur d'un module en ligne, on y ajoute le chemin de ce module.
     """
-    if module.path is not None:
-        candidate = file.parent.joinpath(*module.inline, module.path)
-        return candidate if candidate.is_file() else None
-
-    directory = file.parent if owns_directory else file.parent / file.stem
-    directory = directory.joinpath(*module.inline)
-    for candidate in (directory / f"{module.name}.rs", directory / module.name / "mod.rs"):
-        if candidate.is_file():
-            return candidate
-    return None
+    candidates = [file.parent.joinpath(*module.inline, path) for path in module.paths]
+    if module.conventional:
+        directory = file.parent if owns_directory else file.parent / file.stem
+        directory = directory.joinpath(*module.inline)
+        for conventional in (directory / f"{module.name}.rs", directory / module.name / "mod.rs"):
+            if conventional.is_file():
+                candidates.append(conventional)
+                break
+    return [candidate for candidate in candidates if candidate.is_file()]
 
 
 def detect_from_uses(
-    uses: Iterable[UsePath], kb: KnowledgeBase, location: str | None = None
+    uses: Iterable[UsePath],
+    kb: KnowledgeBase,
+    location: str | None = None,
+    renamed: Mapping[str, str] | None = None,
 ) -> list[Detection]:
     """Détection N2 : les algorithmes désignés par les chemins importés.
 
     `location` est le fichier d'où viennent les `uses`, recopié dans chaque détection.
+    `renamed` donne les dépendances renommées de la crate (alias → paquet), que le code
+    importe sous leur alias (voir `manifest.read_renamed_dependencies`).
     Une détection par couple (algorithme, chemin), triées par algorithme puis chemin. Un chemin
     qui ne correspond à aucun symbole connu ne produit rien : un trait générique comme
     `sha2::Digest` ou un joker `rsa::*` ne dit pas quel algorithme est utilisé.
@@ -318,9 +378,12 @@ def detect_from_uses(
     précis (`Aes256Gcm`) vaut 1, un symbole ambigu (`RsaPrivateKey` : signer ou déchiffrer)
     vaut 0,5.
     """
-    # Dans le code Rust, une crate s'appelle par son nom Cargo, tirets remplacés par des
-    # soulignés : un identifiant Rust ne peut pas contenir de tiret (`aes-gcm` → `aes_gcm`).
-    crates_by_rust_name = {name.replace("-", "_"): crate for name, crate in kb.crates.items()}
+    # Dans le code Rust, une crate s'appelle par le nom de sa bibliothèque (`Crate.rust_name`).
+    crates_by_rust_name = {crate.rust_name: crate for crate in kb.crates.values()}
+    for alias, package in (renamed or {}).items():
+        if package in kb.crates:
+            # Comme pour un nom de paquet, un tiret de l'alias devient un souligné dans le code.
+            crates_by_rust_name[alias.replace("-", "_")] = kb.crates[package]
 
     detections = []
     for use in uses:

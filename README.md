@@ -40,7 +40,7 @@ Ce que le détecteur sait déjà faire :
   publiés dans [`detector/tests/corpus/RESULTS.md`](detector/tests/corpus/RESULTS.md).
 
 Mesure actuelle sur le corpus (14 crates) : précision 0,29 et rappel 0,84 pour N1,
-précision 0,92 et rappel 0,32 pour N2. Reste à faire en phase 1 : un meilleur rappel de N2 (chemins écrits en
+précision 0,93 et rappel 0,34 pour N2. Reste à faire en phase 1 : un meilleur rappel de N2 (chemins écrits en
 entier dans le code, sans `use`) et l'agrandissement du corpus.
 
 ## Composants

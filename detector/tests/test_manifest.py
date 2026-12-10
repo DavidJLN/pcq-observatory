@@ -27,6 +27,7 @@ from pqcobs.manifest import (
     read_enabled_features,
     read_locked_versions,
     read_package,
+    read_renamed_dependencies,
 )
 
 
@@ -281,6 +282,24 @@ def test_features_refer_to_renamed_dependency_by_its_alias(tmp_path: Path) -> No
     )
 
     assert read_dependencies(manifest) == ["sha2"]
+
+
+def test_reads_renamed_dependencies(tmp_path: Path) -> None:
+    # alias → paquet, pour N2 : le code importe une dépendance renommée sous son alias
+    # (`use md5::Md5` pour `md5 = { package = "md-5" }`).
+    manifest = write_manifest(
+        tmp_path,
+        """
+        [dependencies]
+        md5 = { version = "0.10", package = "md-5" }
+        sha2 = "0.11"
+
+        [target.'cfg(unix)'.dependencies]
+        my-rsa = { version = "0.10", package = "rsa", optional = true }
+        """,
+    )
+
+    assert read_renamed_dependencies(manifest) == {"md5": "md-5", "my-rsa": "rsa"}
 
 
 # --- Features actives ------------------------------------------------------------------------

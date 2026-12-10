@@ -342,6 +342,21 @@ def test_unknown_crates_and_local_paths_are_ignored() -> None:
     assert detect("std::collections::HashMap", "crate::rsa::SigningKey", "serde::Serialize") == []
 
 
+def test_renamed_dependency_is_recognized_under_its_alias() -> None:
+    # `signer = { package = "rsa" }` dans Cargo.toml : le code écrit `use signer::…`. Un tiret
+    # dans l'alias devient un souligné, comme pour un nom de paquet.
+    found = detect_from_uses(
+        [UsePath("signer::pss::SigningKey", 1), UsePath("my_aead::Aes256Gcm", 2)],
+        KB,
+        renamed={"signer": "rsa", "my-aead": "aes-gcm", "other": "serde"},
+    )
+
+    assert [(d.algorithm, d.source) for d in found] == [
+        ("aes-256-gcm", "my_aead::Aes256Gcm"),
+        ("rsa-signature", "signer::pss::SigningKey"),
+    ]
+
+
 def test_sorted_by_algorithm_then_source() -> None:
     assert detect("rsa::pss::VerifyingKey", "aes_gcm::Aes256Gcm", "rsa::pkcs1v15::SigningKey") == [
         ("aes-256-gcm", 1.0, "aes_gcm::Aes256Gcm"),
@@ -531,3 +546,43 @@ def test_module_cycle_terminates(tmp_path: Path) -> None:
     )
 
     assert found_in(root) == [("aes-256-gcm", "src/lib.rs")]
+
+
+def test_crate_reads_renamed_dependencies_from_its_manifest(tmp_path: Path) -> None:
+    root = write_crate(
+        tmp_path,
+        {
+            "Cargo.toml": (
+                '[package]\nname = "demo"\nversion = "0.1.0"\n\n'
+                '[dependencies]\nsigner = { version = "0.10", package = "rsa" }\n'
+            ),
+            "src/lib.rs": "use signer::pss::SigningKey;\n",
+        },
+    )
+
+    assert found_in(root) == [("rsa-signature", "src/lib.rs")]
+
+
+def test_conditional_path_attribute(tmp_path: Path) -> None:
+    # Le cas de `native-tls` : `#[cfg_attr(prédicat, path = "…")]` choisit le fichier du module
+    # selon la plateforme. On suit chaque chemin dont le prédicat n'est pas sûrement faux : il
+    # est compilé sur au moins une plateforme. Une feature inactive, elle, est écartée.
+    root = write_crate(
+        tmp_path,
+        {
+            "src/lib.rs": (
+                '#[cfg_attr(unix, path = "imp/unix.rs")]\n'
+                '#[cfg_attr(windows, path = "imp/windows.rs")]\n'
+                '#[cfg_attr(feature = "fake", path = "imp/fake.rs")]\n'
+                "mod imp;\n"
+            ),
+            "src/imp/unix.rs": "use rsa::pss::SigningKey;\n",
+            "src/imp/windows.rs": "use aes_gcm::Aes256Gcm;\n",
+            "src/imp/fake.rs": "use rsa::RsaPrivateKey;\n",
+        },
+    )
+
+    assert found_in(root) == [
+        ("aes-256-gcm", "src/imp/windows.rs"),
+        ("rsa-signature", "src/imp/unix.rs"),
+    ]
