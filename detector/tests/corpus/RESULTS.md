@@ -24,18 +24,18 @@ elle-même : il ne voit que ce que ses dépendances fournissent.
 
 ## N2 — code source
 
-Algorithmes désignés par les chemins importés (`use`), via les symboles de la base de
-connaissances, dans le code compilé par une installation par défaut : fichiers atteints depuis
-les racines (`src/lib.rs`, `build.rs`…) par les `mod` actifs, code sous `#[cfg(test)]` ou sous
-une feature non activée exclu. Limites actuelles, qui expliquent l'essentiel des erreurs : les
-chemins écrits en entier dans le code, sans `use`, et ce que la crate implémente elle-même ne
-sont pas vus (faux négatifs) ; un symbole ambigu de la base désigne plusieurs algorithmes
-(faux positifs).
+Algorithmes désignés par les chemins du code (importés par `use` ou écrits directement,
+comme `md5::Md5::new()`), via les symboles de la base de connaissances, dans le code compilé
+par une installation par défaut : fichiers atteints depuis les racines (`src/lib.rs`,
+`build.rs`…) par les `mod` actifs, code sous `#[cfg(test)]` ou sous une feature non activée
+exclu. Limites actuelles, qui expliquent l'essentiel des erreurs : ce que la crate implémente
+elle-même et les réexports locaux (`pub(crate) use ring::*;`) ne sont pas vus (faux
+négatifs) ; un symbole ambigu de la base désigne plusieurs algorithmes (faux positifs).
 
 | Catégorie | Crates | Sans FP | VP | FP | FN | Précision | Rappel |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | crypto-library | 2 | 2 | 3 | 0 | 4 | 1.00 | 0.43 |
-| crypto-user | 6 | 5 | 10 | 1 | 20 | 0.91 | 0.33 |
+| crypto-user | 6 | 4 | 20 | 2 | 10 | 0.91 | 0.67 |
 | false-positive-trap | 3 | 3 | 0 | 0 | 1 | — | 0.00 |
 | no-crypto | 3 | 3 | 0 | 0 | 0 | — | — |
-| **total** | 14 | 13 | 13 | 1 | 25 | 0.93 | 0.34 |
+| **total** | 14 | 12 | 23 | 2 | 15 | 0.92 | 0.61 |

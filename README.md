@@ -29,8 +29,9 @@ Ce que le détecteur sait déjà faire :
 - **N1, dépendances** : lit `Cargo.toml` (features par défaut, dépendances optionnelles,
   renommées, propres à une plateforme) et `Cargo.lock` (versions exactes), et en déduit les
   algorithmes possibles ;
-- **N2, code source** : analyse les `use` du code Rust avec tree-sitter et relie les symboles
-  importés aux algorithmes, avec fichier et ligne. Comme le compilateur, il ne lit que le code
+- **N2, code source** : analyse le code Rust avec tree-sitter (`use` et chemins écrits
+  directement, comme `md5::Md5::new()`) et relie les symboles aux algorithmes, avec fichier
+  et ligne. Comme le compilateur, il ne lit que le code
   d'une installation par défaut : modules atteints depuis `src/lib.rs`, code de test et
   features optionnelles (`#[cfg(…)]`) exclus ;
 - **CBOM** : assemble les détections en un document CycloneDX 1.7 valide et reproductible
@@ -40,8 +41,9 @@ Ce que le détecteur sait déjà faire :
   publiés dans [`detector/tests/corpus/RESULTS.md`](detector/tests/corpus/RESULTS.md).
 
 Mesure actuelle sur le corpus (14 crates) : précision 0,29 et rappel 0,84 pour N1,
-précision 0,93 et rappel 0,34 pour N2. Reste à faire en phase 1 : un meilleur rappel de N2 (chemins écrits en
-entier dans le code, sans `use`) et l'agrandissement du corpus.
+précision 0,92 et rappel 0,61 pour N2. Reste à faire en phase 1 : un meilleur rappel de N2
+(algorithmes implémentés par la crate elle-même, réexports locaux) et l'agrandissement du
+corpus.
 
 ## Composants
 

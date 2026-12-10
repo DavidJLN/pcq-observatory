@@ -6,16 +6,20 @@ expression régulière, il ne se laisse pas piéger par un `use` en commentaire 
 et il sait déplier les groupes imbriqués. Il tolère aussi les erreurs de syntaxe : une partie
 illisible du fichier ne fait pas perdre le reste.
 
-Étape 1 : extraire les chemins importés par `use`, avec leur ligne, en sautant le code
+Étape 1 : extraire les chemins importés par `use` et ceux écrits directement dans le code
+  (`md5::Md5::new()`, `hmac::Hmac<sha2::Sha512>`), avec leur ligne, en sautant le code
   désactivé par `#[cfg(…)]` (code de test, features non activées par défaut).
 Étape 2 : relier ces chemins aux algorithmes, via les `symbols` de la base de connaissances.
 Étape 3 : sur une crate entière, ne lire que les fichiers que le compilateur atteint en suivant
   les déclarations `mod x;` actives depuis les racines (`src/lib.rs`…).
 
 Limites connues, traitées plus tard :
-- seuls les `use` sont lus : un chemin écrit en entier dans le code
-  (`ring::signature::Ed25519KeyPair::generate_pkcs8(…)`) ou un module importé puis utilisé
-  (`use ring::signature;` puis `signature::ECDSA_…`) échappe encore à la détection ;
+- un module importé puis utilisé (`use ring::signature;` puis `signature::ECDSA_…`) et un
+  réexport local (`pub(crate) use ring::*;` dans un module de la crate) échappent encore à la
+  détection ;
+- un nom introduit par un `use` ou un `mod` masque une crate du même nom dans tout le fichier,
+  sans tenir compte de la portée (bloc, fonction) : approximation prudente ;
+- les chemins écrits à l'intérieur d'une macro (`vec![…]`, `format!(…)`) ne sont pas lus ;
 - les modules produits par une macro ou un `include!` ne sont pas suivis.
 """
 
@@ -52,8 +56,18 @@ def extract_uses(source: bytes, features: Set[str] = frozenset()) -> list[UsePat
     Le code sûrement désactivé avec les `features` actives est sauté (voir `_active_children`).
     """
     # tree-sitter travaille sur des octets (UTF-8), pas sur des chaînes Python.
-    uses, _ = _scan(source, features)
-    return uses
+    return _scan(source, features).uses
+
+
+def extract_code_paths(source: bytes, features: Set[str] = frozenset()) -> list[UsePath]:
+    """Les chemins qualifiés écrits dans le code, hors `use` : `md5::Md5::new()`, types…
+
+    On garde le chemin le plus long (`md5::Md5::new`, pas aussi `md5::Md5`), sans ses
+    paramètres génériques (`::<Sha256>`). Un chemin dont la racine est un nom introduit dans
+    le fichier par un `use` ou un `mod` est écarté : il désigne un élément local, pas une crate
+    (`use crate::crypto::rsa;` puis `rsa::encrypt(…)`).
+    """
+    return _scan(source, features).code_paths
 
 
 @dataclass(frozen=True)
@@ -69,20 +83,115 @@ class _ModuleDeclaration:
     conventional: bool = True
 
 
-def _scan(source: bytes, features: Set[str]) -> tuple[list[UsePath], list[_ModuleDeclaration]]:
-    """Les `use` et les déclarations de modules actifs d'un fichier, en une seule analyse."""
+@dataclass(frozen=True)
+class _FileScan:
+    """Ce qu'une seule analyse d'un fichier fournit."""
+
+    uses: list[UsePath]
+    code_paths: list[UsePath]
+    modules: list[_ModuleDeclaration]
+
+
+_PATH_NODES = {"scoped_identifier", "scoped_type_identifier"}
+
+
+def _scan(source: bytes, features: Set[str]) -> _FileScan:
+    """Les `use`, les chemins du code et les déclarations de modules actifs d'un fichier."""
     # tree-sitter travaille sur des octets (UTF-8), pas sur des chaînes Python.
     tree = Parser(_RUST).parse(source)
     uses: list[UsePath] = []
     modules: list[_ModuleDeclaration] = []
-    for node in _find_active(tree.root_node, {"use_declaration", "mod_item"}, features):
+    path_nodes: list[Node] = []
+    # Noms introduits dans le fichier : ils masquent une crate du même nom (`_local_names`).
+    local_names: set[str] = set()
+    for node in _find_active(
+        tree.root_node, {"use_declaration", "mod_item", *_PATH_NODES}, features
+    ):
         if node.type == "use_declaration":
             argument = node.child_by_field_name("argument")
             if argument is not None:
-                uses.extend(_expand(argument, prefix=""))
-        elif node.child_by_field_name("body") is None:  # `mod x;` et non `mod x { … }`
-            modules.append(_module_declaration(node, features))
-    return uses, modules
+                expanded = _expand(argument, prefix="")
+                uses.extend(expanded)
+                local_names |= _local_names(argument, expanded)
+        elif node.type == "mod_item":
+            name = node.child_by_field_name("name")
+            if name is not None:
+                local_names.add(_text(name))
+            if node.child_by_field_name("body") is None:  # `mod x;` et non `mod x { … }`
+                modules.append(_module_declaration(node, features))
+        elif _is_outermost_code_path(node):
+            path_nodes.append(node)
+
+    code_paths = []
+    for node in path_nodes:
+        path = _strip_generics(_text(node))
+        root = path.split("::", 1)[0]
+        if root.isidentifier() and root not in local_names:
+            code_paths.append(UsePath(path, _line(node)))
+    return _FileScan(uses, code_paths, modules)
+
+
+def _is_outermost_code_path(node: Node) -> bool:
+    """Vrai pour un chemin du code qui n'est ni dans un `use`, ni le préfixe d'un plus long."""
+    parent = node.parent
+    # Un préfixe générique (`SigningKey::<Sha256>` dans `SigningKey::<Sha256>::new`) est
+    # enveloppé dans un nœud `generic_type` : on le traverse pour trouver le chemin englobant.
+    prefix, container = node, parent
+    if container is not None and container.type == "generic_type":
+        prefix, container = container, container.parent
+    if container is not None and container.type in _PATH_NODES:
+        if container.child_by_field_name("path") == prefix:
+            return False  # `md5::Md5` dans `md5::Md5::new` : on garde le plus long
+    ancestor = parent
+    while ancestor is not None:
+        if ancestor.type == "use_declaration":
+            return False  # déjà relevé par `extract_uses`
+        ancestor = ancestor.parent
+    return True
+
+
+def _local_names(argument: Node, expanded: list[UsePath]) -> set[str]:
+    """Noms qu'un `use` introduit dans le fichier, sauf ceux qui désignent une crate entière.
+
+    `use crate::crypto::rsa;` introduit `rsa` (local) ; `use sha2;` aussi, mais c'est la crate
+    elle-même : il ne masque rien. Un alias (`as H`) introduit son propre nom.
+    """
+    names = {
+        use.path.rsplit("::", 1)[-1]
+        for use in expanded
+        if "::" in use.path and not use.path.endswith("*")
+    }
+    for clause in _descendants(argument, "use_as_clause"):
+        alias = clause.child_by_field_name("alias")
+        if alias is not None:
+            names.add(_text(alias))
+    return names
+
+
+def _descendants(node: Node, node_type: str) -> list[Node]:
+    found = []
+    stack = [node]
+    while stack:
+        current = stack.pop()
+        if current.type == node_type:
+            found.append(current)
+        stack.extend(current.children)
+    return found
+
+
+def _strip_generics(path: str) -> str:
+    """Retire les paramètres génériques : `SigningKey::<Sha256>::new` → `SigningKey::new`."""
+    result = []
+    depth = 0
+    for char in path:
+        if char == "<":
+            depth += 1
+        elif char == ">":
+            depth -= 1
+        elif depth == 0:
+            result.append(char)
+    # Un `::<…>` retiré laisse `::` en double ou en fin de chemin.
+    return "::".join(part for part in "".join(result).split("::") if part)
 
 
 def _module_declaration(node: Node, features: Set[str]) -> _ModuleDeclaration:
@@ -303,13 +412,13 @@ def detect_from_source(root: Path, kb: KnowledgeBase) -> list[Detection]:
             continue
         seen.add(file)
 
-        uses, modules = _scan(file.read_bytes(), features)
+        scan = _scan(file.read_bytes(), features)
         # `as_posix()` : séparateur `/` même sous Windows, pour un CBOM identique partout.
         location = file.relative_to(root).as_posix()
-        detections.extend(detect_from_uses(uses, kb, location, renamed))
+        detections.extend(detect_from_uses(scan.uses + scan.code_paths, kb, location, renamed))
 
         owns_directory = file in roots or file.name == "mod.rs"
-        for module in modules:
+        for module in scan.modules:
             to_visit.extend(_module_files(file, owns_directory, module))
 
     return sorted(detections, key=_sort_key)

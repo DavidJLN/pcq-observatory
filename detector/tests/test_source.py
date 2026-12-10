@@ -13,7 +13,13 @@ from textwrap import dedent
 
 from pqcobs.detection import Detection, Level
 from pqcobs.knowledge import Crate, CrateKind, KnowledgeBase, Symbol
-from pqcobs.source import UsePath, detect_from_source, detect_from_uses, extract_uses
+from pqcobs.source import (
+    UsePath,
+    detect_from_source,
+    detect_from_uses,
+    extract_code_paths,
+    extract_uses,
+)
 
 
 def uses(code: str) -> list[tuple[str, int]]:
@@ -236,6 +242,87 @@ def test_cfg_attr_is_not_a_condition() -> None:
         """
 
     assert active_uses(code, set()) == [("sha2::Sha256", 2)]
+
+
+# --- Chemins écrits dans le code, sans `use` ------------------------------------------------
+# Rust permet de nommer une crate directement dans le code : `md5::Md5::new()`,
+# `type H = hmac::Hmac<sha2::Sha512>;`. Le corpus montre que c'est fréquent (totp-rs,
+# ironrdp-pdu, cloudfront_sign). `extract_code_paths` relève ces chemins, hors des `use`.
+
+
+def code_paths(code: str) -> list[tuple[str, int]]:
+    return [(p.path, p.line) for p in extract_code_paths(dedent(code).encode())]
+
+
+def test_paths_in_expressions_keep_their_line() -> None:
+    code = """\
+        fn digest() {
+            let hasher = md5::Md5::new();
+            let alg = ring::signature::ECDSA_P256_SHA256_ASN1;
+        }
+        """
+
+    # Le chemin le plus long seulement : `md5::Md5::new`, pas aussi son préfixe `md5::Md5`.
+    assert code_paths(code) == [
+        ("md5::Md5::new", 2),
+        ("ring::signature::ECDSA_P256_SHA256_ASN1", 3),
+    ]
+
+
+def test_paths_in_types_and_generic_arguments() -> None:
+    code = "type HmacSha512 = hmac::Hmac<sha2::Sha512>;\n"
+
+    assert code_paths(code) == [("hmac::Hmac", 1), ("sha2::Sha512", 1)]
+
+
+def test_generic_arguments_are_removed_from_the_path() -> None:
+    # « turbofish » `::<…>` : les paramètres génériques ne font pas partie du chemin.
+    code = "fn f() { rsa::Pkcs1v15Sign::new::<sha1::Sha1>(); }\n"
+
+    assert code_paths(code) == [("rsa::Pkcs1v15Sign::new", 1), ("sha1::Sha1", 1)]
+
+
+def test_use_declarations_are_not_code_paths() -> None:
+    # Ils sont déjà relevés par `extract_uses`.
+    assert code_paths("use sha2::Sha256;\n") == []
+
+
+def test_local_name_shadows_a_crate() -> None:
+    # Le cas d'ironrdp-pdu : un module local s'appelle `rsa`. Un nom introduit par un `use` ou
+    # un `mod` du fichier masque la crate du même nom : `rsa::encrypt` est alors local.
+    imported = """\
+        use crate::crypto::rsa;
+        fn f() { rsa::encrypt_with_public_key(m, k); }
+        """
+    declared = """\
+        mod rsa;
+        fn f() { rsa::encrypt_with_public_key(m, k); }
+        """
+
+    assert code_paths(imported) == []
+    assert code_paths(declared) == []
+
+
+def test_importing_the_crate_itself_does_not_shadow_it() -> None:
+    code = """\
+        use sha2;
+        fn f() { sha2::Sha256::new(); }
+        """
+
+    assert code_paths(code) == [("sha2::Sha256::new", 2)]
+
+
+def test_code_paths_skip_inactive_code() -> None:
+    code = """\
+        #[cfg(test)]
+        mod tests {
+            fn f() { sha2::Sha512::digest(b""); }
+        }
+        // md5::Md5::new()
+        const DOC: &str = "sha1::Sha1::new()";
+        """
+
+    assert code_paths(code) == []
 
 
 # --- Étape 2 : des chemins `use` aux algorithmes ---------------------------------------------
@@ -585,4 +672,18 @@ def test_conditional_path_attribute(tmp_path: Path) -> None:
     assert found_in(root) == [
         ("aes-256-gcm", "src/imp/windows.rs"),
         ("rsa-signature", "src/imp/unix.rs"),
+    ]
+
+
+def test_crate_detects_paths_written_in_code(tmp_path: Path) -> None:
+    # Comme cloudfront_sign : `rsa.sign(rsa::Pkcs1v15Sign::new::<Sha1>(), …)`, sans `use`.
+    root = write_crate(
+        tmp_path,
+        {"src/lib.rs": "fn sign() {\n    let k = rsa::pss::SigningKey::<Sha256>::new(key);\n}\n"},
+    )
+
+    found = detect_from_source(root, KB)
+
+    assert [(d.algorithm, d.source, d.line) for d in found] == [
+        ("rsa-signature", "rsa::pss::SigningKey::new", 2)
     ]
