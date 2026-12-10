@@ -1,0 +1,26 @@
+- batch: random-2026-12-10
+  measured_on: 2026-12-10
+  detector_version: 0.0.1
+  crates:
+  - bimap
+  - dialoguer
+  - gloo-timers
+  - ipnet
+  - linebender_resource_handle
+  - opentelemetry-otlp
+  - parse-display-derive
+  - security-framework-sys
+  - unicode-linebreak
+  - windows_i686_gnu
+  n1:
+    crates: 10
+    clean_crates: 10
+    true_positives: 0
+    false_positives: 0
+    false_negatives: 0
+  n2:
+    crates: 10
+    clean_crates: 10
+    true_positives: 0
+    false_positives: 0
+    false_negatives: 0

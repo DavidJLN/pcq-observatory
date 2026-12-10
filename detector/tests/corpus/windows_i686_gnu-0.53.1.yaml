@@ -1,0 +1,10 @@
+crate: windows_i686_gnu
+version: 0.53.1
+checksum: 960e6da069d81e09becb0ca57a65220ddff016ff2d6af6a223cf372a506593a3
+category: no-crypto
+labeled_on: 2026-12-10
+batch: random-2026-12-10
+used: []
+notes: >
+  Bibliothèque d'importation Windows pour la cible i686-pc-windows-gnu (windows-rs) : un
+  build.rs qui indique où lier, sans code applicatif. Aucune cryptographie.

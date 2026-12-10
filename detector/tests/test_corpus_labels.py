@@ -106,6 +106,24 @@ def test_optional_fields_can_be_omitted(tmp_path: Path, kb: KnowledgeBase) -> No
     assert label.used == ()
     assert label.uncertain == ()
     assert label.notes is None
+    assert label.batch is None  # sans lot : crate choisie à la main
+
+
+def test_reads_the_batch_of_a_label(tmp_path: Path, kb: KnowledgeBase) -> None:
+    # Un lot regroupe des crates mesurées ensemble à leur première rencontre (tirage au hasard).
+    content = VALID_LABEL + "batch: random-2026-12-10\n"
+
+    (label,) = load_corpus(write_label(tmp_path, content), kb)
+
+    assert label.batch == "random-2026-12-10"
+
+
+@pytest.mark.parametrize("batch", ["Random 2026", "lot_1", '""'])
+def test_rejects_malformed_batch(tmp_path: Path, kb: KnowledgeBase, batch: str) -> None:
+    content = VALID_LABEL + f"batch: {batch}\n"
+
+    with pytest.raises(CorpusError, match="`batch`"):
+        load_corpus(write_label(tmp_path, content), kb)
 
 
 def test_labels_are_sorted_by_crate_name(tmp_path: Path, kb: KnowledgeBase) -> None:

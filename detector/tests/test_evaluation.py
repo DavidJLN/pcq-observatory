@@ -19,7 +19,7 @@ from datetime import date
 import pytest
 
 from corpus_labels import Category, Label, Uncertain, Usage
-from evaluation import Score, render_markdown, score, score_corpus
+from evaluation import Score, render_markdown, score, score_corpus, wilson_interval
 
 
 def make_label(
@@ -126,11 +126,38 @@ def test_renders_markdown_table() -> None:
     table = render_markdown(score_corpus(results))
 
     assert table.splitlines() == [
-        "| Catégorie | Crates | Sans FP | VP | FP | FN | Précision | Rappel |",
+        "| Catégorie | Crates | Sans FP | VP | FP | FN | Précision (IC 95 %) | Rappel (IC 95 %) |",
         "|---|---:|---:|---:|---:|---:|---:|---:|",
         "| crypto-library | 0 | 0 | 0 | 0 | 0 | — | — |",
-        "| crypto-user | 1 | 0 | 1 | 1 | 0 | 0.50 | 1.00 |",
+        "| crypto-user | 1 | 0 | 1 | 1 | 0 | 0.50 (0.09–0.91) | 1.00 (0.21–1.00) |",
         "| false-positive-trap | 0 | 0 | 0 | 0 | 0 | — | — |",
         "| no-crypto | 1 | 1 | 0 | 0 | 0 | — | — |",
-        "| **total** | 2 | 1 | 1 | 1 | 0 | 0.50 | 1.00 |",
+        "| **total** | 2 | 1 | 1 | 1 | 0 | 0.50 (0.09–0.91) | 1.00 (0.21–1.00) |",
     ]
+
+
+# --- Intervalles de confiance ----------------------------------------------------------------
+# Une proportion mesurée sur peu d'éléments est incertaine : 1 détection juste sur 1 ne prouve
+# pas une précision de 100 %. L'intervalle de Wilson (à 95 %) reste dans [0, 1] et reste
+# valable près de 0 et de 1, là où l'intervalle « classique » p ± 1,96·√(p(1−p)/n) donnerait
+# [1, 1] pour 5 sur 5. Valeurs de référence calculées à la main.
+
+
+@pytest.mark.parametrize(
+    ("successes", "total", "expected"),
+    [
+        (1, 2, (0.0945, 0.9055)),
+        (1, 1, (0.2065, 1.0)),
+        (76, 79, (0.8942, 0.9870)),
+        (0, 5, (0.0, 0.4345)),
+    ],
+)
+def test_wilson_interval(successes: int, total: int, expected: tuple[float, float]) -> None:
+    low, high = wilson_interval(successes, total)
+
+    assert low == pytest.approx(expected[0], abs=1e-3)
+    assert high == pytest.approx(expected[1], abs=1e-3)
+
+
+def test_wilson_interval_is_undefined_without_observation() -> None:
+    assert wilson_interval(0, 0) is None

@@ -1,0 +1,11 @@
+crate: dialoguer
+version: 0.12.1
+checksum: 7d88c1848e5c9f6573b751bc794a8b73a433b3771b962a66916a00fd882d88e6
+category: no-crypto
+labeled_on: 2026-12-10
+batch: random-2026-12-10
+used: []
+notes: >
+  Invites interactives en terminal. La saisie de mot de passe (feature par défaut
+  `password`, src/prompts/password.rs:4) efface la valeur de la mémoire avec zeroize :
+  aucun algorithme, ni hachage ni chiffrement.

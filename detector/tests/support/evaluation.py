@@ -4,6 +4,7 @@ Définitions et choix (micro-moyenne, algorithmes `uncertain` exclus) : voir les
 `tests/test_evaluation.py`.
 """
 
+import math
 from collections.abc import Iterable
 from dataclasses import dataclass
 
@@ -70,18 +71,43 @@ def score_corpus(results: Iterable[tuple[Label, set[str]]]) -> dict[str, Score]:
     return scores
 
 
+# Quantile de la loi normale pour un niveau de confiance de 95 %.
+_Z_95 = 1.96
+
+
+def wilson_interval(successes: int, total: int) -> tuple[float, float] | None:
+    """Intervalle de confiance à 95 % de la proportion `successes / total` (Wilson, 1927).
+
+    Contrairement à l'intervalle « classique » p ± z·√(p(1−p)/n), il reste dans [0, 1] et ne
+    s'effondre pas en un point quand p vaut 0 ou 1 : 5 détections justes sur 5 ne prouvent
+    pas une précision de 100 %. Il suppose les observations indépendantes ; ici, les
+    détections d'une même crate ne le sont pas tout à fait, d'où un intervalle un peu trop
+    étroit. `None` sans aucune observation.
+    """
+    if total == 0:
+        return None
+    p = successes / total
+    z2 = _Z_95 * _Z_95
+    denominator = 1 + z2 / total
+    center = (p + z2 / (2 * total)) / denominator
+    margin = _Z_95 * math.sqrt(p * (1 - p) / total + z2 / (4 * total * total)) / denominator
+    return max(0.0, center - margin), min(1.0, center + margin)
+
+
 def render_markdown(scores: dict[str, Score]) -> str:
     """Tableau Markdown des scores, dans un ordre fixe : le fichier publié reste stable."""
     lines = [
-        "| Catégorie | Crates | Sans FP | VP | FP | FN | Précision | Rappel |",
+        "| Catégorie | Crates | Sans FP | VP | FP | FN | Précision (IC 95 %) | Rappel (IC 95 %) |",
         "|---|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for key in [*Category, TOTAL]:
         s = scores[key]
         name = f"**{key}**" if key == TOTAL else str(key)
+        precision = format_ratio(s.true_positives, s.true_positives + s.false_positives)
+        recall = format_ratio(s.true_positives, s.true_positives + s.false_negatives)
         lines.append(
             f"| {name} | {s.crates} | {s.clean_crates} | {s.true_positives} | {s.false_positives} "
-            f"| {s.false_negatives} | {_format(s.precision)} | {_format(s.recall)} |"
+            f"| {s.false_negatives} | {precision} | {recall} |"
         )
     return "\n".join(lines) + "\n"
 
@@ -90,5 +116,10 @@ def _ratio(numerator: int, denominator: int) -> float | None:
     return numerator / denominator if denominator else None
 
 
-def _format(value: float | None) -> str:
-    return "—" if value is None else f"{value:.2f}"
+def format_ratio(successes: int, total: int) -> str:
+    """`0.50 (0.09–0.91)` : le ratio et son intervalle de confiance, ou `—` s'il est indéfini."""
+    interval = wilson_interval(successes, total)
+    if interval is None:
+        return "—"
+    low, high = interval
+    return f"{successes / total:.2f} ({low:.2f}–{high:.2f})"

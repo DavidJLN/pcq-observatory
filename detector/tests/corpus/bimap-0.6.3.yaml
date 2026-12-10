@@ -1,0 +1,10 @@
+crate: bimap
+version: 0.6.3
+checksum: 230c5f1ca6a325a32553f8640d31ac9b49f2411e901e427570154868b46da4f7
+category: no-crypto
+labeled_on: 2026-12-10
+batch: random-2026-12-10
+used: []
+notes: >
+  Dictionnaire bidirectionnel. `Hasher` (src/btree.rs:15) est le hachage des tables de la
+  bibliothèque standard, pas un hachage cryptographique.

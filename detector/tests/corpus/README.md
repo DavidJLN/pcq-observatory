@@ -30,6 +30,8 @@ uncertain:                   # facultatif : cas indécidables, exclus du calcul
 
 notes: >                     # facultatif : tout ce qui aidera à relire l'étiquette plus tard
   …
+
+batch: random-2026-12-10     # facultatif : lot tiré au hasard (voir « Lots tirés au hasard »)
 ```
 
 ### Catégories
@@ -64,6 +66,10 @@ Ces règles définissent ce que « utiliser un algorithme » veut dire. Elles s'
    - ce qu'une dépendance choisit en interne (niveau N3, transitif) ;
    - ce que l'application fournit à l'exécution (moteur cryptographique installé par
      l'utilisateur, comme le `CryptoProvider` de `jsonwebtoken`).
+   - les noms seulement **déclarés** : identifiants d'un protocole (énumération des suites
+     TLS de `rustls`) ou liaisons vers une bibliothèque C (`extern` de
+     `security-framework-sys`). Ils rendent un algorithme disponible sans le choisir : c'est
+     l'appelant qui choisit.
 5. **Vocabulaire de la base de connaissances.** On n'étiquette que des identifiants de
    `algorithms.yaml`. Un algorithme absent du catalogue (Poly1305 seul, RIPEMD-160…) va dans
    `notes`. Le chargeur refuse tout identifiant inconnu.
@@ -76,10 +82,39 @@ Ces règles définissent ce que « utiliser un algorithme » veut dire. Elles s'
 
 ## Ajouter une crate au corpus
 
-1. Choisir une crate qui rééquilibre les catégories.
-2. Télécharger l'archive de la version choisie, en vérifier le SHA-256, lire le code.
-3. Écrire `<crate>-<version>.yaml` en suivant les règles ci-dessus.
-4. `pytest detector` doit rester vert : le chargeur valide le format et les références.
+Deux façons, complémentaires :
+
+- **choisie à la main** (sans `batch`) : pour couvrir un cas difficile précis (pièges,
+  protocoles…). Le détecteur est ensuite corrigé à partir de ces crates : leurs chiffres
+  sont optimistes ;
+- **tirée au hasard** (avec `batch`) : pour estimer honnêtement ce que vaut le détecteur sur
+  l'écosystème réel. Procédure ci-dessous.
+
+Dans les deux cas :
+
+1. Télécharger l'archive de la version choisie, en vérifier le SHA-256, lire le code.
+2. Écrire `<crate>-<version>.yaml` en suivant les règles ci-dessus, **sans regarder ce que
+   détecte l'outil** : ses sorties orienteraient l'étiquette.
+3. `pytest detector` doit rester vert : le chargeur valide le format et les références.
+
+## Lots tirés au hasard
+
+1. **Population** : `python detector/tests/support/sample.py fetch` relève les 2 000 crates
+   les plus téléchargées ces 90 derniers jours (la cible du scan de la phase 2) dans
+   `samples/`. L'instantané est conservé : n'importe qui peut refaire le tirage.
+2. **Nom du lot, fixé avant le tirage** : `random-AAAA-MM-JJ`. Il sert de graine.
+3. **Tirage** : `python detector/tests/support/sample.py draw random-AAAA-MM-JJ -k 10`. Les
+   crates sont triées par empreinte SHA-256 de `lot:crate` ; celles déjà au corpus sont
+   écartées. Pas de second tirage pour obtenir un lot plus commode.
+4. **Étiquetage à l'aveugle**, avec `batch: random-AAAA-MM-JJ`.
+5. **Mesure figée, avant toute correction** :
+   `python detector/tests/support/measure.py --first-contact random-AAAA-MM-JJ`. Le résultat
+   s'ajoute à `measures/first_contact.yaml` et à la section « Première rencontre » de
+   `RESULTS.md`. Un lot ne peut être mesuré qu'une fois.
+6. Ensuite seulement, corriger le détecteur si le lot révèle des défauts.
+
+Une étiquette fausse découverte après coup se corrige (la vérité terrain prime), mais la
+mesure figée du lot ne change pas : le signaler dans `notes`.
 
 ## Cas couverts
 
@@ -129,6 +164,13 @@ Ces règles définissent ce que « utiliser un algorithme » veut dire. Elles s'
 ## Vérifications en attente
 
 À reprendre quand le corpus aura grossi (quelques dizaines de crates) :
+
+- **Tirage stratifié** : la plupart des crates populaires n'ont aucune crypto (premier lot
+  au hasard : 0 sur 10). Un tirage uniforme mesure bien l'absence de faux positifs, mais il
+  faudrait des centaines de crates pour estimer précision et rappel sur la crypto. Piste :
+  tirer aussi au hasard dans la sous-population des crates qui dépendent d'une crate de la
+  base (définie par le manifeste, donc indépendante du détecteur N2), et publier les deux
+  estimations séparément.
 
 - **Symboles qui désignent plusieurs algorithmes à la fois** : `ECDSA_P521_SHA512_ASN1_SIGNING`
   (ECDSA **et** SHA-512), `X25519HkdfSha256` (X25519 **et** HKDF). La base ne sait dire que

@@ -1,0 +1,9 @@
+crate: parse-display-derive
+version: 0.11.0
+checksum: 8e95a50d1084dab562913062c4c34bb204b68fc6ec38a1395909ff5aaaf4f10a
+category: no-crypto
+labeled_on: 2026-12-10
+batch: random-2026-12-10
+used: []
+notes: >
+  Macro procédurale qui dérive Display et FromStr. Aucune cryptographie.

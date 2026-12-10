@@ -1,0 +1,12 @@
+crate: opentelemetry-otlp
+version: 0.33.1
+checksum: 0756af24841e367128ef31c831999937b8b5c5197d47914590d8f4e2e88c2e1a
+category: no-crypto
+labeled_on: 2026-12-10
+batch: random-2026-12-10
+used: []
+notes: >
+  Exportateur OpenTelemetry (protocole OTLP). Par défaut, export HTTP par reqwest sans ses
+  features par défaut, donc sans TLS ; le TLS (tls-ring, tls-aws-lc, reqwest-rustls) est
+  optionnel. `DefaultHasher` (src/retry.rs:54, SipHash de la bibliothèque standard) sert à
+  la gigue des nouvelles tentatives : pas un usage cryptographique.

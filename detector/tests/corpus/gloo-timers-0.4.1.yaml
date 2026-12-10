@@ -1,0 +1,9 @@
+crate: gloo-timers
+version: 0.4.1
+checksum: a4460540da666acdb5722b2a62ac47d18f627fcfc0c728d04dc7226b3f6d40a7
+category: no-crypto
+labeled_on: 2026-12-10
+batch: random-2026-12-10
+used: []
+notes: >
+  Minuteries pour WebAssembly (setTimeout, setInterval). Aucune cryptographie.

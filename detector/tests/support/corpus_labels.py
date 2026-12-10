@@ -35,7 +35,9 @@ _CHECKSUM = re.compile(r"[0-9a-f]{64}")
 _EVIDENCE = re.compile(r"\S+:\d+\b.*")
 
 _REQUIRED_FIELDS = {"crate", "version", "checksum", "category", "labeled_on", "used"}
-_OPTIONAL_FIELDS = {"uncertain", "notes"}
+_OPTIONAL_FIELDS = {"uncertain", "notes", "batch"}
+# Nom d'un lot : minuscules, chiffres et tirets (`random-2026-12-10`).
+_BATCH = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 
 
 class Category(StrEnum):
@@ -75,6 +77,9 @@ class Label:
     used: tuple[Usage, ...]
     uncertain: tuple[Uncertain, ...] = ()
     notes: str | None = None
+    # Lot de première rencontre (voir `corpus/README.md`) ; `None` pour une crate choisie à la
+    # main, sur laquelle le détecteur a pu être réglé.
+    batch: str | None = None
 
     @property
     def used_ids(self) -> frozenset[str]:
@@ -177,6 +182,10 @@ def _parse_label(path: Path, kb: KnowledgeBase) -> Label:
     if notes is not None:
         notes = _require_str(entry, "notes")
 
+    batch = entry.get("batch")
+    if batch is not None and (not isinstance(batch, str) or not _BATCH.fullmatch(batch)):
+        raise CorpusError("`batch` doit être en minuscules, chiffres et tirets (random-2026-12-10)")
+
     return Label(
         crate=crate,
         version=version,
@@ -186,6 +195,7 @@ def _parse_label(path: Path, kb: KnowledgeBase) -> Label:
         used=used,
         uncertain=uncertain,
         notes=notes,
+        batch=batch,
     )
 
 

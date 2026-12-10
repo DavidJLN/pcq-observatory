@@ -103,6 +103,8 @@ pip install -e "./detector[dev]"
 pytest detector                # tests
 pytest detector -m corpus      # mesure sur le corpus (télécharge les crates au 1er passage)
 python detector/tests/support/measure.py   # régénère les chiffres publiés (corpus/RESULTS.md)
+python detector/tests/support/sample.py draw random-AAAA-MM-JJ -k 10   # tire un lot au hasard
+python detector/tests/support/measure.py --first-contact random-AAAA-MM-JJ  # fige sa mesure
 ruff check detector            # lint
 ruff format detector           # formatage
 ruff format --check detector   # vérification du formatage, comme en CI

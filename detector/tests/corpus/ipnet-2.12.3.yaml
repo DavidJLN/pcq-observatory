@@ -1,0 +1,10 @@
+crate: ipnet
+version: 2.12.3
+checksum: 007d6e6b91097094791302ccc6cd0588e0700ddac5c6829035bcd71eff4dc433
+category: no-crypto
+labeled_on: 2026-12-10
+batch: random-2026-12-10
+used: []
+notes: >
+  Types d'adresses et de réseaux IP (Ipv4Net, Ipv6Net). Aucune cryptographie ; dépendances
+  facultatives de sérialisation seulement.

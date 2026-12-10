@@ -2,16 +2,28 @@
 
 Usage, depuis la racine du dépôt (venv activé) :
 
-    python detector/tests/support/measure.py
+    python detector/tests/support/measure.py                      # régénère RESULTS.md
+    python detector/tests/support/measure.py --first-contact LOT  # fige la mesure d'un lot
 
 Le test `tests/test_corpus_measure.py` vérifie que le fichier publié est à jour.
 """
 
+import argparse
+from collections.abc import Callable
+from datetime import date
 from pathlib import Path
 
-from corpus_labels import CORPUS_DIR, load_corpus
+from corpus_labels import CORPUS_DIR, Label, load_corpus
 from corpus_sources import DEFAULT_CACHE_DIR, fetch_crate
-from evaluation import Score, render_markdown, score_corpus
+from evaluation import TOTAL, Score, render_markdown, score_corpus
+from first_contact import (
+    FIRST_CONTACT_FILE,
+    FirstContact,
+    load_first_contacts,
+    record_first_contact,
+    render_first_contacts,
+)
+from pqcobs import __version__
 from pqcobs.knowledge import KnowledgeBase, load_knowledge
 from pqcobs.manifest import detect_from_manifest
 from pqcobs.source import detect_from_source
@@ -28,6 +40,20 @@ VP : vrais positifs, FP : faux positifs, FN : faux négatifs (définitions dans
 `tests/test_evaluation.py`). « Sans FP » : nombre de crates où le détecteur n'a rien
 inventé, seul chiffre qui juge les crates sans crypto. Un « — » signale un ratio indéfini
 (division par zéro).
+
+Entre parenthèses, l'intervalle de confiance à 95 % (Wilson) : la plage où se trouve
+probablement la vraie valeur, compte tenu du petit nombre d'observations. Il suppose les
+détections indépendantes ; celles d'une même crate ne le sont pas tout à fait, il est donc
+un peu trop étroit.
+"""
+
+_FIRST_CONTACT_INTRO = """## Première rencontre (estimation honnête)
+
+Chaque lot tiré au hasard est mesuré **avant** toute correction du détecteur, et ce
+résultat est figé (`measures/first_contact.yaml`). C'est la meilleure estimation de ce que
+vaut le détecteur sur des crates inconnues. Les tableaux suivants portent sur tout le
+corpus après corrections : le détecteur a été réglé sur ces crates, ils sont donc
+optimistes.
 """
 
 _N1_INTRO = """\
@@ -53,24 +79,52 @@ négatifs) ; un symbole ambigu de la base désigne plusieurs algorithmes (faux p
 """
 
 
-def measure_n1(kb: KnowledgeBase, cache_dir: Path = DEFAULT_CACHE_DIR) -> dict[str, Score]:
-    """Scores N1 sur tout le corpus. Une détection compte si au moins une piste la propose."""
+def measure_n1(
+    kb: KnowledgeBase, cache_dir: Path = DEFAULT_CACHE_DIR, batch: str | None = None
+) -> dict[str, Score]:
+    """Scores N1 sur le corpus (ou un seul lot). Une détection compte si une piste la propose."""
+    return _measure(
+        kb, cache_dir, batch, lambda root: detect_from_manifest(root / "Cargo.toml", kb)
+    )
+
+
+def measure_n2(
+    kb: KnowledgeBase, cache_dir: Path = DEFAULT_CACHE_DIR, batch: str | None = None
+) -> dict[str, Score]:
+    """Scores N2 sur le corpus (ou un seul lot). Une détection compte si une occurrence la
+    propose."""
+    return _measure(kb, cache_dir, batch, lambda root: detect_from_source(root, kb))
+
+
+def _measure(
+    kb: KnowledgeBase, cache_dir: Path, batch: str | None, detect: Callable[[Path], list]
+) -> dict[str, Score]:
     results = []
-    for label in load_corpus(CORPUS_DIR, kb):
+    for label in _labels(kb, batch):
         root = fetch_crate(label.crate, label.version, label.checksum, cache_dir)
-        detected = {d.algorithm for d in detect_from_manifest(root / "Cargo.toml", kb)}
-        results.append((label, detected))
+        results.append((label, {d.algorithm for d in detect(root)}))
     return score_corpus(results)
 
 
-def measure_n2(kb: KnowledgeBase, cache_dir: Path = DEFAULT_CACHE_DIR) -> dict[str, Score]:
-    """Scores N2 sur tout le corpus. Une détection compte si au moins une occurrence la propose."""
-    results = []
-    for label in load_corpus(CORPUS_DIR, kb):
-        root = fetch_crate(label.crate, label.version, label.checksum, cache_dir)
-        detected = {d.algorithm for d in detect_from_source(root, kb)}
-        results.append((label, detected))
-    return score_corpus(results)
+def _labels(kb: KnowledgeBase, batch: str | None) -> list[Label]:
+    labels = load_corpus(CORPUS_DIR, kb)
+    return labels if batch is None else [label for label in labels if label.batch == batch]
+
+
+def measure_first_contact(batch: str, cache_dir: Path = DEFAULT_CACHE_DIR) -> FirstContact:
+    """Mesure un lot tel quel, sans rien corriger : à lancer juste après l'étiquetage."""
+    kb = load_knowledge()
+    crates = tuple(label.crate for label in _labels(kb, batch))
+    if not crates:
+        raise SystemExit(f"Aucune étiquette avec `batch: {batch}` dans {CORPUS_DIR}")
+    return FirstContact(
+        batch=batch,
+        measured_on=date.today(),
+        detector_version=__version__,
+        crates=crates,
+        n1=measure_n1(kb, cache_dir, batch)[TOTAL],
+        n2=measure_n2(kb, cache_dir, batch)[TOTAL],
+    )
 
 
 def render_results(cache_dir: Path = DEFAULT_CACHE_DIR) -> str:
@@ -79,6 +133,8 @@ def render_results(cache_dir: Path = DEFAULT_CACHE_DIR) -> str:
     return "\n".join(
         [
             _HEADER,
+            _FIRST_CONTACT_INTRO,
+            render_first_contacts(load_first_contacts(FIRST_CONTACT_FILE)),
             _N1_INTRO,
             render_markdown(measure_n1(kb, cache_dir)),
             _N2_INTRO,
@@ -88,5 +144,15 @@ def render_results(cache_dir: Path = DEFAULT_CACHE_DIR) -> str:
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--first-contact",
+        metavar="LOT",
+        help="mesure ce lot avant toute correction et fige le résultat (une seule fois)",
+    )
+    arguments = parser.parse_args()
+    if arguments.first_contact:
+        record_first_contact(FIRST_CONTACT_FILE, measure_first_contact(arguments.first_contact))
+        print(f"Lot {arguments.first_contact} figé dans {FIRST_CONTACT_FILE}")
     RESULTS_FILE.write_text(render_results(), encoding="utf-8")
     print(f"Écrit : {RESULTS_FILE}")
