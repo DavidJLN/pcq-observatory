@@ -19,7 +19,14 @@ import pytest
 
 from pqcobs.detection import Detection, Level
 from pqcobs.knowledge import KnowledgeBase, load_knowledge
-from pqcobs.manifest import ManifestError, detect_from_manifest, read_dependencies
+from pqcobs.manifest import (
+    ManifestError,
+    Package,
+    detect_from_manifest,
+    read_dependencies,
+    read_locked_versions,
+    read_package,
+)
 
 
 @pytest.fixture(scope="module")
@@ -289,6 +296,115 @@ def test_invalid_toml_raises_manifest_error(tmp_path: Path) -> None:
 def test_missing_manifest_raises_manifest_error(tmp_path: Path) -> None:
     with pytest.raises(ManifestError, match="Cargo.toml"):
         read_dependencies(tmp_path / "Cargo.toml")
+
+
+# --- Identité du paquet et versions verrouillées ---------------------------------------------
+# Le CBOM identifie chaque crate par un purl (`pkg:cargo/rsa@0.10.0`), qui exige une version
+# exacte. `Cargo.toml` ne donne qu'une contrainte (`rsa = "0.10"` accepte 0.10.0, 0.10.1…) : la
+# version réellement compilée est dans `Cargo.lock`, que crates.io livre avec chaque crate.
+
+
+def test_reads_package_name_and_version(tmp_path: Path) -> None:
+    assert read_package(write_manifest(tmp_path, "")) == Package("demo", "0.1.0")
+
+
+def test_inherited_version_is_unknown(tmp_path: Path) -> None:
+    # Dans un workspace, `version.workspace = true` renvoie au manifeste racine, qu'on ne lit
+    # pas. crates.io réécrit ces manifestes avec la version concrète : le cas ne touche que
+    # l'analyse d'un dépôt local.
+    path = tmp_path / "Cargo.toml"
+    path.write_text('[package]\nname = "demo"\nversion.workspace = true\n', encoding="utf-8")
+
+    assert read_package(path) == Package("demo", None)
+
+
+def test_manifest_without_package_raises_manifest_error(tmp_path: Path) -> None:
+    # Manifeste « virtuel » d'un workspace : il regroupe des crates sans en être une.
+    path = tmp_path / "Cargo.toml"
+    path.write_text('[workspace]\nmembers = ["a", "b"]\n', encoding="utf-8")
+
+    with pytest.raises(ManifestError, match=r"\[package\]"):
+        read_package(path)
+
+
+def write_lockfile(directory: Path, body: str) -> Path:
+    path = directory / "Cargo.lock"
+    path.write_text("version = 4\n" + dedent(body), encoding="utf-8")
+    return path
+
+
+def test_reads_versions_of_direct_dependencies(tmp_path: Path) -> None:
+    # La racine liste ses dépendances directes. Une dépendance d'une dépendance (`cmov`, tirée
+    # par `ml-kem`) n'en fait pas partie : c'est du transitif, le niveau N3.
+    lockfile = write_lockfile(
+        tmp_path,
+        """
+        [[package]]
+        name = "demo"
+        version = "0.1.0"
+        dependencies = ["ml-kem", "rsa"]
+
+        [[package]]
+        name = "ml-kem"
+        version = "0.3.5"
+        dependencies = ["cmov"]
+
+        [[package]]
+        name = "cmov"
+        version = "0.4.0"
+
+        [[package]]
+        name = "rsa"
+        version = "0.10.0"
+        """,
+    )
+
+    assert read_locked_versions(lockfile, "demo") == {"ml-kem": "0.3.5", "rsa": "0.10.0"}
+
+
+def test_lockfile_disambiguates_crate_present_in_two_versions(tmp_path: Path) -> None:
+    # Quand une crate figure en deux versions dans le graphe, Cargo écrit la version dans la
+    # référence (`"rand 0.8.5"`) : le nom seul ne suffirait plus à la retrouver.
+    lockfile = write_lockfile(
+        tmp_path,
+        """
+        [[package]]
+        name = "demo"
+        version = "0.1.0"
+        dependencies = ["rand 0.8.5", "other"]
+
+        [[package]]
+        name = "other"
+        version = "1.0.0"
+        dependencies = ["rand 0.9.1"]
+
+        [[package]]
+        name = "rand"
+        version = "0.8.5"
+
+        [[package]]
+        name = "rand"
+        version = "0.9.1"
+        """,
+    )
+
+    assert read_locked_versions(lockfile, "demo") == {"other": "1.0.0", "rand": "0.8.5"}
+
+
+def test_missing_lockfile_gives_no_versions(tmp_path: Path) -> None:
+    # Pas de `Cargo.lock` (dépôt local qui ne le versionne pas) : versions inconnues, et le CBOM
+    # s'en passera plutôt que d'échouer.
+    assert read_locked_versions(tmp_path / "Cargo.lock", "demo") == {}
+
+
+def test_demo_signer_locked_versions() -> None:
+    fixture = Path(__file__).parent / "fixtures" / "demo-signer"
+
+    assert read_locked_versions(fixture / "Cargo.lock", "demo-signer") == {
+        "ml-kem": "0.3.5",
+        "rsa": "0.10.0",
+        "sha2": "0.11.3",
+    }
 
 
 # --- Détection N1 : dépendances → algorithmes ------------------------------------------------

@@ -14,6 +14,7 @@ dépendances (`sha2/asm`) et ce que ses dépendances utilisent elles-mêmes rel�
 """
 
 import tomllib
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +24,54 @@ from pqcobs.knowledge import KnowledgeBase
 
 class ManifestError(ValueError):
     """Le manifeste est absent ou illisible. Le message nomme le fichier."""
+
+
+@dataclass(frozen=True)
+class Package:
+    """Identité d'une crate : de quoi écrire son purl (`pkg:cargo/<name>@<version>`)."""
+
+    name: str
+    version: str | None  # inconnue si héritée du workspace (`version.workspace = true`)
+
+
+def read_package(manifest: Path) -> Package:
+    """Nom et version de la crate décrite par `manifest` (section `[package]`)."""
+    package = _read_toml(manifest).get("package")
+    if not isinstance(package, dict) or not isinstance(package.get("name"), str):
+        raise ManifestError(f"{manifest} : pas de section [package] avec un nom")
+    version = package.get("version")
+    # Une version héritée s'écrit comme une table (`version.workspace = true`), pas une chaîne.
+    return Package(package["name"], version if isinstance(version, str) else None)
+
+
+def read_locked_versions(lockfile: Path, package: str) -> dict[str, str]:
+    """Versions exactes des dépendances directes de `package`, d'après `Cargo.lock`.
+
+    `Cargo.lock` liste à plat tout le graphe compilé : une entrée `[[package]]` par crate et
+    par version. L'entrée de notre crate cite ses dépendances directes, par leur nom seul quand
+    il n'y a qu'une version de la crate dans le graphe, sinon par « nom version ».
+
+    Sans `Cargo.lock`, renvoie un dictionnaire vide : les versions sont inconnues.
+    """
+    if not lockfile.is_file():
+        return {}
+    entries = _read_toml(lockfile).get("package", [])
+
+    # nom → versions présentes dans le graphe : pour résoudre une référence par le nom seul.
+    versions_by_name: dict[str, list[str]] = {}
+    for entry in entries:
+        versions_by_name.setdefault(entry["name"], []).append(entry["version"])
+
+    root = next((entry for entry in entries if entry["name"] == package), None)
+    if root is None:
+        return {}
+
+    locked = {}
+    for reference in root.get("dependencies", []):
+        # Formes possibles : "rsa", "rsa 0.10.0", "rsa 0.10.0 (registry+https://…)".
+        name, *rest = reference.split()
+        locked[name] = rest[0] if rest else versions_by_name[name][0]
+    return locked
 
 
 def detect_from_manifest(manifest: Path, kb: KnowledgeBase) -> list[Detection]:
