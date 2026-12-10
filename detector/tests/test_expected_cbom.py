@@ -1,27 +1,24 @@
 """Tests du CBOM cible écrit à la main (phase 0, étape 3).
 
 `fixtures/demo-signer/` est une crate Rust minuscule et réelle (elle compile). Son CBOM attendu,
-`expected.cbom.json`, est écrit à la main : il fixe la forme exacte de ce que `cbom.py` devra
-produire en phase 1, où il deviendra le test de référence.
+`expected.cbom.json`, est écrit à la main : il fixe la forme exacte de ce que `cbom.py` produit.
+`test_cbom.py` vérifie que la sortie lui est identique.
 
 Ici, on vérifie deux choses sur ce fichier :
 1. il est valide selon le schéma officiel CycloneDX 1.7 ;
 2. il est cohérent avec la base de connaissances (noms, primitives, classifications…).
 """
 
-import json
 from pathlib import Path
 from typing import Any
 
 import pytest
-from jsonschema import Draft7Validator
 from jsonschema.exceptions import ValidationError
-from referencing import Registry, Resource
 
+from cyclonedx_schema import cyclonedx_validator, load_json, registry_families
 from pqcobs.knowledge import load_knowledge
 
 TESTS_DIR = Path(__file__).parent
-SCHEMAS_DIR = TESTS_DIR / "schemas" / "cyclonedx-1.7"
 EXPECTED_CBOM = TESTS_DIR / "fixtures" / "demo-signer" / "expected.cbom.json"
 
 # Préfixe de nos propriétés : CycloneDX recommande un espace de noms par outil pour éviter les
@@ -30,32 +27,6 @@ PROPERTY_PREFIX = "pqcobs:"
 
 
 # --- Outils ----------------------------------------------------------------------------------
-
-
-def load_json(path: Path) -> Any:
-    return json.loads(path.read_text(encoding="utf-8"))
-
-
-def cyclonedx_validator() -> Draft7Validator:
-    """Validateur du schéma CycloneDX 1.7, sans accès réseau.
-
-    Le schéma principal référence trois autres fichiers par une URL relative
-    (`"$ref": "spdx.schema.json"`). Un `Registry` associe chaque URL (le `$id` du fichier) à sa
-    copie locale : `jsonschema` résout alors les références sans rien télécharger.
-    """
-    resources = []
-    for path in SCHEMAS_DIR.glob("*.schema.json"):
-        schema = load_json(path)
-        resources.append((schema["$id"], Resource.from_contents(schema)))
-    registry: Registry = Registry().with_resources(resources)
-
-    bom_schema = load_json(SCHEMAS_DIR / "bom-1.7.schema.json")
-    return Draft7Validator(bom_schema, registry=registry)
-
-
-def registry_families() -> set[str]:
-    defs = load_json(SCHEMAS_DIR / "cryptography-defs.schema.json")
-    return set(defs["definitions"]["algorithmFamiliesEnum"]["enum"])
 
 
 def properties_of(component: dict[str, Any]) -> dict[str, str]:

@@ -5,7 +5,11 @@
   "metadata": {
     "tools": {
       "components": [
-        { "type": "application", "name": "pqcobs" }
+        {
+          "type": "application",
+          "name": "pqcobs",
+          "version": "0.0.1"
+        }
       ]
     },
     "component": {
@@ -17,6 +21,13 @@
     }
   },
   "components": [
+    {
+      "type": "library",
+      "bom-ref": "pkg:cargo/ml-kem@0.3.5",
+      "name": "ml-kem",
+      "version": "0.3.5",
+      "purl": "pkg:cargo/ml-kem@0.3.5"
+    },
     {
       "type": "library",
       "bom-ref": "pkg:cargo/rsa@0.10.0",
@@ -32,39 +43,40 @@
       "purl": "pkg:cargo/sha2@0.11.3"
     },
     {
-      "type": "library",
-      "bom-ref": "pkg:cargo/ml-kem@0.3.5",
-      "name": "ml-kem",
-      "version": "0.3.5",
-      "purl": "pkg:cargo/ml-kem@0.3.5"
-    },
-    {
       "type": "cryptographic-asset",
-      "bom-ref": "crypto/algorithm/rsa-signature",
-      "name": "RSA (signature)",
+      "bom-ref": "crypto/algorithm/ml-kem",
+      "name": "ML-KEM",
       "cryptoProperties": {
         "assetType": "algorithm",
-        "algorithmProperties": { "primitive": "signature" }
+        "algorithmProperties": {
+          "primitive": "kem",
+          "algorithmFamily": "ML-KEM"
+        }
       },
       "evidence": {
         "identity": [
           {
             "field": "name",
-            "confidence": 0.9,
+            "confidence": 1.0,
             "methods": [
-              { "technique": "manifest-analysis", "confidence": 0.5, "value": "dépendance rsa 0.10.0" },
-              { "technique": "source-code-analysis", "confidence": 0.9, "value": "rsa::pkcs1v15::SigningKey" }
+              {
+                "technique": "manifest-analysis",
+                "confidence": 1.0,
+                "value": "dépendance ml-kem 0.3.5"
+              }
             ]
           }
-        ],
-        "occurrences": [
-          { "location": "src/lib.rs", "line": 5, "symbol": "rsa::pkcs1v15::SigningKey" },
-          { "location": "src/lib.rs", "line": 5, "symbol": "rsa::pkcs1v15::VerifyingKey" }
         ]
       },
       "properties": [
-        { "name": "pqcobs:knowledge-id", "value": "rsa-signature" },
-        { "name": "pqcobs:classification", "value": "quantum-vulnerable" }
+        {
+          "name": "pqcobs:knowledge-id",
+          "value": "ml-kem"
+        },
+        {
+          "name": "pqcobs:classification",
+          "value": "quantum-resistant"
+        }
       ]
     },
     {
@@ -73,7 +85,9 @@
       "name": "RSA (chiffrement)",
       "cryptoProperties": {
         "assetType": "algorithm",
-        "algorithmProperties": { "primitive": "pke" }
+        "algorithmProperties": {
+          "primitive": "pke"
+        }
       },
       "evidence": {
         "identity": [
@@ -81,14 +95,109 @@
             "field": "name",
             "confidence": 0.5,
             "methods": [
-              { "technique": "manifest-analysis", "confidence": 0.5, "value": "dépendance rsa 0.10.0" }
+              {
+                "technique": "manifest-analysis",
+                "confidence": 0.5,
+                "value": "dépendance rsa 0.10.0"
+              },
+              {
+                "technique": "source-code-analysis",
+                "confidence": 0.5,
+                "value": "rsa::PrivateKey"
+              }
             ]
+          }
+        ],
+        "occurrences": [
+          {
+            "location": "src/lib.rs",
+            "line": 7,
+            "symbol": "rsa::PrivateKey"
+          },
+          {
+            "location": "src/lib.rs",
+            "line": 7,
+            "symbol": "rsa::PublicKey"
           }
         ]
       },
       "properties": [
-        { "name": "pqcobs:knowledge-id", "value": "rsa-encryption" },
-        { "name": "pqcobs:classification", "value": "quantum-vulnerable" }
+        {
+          "name": "pqcobs:knowledge-id",
+          "value": "rsa-encryption"
+        },
+        {
+          "name": "pqcobs:classification",
+          "value": "quantum-vulnerable"
+        }
+      ]
+    },
+    {
+      "type": "cryptographic-asset",
+      "bom-ref": "crypto/algorithm/rsa-signature",
+      "name": "RSA (signature)",
+      "cryptoProperties": {
+        "assetType": "algorithm",
+        "algorithmProperties": {
+          "primitive": "signature"
+        }
+      },
+      "evidence": {
+        "identity": [
+          {
+            "field": "name",
+            "confidence": 1.0,
+            "methods": [
+              {
+                "technique": "manifest-analysis",
+                "confidence": 0.5,
+                "value": "dépendance rsa 0.10.0"
+              },
+              {
+                "technique": "source-code-analysis",
+                "confidence": 1.0,
+                "value": "rsa::pkcs1v15::Signature"
+              }
+            ]
+          }
+        ],
+        "occurrences": [
+          {
+            "location": "src/lib.rs",
+            "line": 5,
+            "symbol": "rsa::pkcs1v15::Signature"
+          },
+          {
+            "location": "src/lib.rs",
+            "line": 5,
+            "symbol": "rsa::pkcs1v15::SigningKey"
+          },
+          {
+            "location": "src/lib.rs",
+            "line": 5,
+            "symbol": "rsa::pkcs1v15::VerifyingKey"
+          },
+          {
+            "location": "src/lib.rs",
+            "line": 7,
+            "symbol": "rsa::PrivateKey"
+          },
+          {
+            "location": "src/lib.rs",
+            "line": 7,
+            "symbol": "rsa::PublicKey"
+          }
+        ]
+      },
+      "properties": [
+        {
+          "name": "pqcobs:knowledge-id",
+          "value": "rsa-signature"
+        },
+        {
+          "name": "pqcobs:classification",
+          "value": "quantum-vulnerable"
+        }
       ]
     },
     {
@@ -97,7 +206,10 @@
       "name": "SHA-224",
       "cryptoProperties": {
         "assetType": "algorithm",
-        "algorithmProperties": { "primitive": "hash", "algorithmFamily": "SHA-2" }
+        "algorithmProperties": {
+          "primitive": "hash",
+          "algorithmFamily": "SHA-2"
+        }
       },
       "evidence": {
         "identity": [
@@ -105,14 +217,24 @@
             "field": "name",
             "confidence": 0.17,
             "methods": [
-              { "technique": "manifest-analysis", "confidence": 0.17, "value": "dépendance sha2 0.11.3" }
+              {
+                "technique": "manifest-analysis",
+                "confidence": 0.17,
+                "value": "dépendance sha2 0.11.3"
+              }
             ]
           }
         ]
       },
       "properties": [
-        { "name": "pqcobs:knowledge-id", "value": "sha-224" },
-        { "name": "pqcobs:classification", "value": "quantum-weakened" }
+        {
+          "name": "pqcobs:knowledge-id",
+          "value": "sha-224"
+        },
+        {
+          "name": "pqcobs:classification",
+          "value": "quantum-weakened"
+        }
       ]
     },
     {
@@ -121,26 +243,47 @@
       "name": "SHA-256",
       "cryptoProperties": {
         "assetType": "algorithm",
-        "algorithmProperties": { "primitive": "hash", "algorithmFamily": "SHA-2" }
+        "algorithmProperties": {
+          "primitive": "hash",
+          "algorithmFamily": "SHA-2"
+        }
       },
       "evidence": {
         "identity": [
           {
             "field": "name",
-            "confidence": 0.9,
+            "confidence": 1.0,
             "methods": [
-              { "technique": "manifest-analysis", "confidence": 0.17, "value": "dépendance sha2 0.11.3" },
-              { "technique": "source-code-analysis", "confidence": 0.9, "value": "sha2::Sha256" }
+              {
+                "technique": "manifest-analysis",
+                "confidence": 0.17,
+                "value": "dépendance sha2 0.11.3"
+              },
+              {
+                "technique": "source-code-analysis",
+                "confidence": 1.0,
+                "value": "sha2::Sha256"
+              }
             ]
           }
         ],
         "occurrences": [
-          { "location": "src/lib.rs", "line": 8, "symbol": "sha2::Sha256" }
+          {
+            "location": "src/lib.rs",
+            "line": 8,
+            "symbol": "sha2::Sha256"
+          }
         ]
       },
       "properties": [
-        { "name": "pqcobs:knowledge-id", "value": "sha-256" },
-        { "name": "pqcobs:classification", "value": "quantum-safe-symmetric" }
+        {
+          "name": "pqcobs:knowledge-id",
+          "value": "sha-256"
+        },
+        {
+          "name": "pqcobs:classification",
+          "value": "quantum-safe-symmetric"
+        }
       ]
     },
     {
@@ -149,7 +292,10 @@
       "name": "SHA-384",
       "cryptoProperties": {
         "assetType": "algorithm",
-        "algorithmProperties": { "primitive": "hash", "algorithmFamily": "SHA-2" }
+        "algorithmProperties": {
+          "primitive": "hash",
+          "algorithmFamily": "SHA-2"
+        }
       },
       "evidence": {
         "identity": [
@@ -157,14 +303,24 @@
             "field": "name",
             "confidence": 0.17,
             "methods": [
-              { "technique": "manifest-analysis", "confidence": 0.17, "value": "dépendance sha2 0.11.3" }
+              {
+                "technique": "manifest-analysis",
+                "confidence": 0.17,
+                "value": "dépendance sha2 0.11.3"
+              }
             ]
           }
         ]
       },
       "properties": [
-        { "name": "pqcobs:knowledge-id", "value": "sha-384" },
-        { "name": "pqcobs:classification", "value": "quantum-safe-symmetric" }
+        {
+          "name": "pqcobs:knowledge-id",
+          "value": "sha-384"
+        },
+        {
+          "name": "pqcobs:classification",
+          "value": "quantum-safe-symmetric"
+        }
       ]
     },
     {
@@ -173,7 +329,10 @@
       "name": "SHA-512",
       "cryptoProperties": {
         "assetType": "algorithm",
-        "algorithmProperties": { "primitive": "hash", "algorithmFamily": "SHA-2" }
+        "algorithmProperties": {
+          "primitive": "hash",
+          "algorithmFamily": "SHA-2"
+        }
       },
       "evidence": {
         "identity": [
@@ -181,14 +340,24 @@
             "field": "name",
             "confidence": 0.17,
             "methods": [
-              { "technique": "manifest-analysis", "confidence": 0.17, "value": "dépendance sha2 0.11.3" }
+              {
+                "technique": "manifest-analysis",
+                "confidence": 0.17,
+                "value": "dépendance sha2 0.11.3"
+              }
             ]
           }
         ]
       },
       "properties": [
-        { "name": "pqcobs:knowledge-id", "value": "sha-512" },
-        { "name": "pqcobs:classification", "value": "quantum-safe-symmetric" }
+        {
+          "name": "pqcobs:knowledge-id",
+          "value": "sha-512"
+        },
+        {
+          "name": "pqcobs:classification",
+          "value": "quantum-safe-symmetric"
+        }
       ]
     },
     {
@@ -197,7 +366,10 @@
       "name": "SHA-512/224",
       "cryptoProperties": {
         "assetType": "algorithm",
-        "algorithmProperties": { "primitive": "hash", "algorithmFamily": "SHA-2" }
+        "algorithmProperties": {
+          "primitive": "hash",
+          "algorithmFamily": "SHA-2"
+        }
       },
       "evidence": {
         "identity": [
@@ -205,14 +377,24 @@
             "field": "name",
             "confidence": 0.17,
             "methods": [
-              { "technique": "manifest-analysis", "confidence": 0.17, "value": "dépendance sha2 0.11.3" }
+              {
+                "technique": "manifest-analysis",
+                "confidence": 0.17,
+                "value": "dépendance sha2 0.11.3"
+              }
             ]
           }
         ]
       },
       "properties": [
-        { "name": "pqcobs:knowledge-id", "value": "sha-512-224" },
-        { "name": "pqcobs:classification", "value": "quantum-weakened" }
+        {
+          "name": "pqcobs:knowledge-id",
+          "value": "sha-512-224"
+        },
+        {
+          "name": "pqcobs:classification",
+          "value": "quantum-weakened"
+        }
       ]
     },
     {
@@ -221,7 +403,10 @@
       "name": "SHA-512/256",
       "cryptoProperties": {
         "assetType": "algorithm",
-        "algorithmProperties": { "primitive": "hash", "algorithmFamily": "SHA-2" }
+        "algorithmProperties": {
+          "primitive": "hash",
+          "algorithmFamily": "SHA-2"
+        }
       },
       "evidence": {
         "identity": [
@@ -229,49 +414,48 @@
             "field": "name",
             "confidence": 0.17,
             "methods": [
-              { "technique": "manifest-analysis", "confidence": 0.17, "value": "dépendance sha2 0.11.3" }
+              {
+                "technique": "manifest-analysis",
+                "confidence": 0.17,
+                "value": "dépendance sha2 0.11.3"
+              }
             ]
           }
         ]
       },
       "properties": [
-        { "name": "pqcobs:knowledge-id", "value": "sha-512-256" },
-        { "name": "pqcobs:classification", "value": "quantum-safe-symmetric" }
-      ]
-    },
-    {
-      "type": "cryptographic-asset",
-      "bom-ref": "crypto/algorithm/ml-kem",
-      "name": "ML-KEM",
-      "cryptoProperties": {
-        "assetType": "algorithm",
-        "algorithmProperties": { "primitive": "kem", "algorithmFamily": "ML-KEM" }
-      },
-      "evidence": {
-        "identity": [
-          {
-            "field": "name",
-            "confidence": 1.0,
-            "methods": [
-              { "technique": "manifest-analysis", "confidence": 1.0, "value": "dépendance ml-kem 0.3.5" }
-            ]
-          }
-        ]
-      },
-      "properties": [
-        { "name": "pqcobs:knowledge-id", "value": "ml-kem" },
-        { "name": "pqcobs:classification", "value": "quantum-resistant" }
+        {
+          "name": "pqcobs:knowledge-id",
+          "value": "sha-512-256"
+        },
+        {
+          "name": "pqcobs:classification",
+          "value": "quantum-safe-symmetric"
+        }
       ]
     }
   ],
   "dependencies": [
     {
       "ref": "pkg:cargo/demo-signer@0.1.0",
-      "dependsOn": ["pkg:cargo/rsa@0.10.0", "pkg:cargo/sha2@0.11.3", "pkg:cargo/ml-kem@0.3.5"]
+      "dependsOn": [
+        "pkg:cargo/ml-kem@0.3.5",
+        "pkg:cargo/rsa@0.10.0",
+        "pkg:cargo/sha2@0.11.3"
+      ]
+    },
+    {
+      "ref": "pkg:cargo/ml-kem@0.3.5",
+      "provides": [
+        "crypto/algorithm/ml-kem"
+      ]
     },
     {
       "ref": "pkg:cargo/rsa@0.10.0",
-      "provides": ["crypto/algorithm/rsa-signature", "crypto/algorithm/rsa-encryption"]
+      "provides": [
+        "crypto/algorithm/rsa-encryption",
+        "crypto/algorithm/rsa-signature"
+      ]
     },
     {
       "ref": "pkg:cargo/sha2@0.11.3",
@@ -283,10 +467,6 @@
         "crypto/algorithm/sha-512-224",
         "crypto/algorithm/sha-512-256"
       ]
-    },
-    {
-      "ref": "pkg:cargo/ml-kem@0.3.5",
-      "provides": ["crypto/algorithm/ml-kem"]
     }
   ]
 }

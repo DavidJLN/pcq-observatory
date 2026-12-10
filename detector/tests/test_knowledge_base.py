@@ -5,15 +5,12 @@ données elles-mêmes : qu'elles se chargent (donc qu'elles respectent toutes le
 chargeur), qu'elles couvrent le périmètre décidé, et qu'elles ne contiennent rien de superflu.
 """
 
-import json
-from pathlib import Path
-
 import pytest
 
+from cyclonedx_schema import registry_families
+from pqcobs.cbom import FAMILIES_OUTSIDE_REGISTRY
 from pqcobs.knowledge import Classification, CrateKind, load_knowledge
 from pqcobs.source import UsePath, detect_from_uses
-
-CYCLONEDX_SCHEMAS = Path(__file__).parent / "schemas" / "cyclonedx-1.7"
 
 # Périmètre validé en phase 0. Ajouter une crate ici *avant* de l'ajouter à la base.
 EXPECTED_CRATES = {
@@ -80,45 +77,17 @@ def test_grover_rule_witnesses(algorithm_id: str, expected: Classification) -> N
     assert kb.algorithms[algorithm_id].classification is expected
 
 
-# Familles absentes du registre CycloneDX 1.7 : on garde nos propres noms, mais le CBOM ne les
-# émettra pas dans `algorithmFamily` (le schéma n'accepte que les valeurs du registre).
-FAMILIES_OUTSIDE_REGISTRY = {
-    "RSA",  # le registre découpe par schéma (RSASSA-PSS, RSAES-OAEP…) : ça relève de N2
-    "Schnorr",
-    "NTRU Prime",
-    "CROSS",
-    "MAYO",
-    "UOV",
-    "Hybrid ML-KEM",
-    # Absentes de la 1.7 publiée, mais déjà présentes sur la branche `master` de la
-    # spécification (décembre 2026) : on reprend leur orthographe pour les adopter telles quelles
-    # à la prochaine version.
-    "Argon2",
-    "BIKE",
-    "Classic-McEliece",
-    "Falcon",
-    "FrodoKEM",
-    "HQC",
-    "scrypt",
-}
-
-
-def cyclonedx_families() -> set[str]:
-    defs = json.loads((CYCLONEDX_SCHEMAS / "cryptography-defs.schema.json").read_text("utf-8"))
-    return set(defs["definitions"]["algorithmFamiliesEnum"]["enum"])
-
-
 def test_families_follow_cyclonedx_registry() -> None:
     # Règle : `family` prend la valeur du registre officiel quand elle existe.
     kb = load_knowledge()
 
     families = {algorithm.family for algorithm in kb.algorithms.values()}
-    assert families - cyclonedx_families() - FAMILIES_OUTSIDE_REGISTRY == set()
+    assert families - registry_families() - FAMILIES_OUTSIDE_REGISTRY == set()
 
 
 def test_exceptions_are_really_outside_registry() -> None:
     # Si le registre ajoute un jour une de nos familles, il faudra l'adopter.
-    assert FAMILIES_OUTSIDE_REGISTRY & cyclonedx_families() == set()
+    assert FAMILIES_OUTSIDE_REGISTRY & registry_families() == set()
 
 
 def test_every_algorithm_is_used_by_a_crate() -> None:
