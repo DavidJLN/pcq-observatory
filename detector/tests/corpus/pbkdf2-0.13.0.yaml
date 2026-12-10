@@ -1,0 +1,15 @@
+crate: pbkdf2
+version: 0.13.0
+checksum: 112d82ceb8c5bf524d9af484d4e4970c9fd5a0cc15ba14ad93dccd28873b0629
+category: crypto-library
+labeled_on: 2026-12-10
+batch: stratified-2026-12-10
+used:
+  - algorithm: pbkdf2
+    evidence: "src/lib.rs:162 — pub fn pbkdf2<PRF>, implémentation de PBKDF2 (RFC 8018)"
+  - algorithm: hmac
+    evidence: "src/lib.rs:225 — pbkdf2::<hmac::Hmac<D>> dans pbkdf2_hmac (feature par défaut hmac)"
+notes: >
+  Générique sur la fonction de hachage (`pbkdf2_hmac<D>`) : le choix revient à l'appelant.
+  SHA-256 et SHA-512 (`Algorithm::Pbkdf2Sha256`, src/algorithm.rs:16) ne sont compilés
+  qu'avec la feature optionnelle sha2 : non étiquetés (règle 2). Même traitement que hkdf.

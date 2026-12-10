@@ -96,12 +96,13 @@ Ce que le détecteur sait déjà faire :
 - **mesure de la précision** : sur un corpus de crates étiquetées à la main, avec les chiffres
   publiés dans [`detector/tests/corpus/RESULTS.md`](detector/tests/corpus/RESULTS.md).
 
-Mesure actuelle sur le corpus (41 crates) : précision 0,41 et rappel 0,97 pour N1,
-précision 0,96 et rappel 0,73 pour N2, avec leurs intervalles de confiance dans
+Mesure actuelle sur le corpus (51 crates) : précision 0,36 et rappel 0,97 pour N1,
+précision 0,93 et rappel 0,73 pour N2, avec leurs intervalles de confiance dans
 [`RESULTS.md`](detector/tests/corpus/RESULTS.md). Ces chiffres sont optimistes : le
-détecteur a été corrigé à partir de ces crates. Pour une estimation honnête, des lots sont
-tirés au hasard parmi les 2 000 crates les plus téléchargées et mesurés **avant** toute
-correction (premier lot : 10 crates sur 10 sans faux positif).
+détecteur a été corrigé à partir d'une partie de ces crates. Pour une estimation honnête,
+des lots sont tirés au hasard et mesurés **avant** toute correction : parmi les 2 000 crates
+les plus téléchargées (10 crates sur 10 sans faux positif), et parmi celles qui dépendent
+d'une crate de la base (N2 : précision 0,57, rappel 0,80, sur 10 crates).
 
 Reste à faire en phase 1 : l'agrandissement du corpus.
 Les algorithmes recodés à la main, sans bibliothèque, échappent par nature à N1 et N2.

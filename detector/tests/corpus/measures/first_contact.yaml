@@ -24,3 +24,29 @@
     true_positives: 0
     false_positives: 0
     false_negatives: 0
+- batch: stratified-2026-12-10
+  measured_on: 2026-12-10
+  detector_version: 0.0.1
+  crates:
+  - hickory-proto
+  - hyper-rustls
+  - pbkdf2
+  - pkcs5
+  - rustls-platform-verifier
+  - ssh-cipher
+  - ssh-key
+  - testcontainers
+  - tiny_http
+  - wry
+  n1:
+    crates: 10
+    clean_crates: 6
+    true_positives: 5
+    false_positives: 39
+    false_negatives: 0
+  n2:
+    crates: 10
+    clean_crates: 9
+    true_positives: 4
+    false_positives: 3
+    false_negatives: 1

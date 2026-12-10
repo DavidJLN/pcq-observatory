@@ -1,0 +1,13 @@
+crate: hickory-proto
+version: 0.26.4
+checksum: 927c672dc4fd1e4b7cfcb7b751fe1d5766638080b8d243b78165ef660c2061e7
+category: false-positive-trap
+labeled_on: 2026-12-10
+batch: stratified-2026-12-10
+used: []
+notes: >
+  Protocole DNS (Hickory DNS). Toute la cryptographie (DNSSEC, TSIG, NSEC3) est dans le
+  module dnssec (src/lib.rs:30), compilé seulement avec les features optionnelles
+  dnssec-ring ou dnssec-aws-lc-rs. Feature par défaut : std. Les types d'empreintes des
+  enregistrements SSHFP, TLSA, CERT (src/rr/rdata/sshfp.rs:251 FingerprintType::SHA256) sont
+  des identifiants de protocole (règle 4). Piège N1 : ring et aws-lc-rs optionnels.

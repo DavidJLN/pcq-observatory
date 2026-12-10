@@ -1,0 +1,13 @@
+crate: wry
+version: 0.58.2
+checksum: a9fadb3ce0a4ec6f7acddf364af8bbf14f5a1e532e5d5eed3b8141cdd3b3a774
+category: crypto-user
+labeled_on: 2026-12-10
+batch: stratified-2026-12-10
+used:
+  - algorithm: sha-256
+    evidence: "src/inject_initialization_scripts.rs:79 — Sha256::new(), empreinte CSP « sha256-… » des scripts injectés (Android seulement, src/lib.rs:349)"
+notes: >
+  Bibliothèque de webview multiplateforme. sha2 n'est une dépendance que sur Android
+  ([target.'cfg(target_os = "android")'.dependencies]) : compté selon la règle 2 (code
+  propre à une plateforme). Aucune autre cryptographie.

@@ -1,0 +1,14 @@
+crate: hyper-rustls
+version: 0.27.10
+checksum: dfa8e654703247911e29c23fbeaa261834bd9bb74efba2f9acddc37bfb127f53
+category: false-positive-trap
+labeled_on: 2026-12-10
+batch: stratified-2026-12-10
+used: []
+notes: >
+  Connecteur HTTPS pour hyper, au-dessus de rustls. La feature par défaut aws-lc-rs ne fait
+  qu'activer rustls/aws_lc_rs ; le code appelle ClientConfig::builder()
+  (src/connector/builder.rs:126), qui prend le fournisseur par défaut de rustls : choix
+  interne d'une dépendance (N3), comme pour tokio-rustls. Le seul appel nommant un
+  fournisseur (src/connector/builder.rs:498, aws_lc_rs::default_provider) est dans le module
+  de test (#[cfg(test)], ligne 397).

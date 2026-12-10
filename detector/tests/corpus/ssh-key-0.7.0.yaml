@@ -1,0 +1,19 @@
+crate: ssh-key
+version: 0.7.0
+checksum: f6bea0e1abf950d9a4512167530a3610fedd97c2c818ef5e14063ee2a4655a27
+category: crypto-user
+labeled_on: 2026-12-10
+batch: stratified-2026-12-10
+used:
+  - algorithm: sha-256
+    evidence: "src/fingerprint.rs:70 — Sha256::new(), empreinte de clé SHA256 (feature par défaut sha2) ; aussi src/algorithm.rs:527"
+  - algorithm: sha-512
+    evidence: "src/fingerprint.rs:77 — Sha512::new(), empreinte de clé SHA512 ; aussi src/algorithm.rs:528"
+notes: >
+  Lecture et écriture des clés et certificats OpenSSH. Features par défaut : ecdsa,
+  rand_core, sha2, std. La feature ecdsa n'active que sec1 (codage des points), sans p256,
+  p384 ni p521 : aucune opération ECDSA n'est compilée (src/private/ecdsa.rs:173). Ed25519,
+  RSA, DSA, ML-DSA, les hybrides ML-DSA (composite/), le chiffrement des clés (bcrypt-pbkdf,
+  AES, ChaCha20) et PPK (Argon2, HMAC) sont derrière des features optionnelles. Les noms
+  d'algorithmes SSH (`Algorithm`, src/algorithm.rs) sont des identifiants de protocole
+  (règle 4). Absente de la base de connaissances.

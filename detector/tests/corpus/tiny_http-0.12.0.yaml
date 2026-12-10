@@ -1,0 +1,11 @@
+crate: tiny_http
+version: 0.12.0
+checksum: 389915df6413a2e74fb181895f933386023c71110878cd0825588928e64cdc82
+category: false-positive-trap
+labeled_on: 2026-12-10
+batch: stratified-2026-12-10
+used: []
+notes: >
+  Serveur HTTP minimal. Le TLS (src/ssl.rs:8, openssl ou rustls) n'existe qu'avec les
+  features optionnelles ssl-openssl ou ssl-rustls ; aucune feature par défaut. Piège N1 :
+  dépendances openssl et rustls optionnelles.

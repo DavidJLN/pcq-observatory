@@ -1,0 +1,15 @@
+crate: pkcs5
+version: 0.8.1
+checksum: 63d440a804ec8d6fafbb6b84471e013286658d373248927692ab3366686220ca
+category: false-positive-trap
+labeled_on: 2026-12-10
+batch: stratified-2026-12-10
+used: []
+notes: >
+  Schémas de chiffrement par mot de passe PKCS #5 (PBES1, PBES2). Aucune feature par défaut :
+  le chiffrement (src/pbes2/encryption.rs, feature pbes2) et les dépendances aes, aes-gcm,
+  pbkdf2, scrypt, sha1, sha2, des sont désactivés. Sans feature, la crate ne fait que coder
+  et décoder les paramètres ASN.1 et déclarer des OID (src/pbes1.rs:20
+  PBE_WITH_MD5_AND_DES_CBC_OID, src/pbes2.rs:29 AES_128_CBC_OID, src/pbes2/kdf.rs:306
+  HmacWithSha256) : des identifiants, pas des usages (règle 4). Absente de la base de
+  connaissances.

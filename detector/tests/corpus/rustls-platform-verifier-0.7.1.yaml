@@ -1,0 +1,14 @@
+crate: rustls-platform-verifier
+version: 0.7.1
+checksum: 1167586491e2b18b8bfbb293e8180ec17c201c4f076d7cb3070ca964e7598f98
+category: false-positive-trap
+labeled_on: 2026-12-10
+batch: stratified-2026-12-10
+used: []
+notes: >
+  Vérification des certificats TLS par le magasin du système (Security.framework sur Apple,
+  API Android, rustls-native-certs et webpki ailleurs). Le `CryptoProvider` est fourni par
+  l'appelant (src/lib.rs:41, src/verification/others.rs:27) : la crate ne choisit aucun
+  algorithme (règle 4). La constante AUTH_TYPE = "RSA" (src/verification/android.rs:36) est
+  un paramètre de l'API Java de vérification, pas un usage de RSA. Le seul fournisseur nommé
+  (aws_lc_rs::default_provider, src/tests/mod.rs:59) est dans un module de test.

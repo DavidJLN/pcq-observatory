@@ -113,6 +113,17 @@ Dans les deux cas :
    `RESULTS.md`. Un lot ne peut être mesuré qu'une fois.
 6. Ensuite seulement, corriger le détecteur si le lot révèle des défauts.
 
+Deux populations, deux lots, deux estimations publiées séparément :
+
+- **`random-…`**, dans les 2 000 crates : la plupart n'ont aucune crypto (premier lot : 0 sur
+  10). Mesure surtout la tendance à inventer de la crypto ;
+- **`stratified-…`**, dans la sous-population « crypto » (`sample.py stratum`, puis
+  `draw … --population samples/crypto-stratum-….txt`) : les crates qui dépendent directement
+  d'une crate de la base (116 sur 2 000 au 10/12/2026), y compris par une dépendance
+  optionnelle. Définie par le manifeste et l'index de crates.io, donc sans le détecteur.
+  Mesure précision et rappel sur la crypto. Limite : une crate qui recode de la crypto sans
+  dépendre de la base n'y est pas, d'où un rappel surestimé.
+
 Une étiquette fausse découverte après coup se corrige (la vérité terrain prime), mais la
 mesure figée du lot ne change pas : le signaler dans `notes`.
 
@@ -164,13 +175,6 @@ mesure figée du lot ne change pas : le signaler dans `notes`.
 ## Vérifications en attente
 
 À reprendre quand le corpus aura grossi (quelques dizaines de crates) :
-
-- **Tirage stratifié** : la plupart des crates populaires n'ont aucune crypto (premier lot
-  au hasard : 0 sur 10). Un tirage uniforme mesure bien l'absence de faux positifs, mais il
-  faudrait des centaines de crates pour estimer précision et rappel sur la crypto. Piste :
-  tirer aussi au hasard dans la sous-population des crates qui dépendent d'une crate de la
-  base (définie par le manifeste, donc indépendante du détecteur N2), et publier les deux
-  estimations séparément.
 
 - **Symboles qui désignent plusieurs algorithmes à la fois** : `ECDSA_P521_SHA512_ASN1_SIGNING`
   (ECDSA **et** SHA-512), `X25519HkdfSha256` (X25519 **et** HKDF). La base ne sait dire que

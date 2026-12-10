@@ -1,0 +1,14 @@
+crate: testcontainers
+version: 0.28.0
+checksum: 6e2bbe381afaaa58ea610c5fc3ffb2184063a32b3e358a179f0b4865dd59934a
+category: false-positive-trap
+labeled_on: 2026-12-10
+batch: stratified-2026-12-10
+used: []
+notes: >
+  Conteneurs Docker jetables pour les tests. La feature par défaut ring n'active que
+  bollard/ssl : la connexion TLS au démon Docker (src/core/client/bollard_client.rs:48,
+  Docker::connect_with_ssl) est entièrement réalisée par bollard (N3). russh (exposition de
+  ports de l'hôte par SSH, src/core/containers/host.rs) ne sert qu'avec la feature
+  optionnelle host-port-exposure (src/core/containers/mod.rs:2). Les « sha256: » du code
+  sont des condensats d'images Docker dans des chaînes de test.
