@@ -24,6 +24,7 @@ from pqcobs.manifest import (
     Package,
     detect_from_manifest,
     read_dependencies,
+    read_enabled_features,
     read_locked_versions,
     read_package,
 )
@@ -280,6 +281,80 @@ def test_features_refer_to_renamed_dependency_by_its_alias(tmp_path: Path) -> No
     )
 
     assert read_dependencies(manifest) == ["sha2"]
+
+
+# --- Features actives ------------------------------------------------------------------------
+# Le code Rust se conditionne avec `#[cfg(feature = "x")]` : pour savoir quel code est compilé
+# (niveau N2), il faut la liste des features activées par défaut, pas seulement les dépendances.
+
+
+def test_enabled_features_follow_default_chain(tmp_path: Path) -> None:
+    manifest = write_manifest(
+        tmp_path,
+        """
+        [features]
+        default = ["legacy"]
+        legacy = ["legacy-decrypt"]
+        legacy-decrypt = []
+        ssh = []
+        """,
+    )
+
+    # `default` est elle-même une feature : `#[cfg(feature = "default")]` est vrai.
+    assert read_enabled_features(manifest) == {"default", "legacy", "legacy-decrypt"}
+
+
+def test_no_features_table_means_no_enabled_feature(tmp_path: Path) -> None:
+    assert read_enabled_features(write_manifest(tmp_path, "")) == set()
+
+
+def test_implicit_feature_of_activated_optional_dependency(tmp_path: Path) -> None:
+    # Une dépendance optionnelle jamais citée en `dep:pem` crée une feature `pem` : le code peut
+    # écrire `#[cfg(feature = "pem")]`.
+    manifest = write_manifest(
+        tmp_path,
+        """
+        [features]
+        default = ["pem"]
+
+        [dependencies]
+        pem = { version = "3", optional = true }
+        """,
+    )
+
+    assert read_enabled_features(manifest) == {"default", "pem"}
+
+
+def test_dependency_feature_activates_implicit_feature(tmp_path: Path) -> None:
+    # `"pem/std"` active la dépendance `pem`, donc aussi sa feature implicite `pem`.
+    manifest = write_manifest(
+        tmp_path,
+        """
+        [features]
+        default = ["pem/std"]
+
+        [dependencies]
+        pem = { version = "3", optional = true }
+        """,
+    )
+
+    assert read_enabled_features(manifest) == {"default", "pem"}
+
+
+def test_dep_syntax_creates_no_feature(tmp_path: Path) -> None:
+    # Avec `dep:pem`, la dépendance est activée mais aucune feature `pem` n'existe.
+    manifest = write_manifest(
+        tmp_path,
+        """
+        [features]
+        default = ["dep:pem"]
+
+        [dependencies]
+        pem = { version = "3", optional = true }
+        """,
+    )
+
+    assert read_enabled_features(manifest) == {"default"}
 
 
 # --- Erreurs ---------------------------------------------------------------------------------

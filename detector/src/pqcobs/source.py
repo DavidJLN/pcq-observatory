@@ -6,19 +6,21 @@ expression régulière, il ne se laisse pas piéger par un `use` en commentaire 
 et il sait déplier les groupes imbriqués. Il tolère aussi les erreurs de syntaxe : une partie
 illisible du fichier ne fait pas perdre le reste.
 
-Étape 1 : extraire les chemins importés par `use`, avec leur ligne.
+Étape 1 : extraire les chemins importés par `use`, avec leur ligne, en sautant le code
+  désactivé par `#[cfg(…)]` (code de test, features non activées par défaut).
 Étape 2 : relier ces chemins aux algorithmes, via les `symbols` de la base de connaissances.
+Étape 3 : sur une crate entière, ne lire que les fichiers que le compilateur atteint en suivant
+  les déclarations `mod x;` actives depuis les racines (`src/lib.rs`…).
 
 Limites connues, traitées plus tard :
-- un `use` sous `#[cfg(test)]` ou `#[cfg(feature = "…")]` est extrait comme les autres, même
-  s'il n'est pas compilé par défaut ;
 - seuls les `use` sont lus : un chemin écrit en entier dans le code
   (`ring::signature::Ed25519KeyPair::generate_pkcs8(…)`) ou un module importé puis utilisé
   (`use ring::signature;` puis `signature::ECDSA_…`) échappe encore à la détection ;
-- une dépendance renommée dans Cargo.toml (`package = "…"`) n'est pas reconnue sous son alias.
+- une dépendance renommée dans Cargo.toml (`package = "…"`) n'est pas reconnue sous son alias ;
+- les modules produits par une macro ou un `include!` ne sont pas suivis.
 """
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Set
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
 from pathlib import Path
@@ -26,8 +28,10 @@ from pathlib import Path
 import tree_sitter_rust
 from tree_sitter import Language, Node, Parser
 
+from pqcobs.cfg import evaluate_cfg
 from pqcobs.detection import Detection, Level
 from pqcobs.knowledge import Crate, KnowledgeBase, Symbol
+from pqcobs.manifest import read_enabled_features, read_target_paths
 
 # La grammaire Rust, compilée en C et livrée par le paquet `tree-sitter-rust`. Chargée une
 # seule fois, au premier import du module.
@@ -42,32 +46,135 @@ class UsePath:
     line: int  # ligne (à partir de 1) où l'élément est écrit
 
 
-def extract_uses(source: bytes) -> list[UsePath]:
-    """Les chemins importés par les déclarations `use` de `source`, dans l'ordre du fichier."""
+def extract_uses(source: bytes, features: Set[str] = frozenset()) -> list[UsePath]:
+    """Les chemins importés par les déclarations `use` de `source`, dans l'ordre du fichier.
+
+    Le code sûrement désactivé avec les `features` actives est sauté (voir `_active_children`).
+    """
+    # tree-sitter travaille sur des octets (UTF-8), pas sur des chaînes Python.
+    uses, _ = _scan(source, features)
+    return uses
+
+
+@dataclass(frozen=True)
+class _ModuleDeclaration:
+    """Une déclaration `mod nom;` (sans corps) : son code est dans un autre fichier."""
+
+    name: str
+    inline: tuple[str, ...]  # modules en ligne (`mod a { … }`) qui l'entourent, du plus externe
+    path: str | None  # attribut `#[path = "…"]`, qui remplace l'emplacement par convention
+
+
+def _scan(source: bytes, features: Set[str]) -> tuple[list[UsePath], list[_ModuleDeclaration]]:
+    """Les `use` et les déclarations de modules actifs d'un fichier, en une seule analyse."""
     # tree-sitter travaille sur des octets (UTF-8), pas sur des chaînes Python.
     tree = Parser(_RUST).parse(source)
-    paths: list[UsePath] = []
-    for declaration in _find_all(tree.root_node, "use_declaration"):
-        argument = declaration.child_by_field_name("argument")
-        if argument is not None:
-            paths.extend(_expand(argument, prefix=""))
-    return paths
+    uses: list[UsePath] = []
+    modules: list[_ModuleDeclaration] = []
+    for node in _find_active(tree.root_node, {"use_declaration", "mod_item"}, features):
+        if node.type == "use_declaration":
+            argument = node.child_by_field_name("argument")
+            if argument is not None:
+                uses.extend(_expand(argument, prefix=""))
+        elif node.child_by_field_name("body") is None:  # `mod x;` et non `mod x { … }`
+            modules.append(_module_declaration(node))
+    return uses, modules
 
 
-def _find_all(node: Node, node_type: str) -> list[Node]:
-    """Tous les nœuds de type `node_type` sous `node`, dans l'ordre du texte.
+def _module_declaration(node: Node) -> _ModuleDeclaration:
+    name_node = node.child_by_field_name("name")
+    name = _text(name_node) if name_node is not None else ""
 
-    Les `use` peuvent apparaître partout : en tête de fichier, dans un `mod`, dans une fonction.
+    inline = []
+    ancestor = node.parent
+    while ancestor is not None:
+        if ancestor.type == "mod_item" and (ancestor_name := ancestor.child_by_field_name("name")):
+            inline.append(_text(ancestor_name))
+        ancestor = ancestor.parent
+
+    # Les attributs sont les frères qui précèdent la déclaration (voir `_active_children`).
+    path = None
+    sibling = node.prev_sibling
+    while sibling is not None and sibling.type in _ATTRIBUTES_AND_COMMENTS:
+        attribute = next((c for c in sibling.named_children if c.type == "attribute"), None)
+        value = attribute.child_by_field_name("value") if attribute is not None else None
+        if attribute is not None and value is not None and _attribute_name(attribute) == "path":
+            raw = value.text.decode("utf-8") if value.text is not None else ""
+            path = raw.strip('"')
+        sibling = sibling.prev_sibling
+
+    return _ModuleDeclaration(name, tuple(reversed(inline)), path)
+
+
+def _find_active(node: Node, node_types: Set[str], features: Set[str]) -> list[Node]:
+    """Les nœuds actifs de type `node_types` sous `node`, dans l'ordre du texte.
+
+    Les `use` et les `mod` peuvent apparaître partout : en tête de fichier, dans un module en
+    ligne, dans une fonction.
     """
     found = []
     stack = [node]
     while stack:
         current = stack.pop()
-        if current.type == node_type:
+        if current.type in node_types:
             found.append(current)
-        # Enfants empilés à l'envers : le premier enfant est dépilé en premier.
-        stack.extend(reversed(current.children))
+        # Enfants empilés à l'envers : le premier enfant est dépilé en premier. On descend
+        # aussi dans un nœud trouvé : un `mod x { … }` contient d'autres `use` et `mod`.
+        stack.extend(reversed(_active_children(current, features)))
     return found
+
+
+def _active_children(node: Node, features: Set[str]) -> list[Node]:
+    """Les enfants de `node` qui sont compilés avec les `features` actives.
+
+    Dans l'arbre de tree-sitter, un attribut extérieur `#[…]` n'est pas un enfant de l'élément
+    qu'il décore : c'est un frère placé juste avant (`attribute_item`). On accumule donc les
+    attributs rencontrés et on les applique à l'élément suivant. Un attribut intérieur `#![…]`
+    (`inner_attribute_item`) s'applique, lui, à tout ce qui le contient.
+    """
+    children = node.children
+    if any(
+        child.type == "inner_attribute_item" and not _attribute_allows(child, features)
+        for child in children
+    ):
+        return []
+
+    active = []
+    pending: list[Node] = []  # attributs en attente de leur élément
+    for child in children:
+        if child.type == "attribute_item":
+            pending.append(child)
+        elif child.type in _COMMENTS:
+            continue  # un commentaire entre l'attribut et l'élément ne change rien
+        else:
+            if all(_attribute_allows(attribute, features) for attribute in pending):
+                active.append(child)
+            pending = []
+    return active
+
+
+_COMMENTS = {"line_comment", "block_comment"}
+_ATTRIBUTES_AND_COMMENTS = _COMMENTS | {"attribute_item"}
+
+
+def _attribute_name(attribute: Node) -> str:
+    return _text(attribute.named_children[0]) if attribute.named_children else ""
+
+
+def _attribute_allows(item: Node, features: Set[str]) -> bool:
+    """Faux si l'attribut désactive sûrement son élément dans une installation par défaut."""
+    attribute = next((c for c in item.named_children if c.type == "attribute"), None)
+    if attribute is None:
+        return True
+    name = _attribute_name(attribute)
+    arguments = attribute.child_by_field_name("arguments")
+    if name == "test" and arguments is None:
+        return False  # `#[test]` : fonction compilée seulement pour les tests
+    if name == "cfg" and arguments is not None and arguments.text is not None:
+        # `arguments` est le groupe `(…)` entier : on retire les parenthèses extérieures.
+        predicate = arguments.text.decode("utf-8").strip()[1:-1]
+        return evaluate_cfg(predicate, features) is not False
+    return True  # autres attributs (`allow`, `derive`, `cfg_attr`…) : sans effet ici
 
 
 def _expand(node: Node, prefix: str) -> list[UsePath]:
@@ -117,21 +224,84 @@ def _line(node: Node) -> int:
 
 
 def detect_from_source(root: Path, kb: KnowledgeBase) -> list[Detection]:
-    """Détection N2 sur une crate entière : son code livré, `src/**/*.rs` et `build.rs`.
+    """Détection N2 sur une crate entière : le code que compile une installation par défaut.
 
-    Comme pour l'étiquetage du corpus, `tests/`, `examples/` et `benches/` sont ignorés : ils
-    ne sont pas compilés chez l'utilisateur de la crate.
+    On procède comme le compilateur : on part des fichiers racines (`_crate_roots`) et on suit
+    les déclarations `mod x;` actives avec les features par défaut. Un fichier qu'aucun module
+    actif ne déclare n'est pas lu : code de test, exemples, et surtout modules entiers réservés
+    à une feature optionnelle (`#[cfg(feature = "ssh")] mod ssh;`).
     """
-    files = sorted((root / "src").rglob("*.rs"))
-    if (root / "build.rs").is_file():
-        files.append(root / "build.rs")
+    manifest = root / "Cargo.toml"
+    features = read_enabled_features(manifest) if manifest.is_file() else set()
+    root = root.resolve()
+    roots = _crate_roots(root)
 
     detections = []
-    for file in files:
+    to_visit = list(roots)
+    seen: set[Path] = set()
+    while to_visit:
+        file = to_visit.pop().resolve()
+        # Déjà lu (un `#[path]` peut boucler), ou hors de la crate (`#[path = "../…"]`).
+        if file in seen or not file.is_relative_to(root):
+            continue
+        seen.add(file)
+
+        uses, modules = _scan(file.read_bytes(), features)
         # `as_posix()` : séparateur `/` même sous Windows, pour un CBOM identique partout.
         location = file.relative_to(root).as_posix()
-        detections.extend(detect_from_uses(extract_uses(file.read_bytes()), kb, location))
+        detections.extend(detect_from_uses(uses, kb, location))
+
+        owns_directory = file in roots or file.name == "mod.rs"
+        for module in modules:
+            module_file = _module_file(file, owns_directory, module)
+            if module_file is not None:
+                to_visit.append(module_file)
+
     return sorted(detections, key=_sort_key)
+
+
+def _crate_roots(root: Path) -> list[Path]:
+    """Les fichiers racines existants : chemins déclarés dans le manifeste et conventions.
+
+    Simplification : les conventions s'ajoutent toujours aux chemins déclarés, même quand le
+    manifeste les désactive (`autobins = false`). `tests/`, `examples/` et `benches/` ne sont
+    jamais des racines : ils ne sont pas compilés chez l'utilisateur de la crate.
+    """
+    manifest = root / "Cargo.toml"
+    declared = [root / path for path in read_target_paths(manifest)] if manifest.is_file() else []
+    conventional = [root / "src" / "lib.rs", root / "src" / "main.rs", root / "build.rs"]
+    conventional += sorted((root / "src" / "bin").glob("*.rs"))
+    conventional += sorted((root / "src" / "bin").glob("*/main.rs"))
+
+    roots: list[Path] = []
+    for path in declared + conventional:
+        resolved = path.resolve()
+        if resolved.is_file() and resolved not in roots:
+            roots.append(resolved)
+    return roots
+
+
+def _module_file(file: Path, owns_directory: bool, module: _ModuleDeclaration) -> Path | None:
+    """Le fichier qui contient le module déclaré par `mod nom;` dans `file`, s'il existe.
+
+    Règle de Rust 2018 : les sous-modules d'une racine ou d'un `mod.rs` sont dans le même
+    dossier (`src/lib.rs` → `src/nom.rs`) ; ceux d'un autre fichier, dans un dossier à son nom
+    (`src/keys.rs` → `src/keys/nom.rs`). Dans les deux cas, `nom/mod.rs` est l'autre forme
+    permise. Un module en ligne (`mod a { mod b; }`) ajoute son nom au chemin.
+
+    `#[path = "…"]` remplace tout cela par un chemin relatif au dossier du fichier.
+    Approximation : à l'intérieur d'un module en ligne, on y ajoute le chemin de ce module.
+    """
+    if module.path is not None:
+        candidate = file.parent.joinpath(*module.inline, module.path)
+        return candidate if candidate.is_file() else None
+
+    directory = file.parent if owns_directory else file.parent / file.stem
+    directory = directory.joinpath(*module.inline)
+    for candidate in (directory / f"{module.name}.rs", directory / module.name / "mod.rs"):
+        if candidate.is_file():
+            return candidate
+    return None
 
 
 def detect_from_uses(

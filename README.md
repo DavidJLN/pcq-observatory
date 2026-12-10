@@ -30,15 +30,18 @@ Ce que le détecteur sait déjà faire :
   renommées, propres à une plateforme) et `Cargo.lock` (versions exactes), et en déduit les
   algorithmes possibles ;
 - **N2, code source** : analyse les `use` du code Rust avec tree-sitter et relie les symboles
-  importés aux algorithmes, avec fichier et ligne ;
+  importés aux algorithmes, avec fichier et ligne. Comme le compilateur, il ne lit que le code
+  d'une installation par défaut : modules atteints depuis `src/lib.rs`, code de test et
+  features optionnelles (`#[cfg(…)]`) exclus ;
 - **CBOM** : assemble les détections en un document CycloneDX 1.7 valide et reproductible
   (même code analysé, même document, octet pour octet) ;
 - **CLI** : `pqcobs scan <dossier>` écrit le CBOM d'une crate ;
 - **mesure de la précision** : sur un corpus de crates étiquetées à la main, avec les chiffres
   publiés dans [`detector/tests/corpus/RESULTS.md`](detector/tests/corpus/RESULTS.md).
 
-Reste à faire en phase 1 : une meilleure précision de N2 (ignorer le code de test et les
-features non activées) et l'agrandissement du corpus.
+Mesure actuelle sur le corpus : précision 0,37 et rappel 0,85 pour N1, précision 0,90 et
+rappel 0,45 pour N2. Reste à faire en phase 1 : un meilleur rappel de N2 (chemins écrits en
+entier dans le code, sans `use`) et l'agrandissement du corpus.
 
 ## Composants
 

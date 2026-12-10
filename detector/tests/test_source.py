@@ -136,6 +136,108 @@ def test_demo_signer() -> None:
     ]
 
 
+# --- Code conditionnel : `#[cfg(…)]` ----------------------------------------------------------
+# Un élément précédé de `#[cfg(prédicat)]` n'est compilé que si le prédicat est vrai (voir
+# `test_cfg.py`). `extract_uses` reçoit les features actives et saute ce qui est sûrement
+# désactivé dans une installation par défaut : c'était la première source de faux positifs N2.
+
+
+def active_uses(code: str, features: set[str]) -> list[tuple[str, int]]:
+    return [(u.path, u.line) for u in extract_uses(dedent(code).encode(), features)]
+
+
+def test_skips_use_behind_inactive_feature() -> None:
+    code = """\
+        #[cfg(feature = "ssh")]
+        use rsa::Oaep;
+        #[cfg(feature = "std")]
+        use sha2::Sha256;
+        """
+
+    assert active_uses(code, {"std"}) == [("sha2::Sha256", 4)]
+
+
+def test_skips_whole_item_behind_inactive_cfg() -> None:
+    # L'attribut porte sur tout l'élément : module en ligne, fonction, bloc `impl`…
+    code = """\
+        #[cfg(test)]
+        mod tests {
+            use rsa::RsaPrivateKey;
+        }
+
+        #[cfg(feature = "ssh")]
+        fn ssh() {
+            use aes::Aes128;
+        }
+
+        fn kept() {
+            #[cfg(test)]
+            use md5::Md5;
+            use sha2::Sha256;
+        }
+        """
+
+    assert active_uses(code, set()) == [("sha2::Sha256", 14)]
+
+
+def test_skips_test_functions() -> None:
+    # `#[test]` implique la compilation en mode test, sans `cfg` explicite.
+    code = """\
+        #[test]
+        fn roundtrip() {
+            use rsa::RsaPrivateKey;
+        }
+        """
+
+    assert active_uses(code, set()) == []
+
+
+def test_inner_attribute_disables_enclosing_module() -> None:
+    # `#![cfg(…)]` (avec `!`) s'applique à ce qui le contient : le module, ou le fichier entier.
+    code = """\
+        mod legacy {
+            #![cfg(feature = "legacy")]
+            use rsa::Oaep;
+        }
+        use sha2::Sha256;
+        """
+
+    assert active_uses(code, set()) == [("sha2::Sha256", 5)]
+    assert active_uses('#![cfg(feature = "legacy")]\nuse rsa::Oaep;\n', set()) == []
+
+
+def test_keeps_platform_specific_code() -> None:
+    # Prédicat inconnu (selon la machine) : le code est gardé.
+    code = """\
+        #[cfg(unix)]
+        use sha2::Sha256;
+        """
+
+    assert active_uses(code, set()) == [("sha2::Sha256", 2)]
+
+
+def test_comments_and_other_attributes_between_cfg_and_item() -> None:
+    code = """\
+        #[cfg(feature = "ssh")]
+        // commentaire
+        #[allow(unused_imports)]
+        use rsa::Oaep;
+        use sha2::Sha256;
+        """
+
+    assert active_uses(code, set()) == [("sha2::Sha256", 5)]
+
+
+def test_cfg_attr_is_not_a_condition() -> None:
+    # `cfg_attr(prédicat, attribut)` ajoute un attribut sous condition, il ne retire rien.
+    code = """\
+        #[cfg_attr(test, allow(dead_code))]
+        use sha2::Sha256;
+        """
+
+    assert active_uses(code, set()) == [("sha2::Sha256", 2)]
+
+
 # --- Étape 2 : des chemins `use` aux algorithmes ---------------------------------------------
 # `detect_from_uses` cherche chaque chemin dans les `symbols` de la base de connaissances. Ces
 # tests utilisent une petite base fabriquée, pour montrer chaque règle isolément ; le contenu
@@ -249,9 +351,12 @@ def test_sorted_by_algorithm_then_source() -> None:
 
 
 # --- Étape 2 : analyse d'une crate entière ---------------------------------------------------
-# `detect_from_source` lit le code livré d'une crate, comme l'étiquetage du corpus (règle 3) :
-# `src/` et `build.rs`, pas `tests/`, `examples/` ni `benches/`. Chaque détection garde le
-# fichier et la ligne : ce sont les « occurrences » du CBOM.
+# `detect_from_source` lit le code livré d'une crate, comme l'étiquetage du corpus (règle 3), et
+# comme le compilateur : il part des racines (`src/lib.rs`, `src/main.rs`, `build.rs`…) et suit
+# les déclarations `mod x;` actives. Un fichier qu'aucun module actif ne déclare n'est pas
+# compilé : `tests/`, `examples/`, `benches/`, mais aussi `src/ssh.rs` derrière
+# `#[cfg(feature = "ssh")] mod ssh;` quand `ssh` n'est pas une feature par défaut. Chaque
+# détection garde le fichier et la ligne : ce sont les « occurrences » du CBOM.
 
 FIXTURES = Path(__file__).parent / "fixtures"
 
@@ -283,7 +388,8 @@ def test_reads_only_shipped_code(tmp_path: Path) -> None:
     root = write_crate(
         tmp_path,
         {
-            "src/lib.rs": "use rsa::pss::SigningKey;\n",
+            "src/lib.rs": "use rsa::pss::SigningKey;\nmod crypto;\n",
+            "src/crypto/mod.rs": "pub mod aead;\n",
             "src/crypto/aead.rs": "\nuse aes_gcm::Aes256Gcm;\n",
             "build.rs": "use rsa::pkcs1v15::SigningKey;\n",
             "tests/it.rs": "use rsa::pss::BlindedSigningKey;\n",
@@ -304,3 +410,124 @@ def test_reads_only_shipped_code(tmp_path: Path) -> None:
 
 def test_crate_without_source_gives_nothing(tmp_path: Path) -> None:
     assert detect_from_source(tmp_path, KB) == []
+
+
+def found_in(root: Path) -> list[tuple[str, str]]:
+    """Raccourci : (algorithme, fichier) de chaque détection."""
+    return [(d.algorithm, d.location or "") for d in detect_from_source(root, KB)]
+
+
+def test_ignores_file_that_no_module_declares(tmp_path: Path) -> None:
+    root = write_crate(
+        tmp_path,
+        {
+            "src/lib.rs": "mod keys;\n",
+            "src/keys.rs": "use rsa::pss::SigningKey;\n",
+            "src/old_keys.rs": "use aes_gcm::Aes256Gcm;\n",  # vestige jamais déclaré
+        },
+    )
+
+    assert found_in(root) == [("rsa-signature", "src/keys.rs")]
+
+
+def test_module_files_of_a_non_root_file(tmp_path: Path) -> None:
+    # Rust 2018 : les sous-modules de `src/keys.rs` sont dans `src/keys/`. Ceux d'un fichier
+    # `mod.rs` (ou d'une racine) sont dans son propre dossier.
+    root = write_crate(
+        tmp_path,
+        {
+            "src/lib.rs": "mod keys;\nmod aead;\n",
+            "src/keys.rs": "mod signing;\n",
+            "src/keys/signing.rs": "use rsa::pss::SigningKey;\n",
+            "src/aead/mod.rs": "mod gcm;\n",
+            "src/aead/gcm.rs": "use aes_gcm::Aes256Gcm;\n",
+        },
+    )
+
+    assert found_in(root) == [
+        ("aes-256-gcm", "src/aead/gcm.rs"),
+        ("rsa-signature", "src/keys/signing.rs"),
+    ]
+
+
+def test_inline_module_nests_its_declarations(tmp_path: Path) -> None:
+    root = write_crate(
+        tmp_path,
+        {
+            "src/lib.rs": "mod crypto {\n    mod aead;\n}\n",
+            "src/crypto/aead.rs": "use aes_gcm::Aes256Gcm;\n",
+        },
+    )
+
+    assert found_in(root) == [("aes-256-gcm", "src/crypto/aead.rs")]
+
+
+def test_path_attribute_overrides_module_file(tmp_path: Path) -> None:
+    root = write_crate(
+        tmp_path,
+        {
+            "src/lib.rs": '#[path = "backends/rustcrypto.rs"]\nmod backend;\n',
+            "src/backends/rustcrypto.rs": "use aes_gcm::Aes256Gcm;\n",
+        },
+    )
+
+    assert found_in(root) == [("aes-256-gcm", "src/backends/rustcrypto.rs")]
+
+
+def test_skips_module_behind_inactive_feature(tmp_path: Path) -> None:
+    # Le cas d'`age` et de `jsonwebtoken` dans le corpus : la crypto optionnelle est rangée
+    # dans des modules entiers, déclarés sous `#[cfg(feature = "…")]`.
+    files = {
+        "src/lib.rs": '#[cfg(feature = "ssh")]\nmod ssh;\n#[cfg(test)]\nmod tests;\n',
+        "src/ssh.rs": "use rsa::pss::SigningKey;\n",
+        "src/tests.rs": "use aes_gcm::Aes256Gcm;\n",
+    }
+    manifest = '[package]\nname = "demo"\nversion = "0.1.0"\n\n[features]\n'
+
+    without_ssh = write_crate(tmp_path / "a", files | {"Cargo.toml": manifest + "ssh = []\n"})
+    with_ssh = write_crate(
+        tmp_path / "b", files | {"Cargo.toml": manifest + 'default = ["ssh"]\nssh = []\n'}
+    )
+
+    assert found_in(without_ssh) == []
+    assert found_in(with_ssh) == [("rsa-signature", "src/ssh.rs")]
+
+
+def test_crate_roots(tmp_path: Path) -> None:
+    # Racines par convention : bibliothèque, programme principal, programmes de `src/bin/`,
+    # script de construction. crates.io réécrit le Cargo.toml avec des chemins explicites
+    # (`[lib] path = …`, `[[bin]] path = …`) : ils sont lus aussi.
+    root = write_crate(
+        tmp_path,
+        {
+            "Cargo.toml": (
+                '[package]\nname = "demo"\nversion = "0.1.0"\nbuild = "tools/gen.rs"\n\n'
+                '[lib]\npath = "lib/demo.rs"\n\n[[bin]]\nname = "x"\npath = "cli/x.rs"\n'
+            ),
+            "lib/demo.rs": "use aes_gcm::Aes256Gcm;\n",
+            "cli/x.rs": "use rsa::pss::SigningKey;\n",
+            "src/main.rs": "use rsa::pss::VerifyingKey;\n",
+            "src/bin/tool.rs": "use rsa::pkcs1v15::SigningKey;\n",
+            "src/bin/other/main.rs": "use rsa::RsaPrivateKey;\n",
+            "tools/gen.rs": "use rsa::pss::BlindedSigningKey;\n",
+        },
+    )
+
+    assert {location for _, location in found_in(root)} == {
+        "lib/demo.rs",
+        "cli/x.rs",
+        "src/main.rs",
+        "src/bin/tool.rs",
+        "src/bin/other/main.rs",
+        "tools/gen.rs",
+    }
+
+
+def test_module_cycle_terminates(tmp_path: Path) -> None:
+    # Un `#[path]` peut désigner un fichier déjà lu : chaque fichier n'est lu qu'une fois.
+    root = write_crate(
+        tmp_path,
+        {"src/lib.rs": '#[path = "lib.rs"]\nmod again;\nuse aes_gcm::Aes256Gcm;\n'},
+    )
+
+    assert found_in(root) == [("aes-256-gcm", "src/lib.rs")]

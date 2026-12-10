@@ -103,9 +103,52 @@ def read_dependencies(manifest: Path) -> list[str]:
     Ce sont des noms de paquets crates.io : un alias (`sha = { package = "sha2" }`) est résolu.
     """
     data = _read_toml(manifest)
+    dependencies = _declared_dependencies(data)
+    _, activated = _resolve_default_features(data, dependencies)
 
-    # alias → (nom du paquet, optionnelle ?). L'alias est le nom de la clé dans le manifeste :
-    # c'est par lui que le code (`use sha::…`) et les features (`dep:sha`) désignent la crate.
+    return sorted(
+        {
+            package
+            for alias, (package, optional) in dependencies.items()
+            if not optional or alias in activated
+        }
+    )
+
+
+def read_enabled_features(manifest: Path) -> set[str]:
+    """Features de la crate activées par défaut : celles que `#[cfg(feature = "…")]` voit."""
+    data = _read_toml(manifest)
+    enabled, _ = _resolve_default_features(data, _declared_dependencies(data))
+    return enabled
+
+
+def read_target_paths(manifest: Path) -> list[str]:
+    """Fichiers racines déclarés explicitement dans le manifeste, relatifs à son dossier.
+
+    Une crate compile une bibliothèque (`[lib]`), des programmes (`[[bin]]`) et un script de
+    construction (`package.build`). Leur emplacement suit des conventions (`src/lib.rs`…), que
+    le manifeste peut remplacer par un `path`. crates.io écrit ces chemins explicitement.
+    """
+    data = _read_toml(manifest)
+    paths = []
+    lib = data.get("lib", {})
+    if isinstance(lib.get("path"), str):
+        paths.append(lib["path"])
+    for binary in data.get("bin", []):
+        if isinstance(binary.get("path"), str):
+            paths.append(binary["path"])
+    build = data.get("package", {}).get("build")
+    if isinstance(build, str):  # `build = false` désactive le script : rien à ajouter
+        paths.append(build)
+    return paths
+
+
+def _declared_dependencies(data: dict[str, Any]) -> dict[str, tuple[str, bool]]:
+    """alias → (nom du paquet, optionnelle ?), pour toutes les dépendances livrées.
+
+    L'alias est le nom de la clé dans le manifeste : c'est par lui que le code (`use sha::…`)
+    et les features (`dep:sha`) désignent la crate.
+    """
     dependencies: dict[str, tuple[str, bool]] = {}
     for table in _dependency_tables(data):
         for alias, spec in table.items():
@@ -115,17 +158,15 @@ def read_dependencies(manifest: Path) -> list[str]:
                 # optionnelle seulement si elle l'est partout.
                 optional = optional and dependencies[alias][1]
             dependencies[alias] = (package, optional)
+    return dependencies
 
+
+def _resolve_default_features(
+    data: dict[str, Any], dependencies: dict[str, tuple[str, bool]]
+) -> tuple[set[str], set[str]]:
+    """(features activées, alias des dépendances optionnelles activées), depuis `default`."""
     optional_aliases = {alias for alias, (_, optional) in dependencies.items() if optional}
-    activated = _activated_optional_dependencies(data.get("features", {}), optional_aliases)
-
-    return sorted(
-        {
-            package
-            for alias, (package, optional) in dependencies.items()
-            if not optional or alias in activated
-        }
-    )
+    return _activate(data.get("features", {}), optional_aliases)
 
 
 def _read_toml(manifest: Path) -> dict[str, Any]:
@@ -162,10 +203,10 @@ def _parse_spec(alias: str, spec: Any) -> tuple[str, bool]:
     return alias, False
 
 
-def _activated_optional_dependencies(
+def _activate(
     features: dict[str, list[str]], optional_aliases: set[str]
-) -> set[str]:
-    """Alias des dépendances optionnelles activées, en partant de la feature `default`.
+) -> tuple[set[str], set[str]]:
+    """Features et dépendances optionnelles activées, en partant de la feature `default`.
 
     Parcours de graphe : chaque feature active d'autres features ou des dépendances. Une pile
     (les features à visiter) et un ensemble (celles déjà vues, pour ne pas boucler sur un cycle).
@@ -200,7 +241,10 @@ def _activated_optional_dependencies(
                 dependency = item.split("/", 1)[0]
                 if not dependency.endswith("?"):
                     activated.add(dependency)
+                    # Activer une dépendance qui a une feature implicite active cette feature.
+                    if dependency in implicit_features:
+                        visited.add(dependency)
             else:  # une autre feature de la crate
                 to_visit.append(item)
 
-    return activated & optional_aliases
+    return visited, activated & optional_aliases
