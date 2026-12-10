@@ -869,3 +869,29 @@ def test_use_may_start_with_an_imported_name(tmp_path: Path) -> None:
     assert detections_in(root) == [
         ("ed25519", "ring::signature::Ed25519KeyPair", "src/lib.rs", 2),
     ]
+
+
+def test_included_file_is_part_of_the_module(tmp_path: Path) -> None:
+    # Le cas de russh : `src/lib.rs` insère tout son code par `include!("lib_inner.rs")`. Le
+    # texte inclus fait partie du module qui l'inclut : ses `mod x;` se cherchent à côté du
+    # fichier qui contient le `include!`. Un `include!` inactif est ignoré, comme tout élément.
+    root = write_crate(
+        tmp_path,
+        {
+            "src/lib.rs": (
+                '#[cfg(feature = "absent")]\n'
+                'include!("off.rs");\n'
+                'include!("inner.rs");\n'
+                'include!(concat!(env!("OUT_DIR"), "/generated.rs"));\n'
+            ),
+            "src/inner.rs": "mod keys;\nuse ring::signature::Ed25519KeyPair;\n",
+            "src/keys.rs": "use rsa::pss::SigningKey;\nuse crate::Ed25519KeyPair as K;\n",
+            "src/off.rs": "use aes_gcm::Aes256Gcm;\n",
+        },
+    )
+
+    assert detections_in(root) == [
+        ("ed25519", "ring::signature::Ed25519KeyPair", "src/inner.rs", 2),
+        ("ed25519", "ring::signature::Ed25519KeyPair", "src/keys.rs", 2),
+        ("rsa-signature", "rsa::pss::SigningKey", "src/keys.rs", 1),
+    ]

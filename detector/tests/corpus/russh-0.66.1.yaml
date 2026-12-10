@@ -1,0 +1,73 @@
+crate: russh
+version: 0.66.1
+checksum: 05a1adeb032888903134d04e957178e8a961aa1978d9d964133712097e339563
+category: crypto-user
+labeled_on: 2026-12-10
+used:
+  # Chiffrement du canal (features cipher-aes-ctr, cipher-aes-cbc, cipher-aes-gcm par défaut)
+  - algorithm: aes-128
+    evidence: "src/cipher/mod.rs:126 — Ctr128BE<Aes128> (aes128-ctr) ; aussi CBC ligne 136"
+  - algorithm: aes-192
+    evidence: "src/cipher/mod.rs:128 — Ctr128BE<Aes192> (aes192-ctr)"
+  - algorithm: aes-256
+    evidence: "src/cipher/mod.rs:130 — Ctr128BE<Aes256> (aes256-ctr)"
+  - algorithm: aes-128-gcm
+    evidence: "src/cipher/mod.rs:29 — aws_lc_rs::aead::AES_128_GCM (aes128-gcm@openssh.com)"
+  - algorithm: aes-256-gcm
+    evidence: "src/cipher/mod.rs:29 — aws_lc_rs::aead::AES_256_GCM (aes256-gcm@openssh.com)"
+  - algorithm: chacha20-poly1305
+    evidence: "src/cipher/chacha20poly1305.rs:19 — aws_lc_rs::aead::chacha20_poly1305_openssh"
+  # MAC
+  - algorithm: hmac
+    evidence: "src/mac/mod.rs:120 — CryptoMacAlgorithm<Hmac<Sha256>, 32> (hmac-sha2-256)"
+  - algorithm: sha-1
+    evidence: "src/mac/mod.rs:115 — Hmac<Sha1> (hmac-sha1) ; aussi src/kex/dh/mod.rs:72 (diffie-hellman-group-exchange-sha1)"
+  - algorithm: sha-256
+    evidence: "src/kex/curve25519.rs:155 — sha2::Sha256::new(), hachage d'échange curve25519-sha256"
+  - algorithm: sha-384
+    evidence: "src/kex/ecdh_nistp.rs:40 — EcdhNistPKex::<NistP384, Sha384> (ecdh-sha2-nistp384)"
+  - algorithm: sha-512
+    evidence: "src/kex/dh/mod.rs:42 — DhGroupKex::<Sha512> (diffie-hellman-group15-sha512) ; aussi src/mac/mod.rs:125"
+  # Échange de clé
+  - algorithm: x25519
+    evidence: "src/kex/curve25519.rs:2 — curve25519_dalek::montgomery::MontgomeryPoint (curve25519-sha256)"
+  - algorithm: ecdh
+    evidence: "src/kex/ecdh_nistp.rs:27 — EcdhNistPKex::<NistP256, Sha256> (ecdh-sha2-nistp256)"
+  - algorithm: dh
+    evidence: "src/kex/dh/groups.rs:83 — DH_GROUP14 (diffie-hellman-group14-sha256)"
+  - algorithm: ml-kem
+    evidence: "src/kex/hybrid_mlkem.rs:7 — ml_kem::MlKem768, composante des hybrides"
+  - algorithm: mlkem768x25519-sha256
+    evidence: "src/kex/mod.rs:282 — MLKEM768X25519_SHA256, implémenté dans src/kex/hybrid_mlkem.rs"
+  - algorithm: mlkem768nistp256-sha256
+    evidence: "src/kex/hybrid_mlkem_nistp.rs:33 — MlKemNistPKex::<MlKem768, NistP256, Sha256>"
+  - algorithm: mlkem1024nistp384-sha384
+    evidence: "src/kex/hybrid_mlkem_nistp.rs:41 — MlKemNistPKex::<MlKem1024, NistP384, Sha384>"
+  # Types de clés (authentification)
+  - algorithm: ed25519
+    evidence: "src/keys/key.rs:142 — Algorithm::Ed25519 ; aussi src/keys/format/pkcs8.rs:84"
+  - algorithm: ecdsa
+    evidence: "src/keys/key.rs:131 — Algorithm::Ecdsa { curve: EcdsaCurve::NistP256 }"
+  - algorithm: rsa-signature
+    evidence: "src/keys/key.rs:144 — Algorithm::Rsa { hash: None } (ssh-rsa), et rsa-sha2-256/512 lignes 146-151"
+  - algorithm: ml-dsa
+    evidence: "src/keys/key.rs:157 — Algorithm::MlDsa44Ed25519 (signature composite ML-DSA-44 + Ed25519) ; MlDsa87P384 ligne 159"
+  # Chiffrement des clés privées
+  - algorithm: md5
+    evidence: "src/keys/format/pkcs5.rs:19 — md5::Context, dérivation de clé du format PKCS#5 historique"
+  - algorithm: pbkdf2
+    evidence: "src/keys/format/pkcs8.rs:254 — pbes2::Parameters::generate_pbkdf2_sha256_aes256cbc"
+uncertain:
+  - algorithm: scrypt
+    reason: "src/keys/format/pkcs8.rs:31 : déchiffrement PKCS#8, la KDF (PBKDF2 ou scrypt) est lue dans le fichier de clé à l'exécution"
+notes: >
+  Implémentation du protocole SSH. Les features par défaut activent les chiffrements AES
+  (CTR, CBC, GCM), les échanges de clé DH, ECDH et hybrides ML-KEM, les clés ECDSA, RSA et
+  ML-DSA composites, le chiffrement des clés privées et SHA-1. Le fournisseur par défaut
+  est aws-lc-rs (AES-GCM, ChaCha20-Poly1305) ; ring est optionnel. Les hybrides SSH
+  hachent les secrets concaténés : catalogués à part de leurs équivalents TLS. Omis, car
+  optionnels : 3DES (cipher-3des), DSA (key-dsa), sntrup761x25519 (kex-sntrup, absent du
+  catalogue). Les signatures elles-mêmes sont calculées par ssh-key (N3) ; on étiquette
+  les types de clés que russh nomme et accepte. Le chiffrement des clés au format OpenSSH
+  (bcrypt-pbkdf, AES-256-CTR) est fait par ssh-key : N3, non étiqueté. Salsa20, GHASH et
+  POLYVAL (dépendances de key-encryption) n'apparaissent pas dans le code de russh.

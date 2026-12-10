@@ -1,0 +1,11 @@
+crate: uuid
+version: 1.29.3
+checksum: 3c14b15dffa2f4bd712103e857140aa04a4f2ff6e955c77d7eb8e53ee02a3b64
+category: false-positive-trap
+labeled_on: 2026-12-10
+used: []
+notes: >
+  Seule la feature `std` est activée par défaut. Les UUID v3 (MD5, dépendance optionnelle
+  md-5) et v5 (SHA-1, dépendance optionnelle sha1_smol) exigent les features `v3`/`md5`
+  et `v5`/`sha1`, non activées : leur code, sous `#[cfg(feature = …)]`, n'est pas compilé.
+  Piège pour N1 (dépendances optionnelles) et pour N2 (code conditionnel).

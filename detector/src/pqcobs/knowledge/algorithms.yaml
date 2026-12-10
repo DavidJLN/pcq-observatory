@@ -220,6 +220,30 @@
   classification: hybrid
   standard: draft-ietf-tls-ecdhe-mlkem
 
+# Échanges de clé hybrides de SSH : mêmes composantes que leurs équivalents TLS, mais le
+# secret partagé est la valeur de hachage (SHA-256 ou SHA-384, d'après le nom) des deux
+# secrets concaténés. Construction et standard différents : algorithmes distincts.
+- id: mlkem768x25519-sha256
+  name: mlkem768x25519-sha256
+  family: Hybrid ML-KEM
+  primitive: kem
+  classification: hybrid
+  standard: draft-ietf-sshm-mlkem-hybrid-kex
+
+- id: mlkem768nistp256-sha256
+  name: mlkem768nistp256-sha256
+  family: Hybrid ML-KEM
+  primitive: kem
+  classification: hybrid
+  standard: draft-ietf-sshm-mlkem-hybrid-kex
+
+- id: mlkem1024nistp384-sha384
+  name: mlkem1024nistp384-sha384
+  family: Hybrid ML-KEM
+  primitive: kem
+  classification: hybrid
+  standard: draft-ietf-sshm-mlkem-hybrid-kex
+
 # Mêmes composantes que X25519MLKEM768, mais pas la même construction : X25519MLKEM768
 # concatène deux secrets dans la négociation TLS, X-Wing est un KEM autonome qui les combine
 # par SHA3-256. On sépare donc les deux, comme leurs standards.

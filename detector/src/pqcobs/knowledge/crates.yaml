@@ -258,6 +258,7 @@
     aead::AES_128_GCM: [aes-128-gcm]
     aead::AES_256_GCM: [aes-256-gcm]
     aead::CHACHA20_POLY1305: [chacha20-poly1305]
+    aead::chacha20_poly1305_openssh: [chacha20-poly1305]  # variante du protocole SSH
     # Masques de protection des en-têtes QUIC : le chiffrement par bloc ou de flot seul.
     aead::quic::AES_128: [aes-128]
     aead::quic::AES_256: [aes-256]
@@ -303,6 +304,7 @@
     aead::AES_128_GCM_SIV: [aes-128-gcm-siv]
     aead::AES_256_GCM_SIV: [aes-256-gcm-siv]
     aead::CHACHA20_POLY1305: [chacha20-poly1305]
+    aead::chacha20_poly1305_openssh: [chacha20-poly1305]
     aead::quic::AES_128: [aes-128]
     aead::quic::AES_256: [aes-256]
     aead::quic::CHACHA20: [chacha20]
@@ -418,6 +420,21 @@
      rsa-signature, ecdsa, ed25519,
      aes-128-gcm, aes-256-gcm, chacha20-poly1305,
      sha-256, sha-384, hmac, hkdf]
+
+# 0.66.1 — protocole SSH, d'après le code source (src/cipher/mod.rs, src/kex/mod.rs,
+# src/mac/mod.rs, src/keys/key.rs). On liste ce que les features par défaut rendent
+# négociable : chiffrements, échanges de clé (dont les hybrides ML-KEM), MAC, types de clés
+# (dont ML-DSA composite), et le chiffrement des clés privées (MD5 du format PKCS#5
+# historique, PBKDF2 de PKCS#8). Omis, car derrière une feature optionnelle : 3DES, DSA,
+# sntrup761x25519 (absent du catalogue).
+- name: russh
+  kind: toolkit
+  algorithms:
+    [x25519, ecdh, dh, ml-kem,
+     mlkem768x25519-sha256, mlkem768nistp256-sha256, mlkem1024nistp384-sha384,
+     ed25519, ecdsa, rsa-signature, ml-dsa,
+     aes-128, aes-192, aes-256, aes-128-gcm, aes-256-gcm, chacha20-poly1305,
+     sha-1, sha-256, sha-384, sha-512, hmac, md5, pbkdf2]
 
 # 0.15.2 — chiffrement hybride à clé publique (HPKE, RFC 9180), d'après le code source
 # (src/kem.rs, src/kdf.rs, src/aead/). KEM : DHKEM sur X25519, P-256, P-384, P-521 ; ML-KEM

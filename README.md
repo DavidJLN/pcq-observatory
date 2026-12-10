@@ -77,7 +77,7 @@ main.
 
 Ce que le détecteur sait déjà faire :
 
-- **base de connaissances** : 34 crates, 68 algorithmes, chacun classé (`quantum-vulnerable`,
+- **base de connaissances** : 35 crates, 71 algorithmes, chacun classé (`quantum-vulnerable`,
   `quantum-resistant`, `quantum-weakened`, `quantum-safe-symmetric`, `hybrid`,
   `classically-broken`) ;
 - **N1, manifeste** : lit `Cargo.toml` (features par défaut, dépendances optionnelles,
@@ -87,16 +87,17 @@ Ce que le détecteur sait déjà faire :
   directement, comme `md5::Md5::new()`) et relie les symboles aux algorithmes, avec fichier
   et ligne. Comme le compilateur, il ne lit que le code d'une installation par défaut
   (modules atteints depuis `src/lib.rs`, code de test et features optionnelles `#[cfg(…)]`
-  exclus) et résout les chemins à travers les imports et les réexports de la crate
-  (`use crate::backend::signature;` quand `backend` réexporte `ring`) ;
+  exclus, `include!("…")` suivi) et résout les chemins à travers les imports et les
+  réexports de la crate (`use crate::backend::signature;` quand `backend` réexporte
+  `ring`) ;
 - **CBOM** : assemble les détections en un document CycloneDX 1.7 valide et reproductible
   (même code analysé, même document, octet pour octet) ;
 - **CLI** : `pqcobs scan <dossier>` écrit le CBOM d'une crate ;
 - **mesure de la précision** : sur un corpus de crates étiquetées à la main, avec les chiffres
   publiés dans [`detector/tests/corpus/RESULTS.md`](detector/tests/corpus/RESULTS.md).
 
-Mesure actuelle sur le corpus (15 crates) : précision 0,36 et rappel 0,95 pour N1,
-précision 0,96 et rappel 0,83 pour N2. Reste à faire en phase 1 : l'agrandissement du corpus.
+Mesure actuelle sur le corpus (20 crates) : précision 0,41 et rappel 0,97 pour N1,
+précision 0,96 et rappel 0,77 pour N2. Reste à faire en phase 1 : l'agrandissement du corpus.
 Les algorithmes recodés à la main, sans bibliothèque, échappent par nature à N1 et N2.
 
 ## Composants

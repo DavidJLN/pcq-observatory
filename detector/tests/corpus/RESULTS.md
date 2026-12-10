@@ -16,11 +16,11 @@ absente de la base qui recode un algorithme à la main n'est pas vue.
 
 | Catégorie | Crates | Sans FP | VP | FP | FN | Précision | Rappel |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| crypto-library | 2 | 0 | 7 | 8 | 0 | 0.47 | 1.00 |
-| crypto-user | 7 | 1 | 47 | 56 | 3 | 0.46 | 0.94 |
-| false-positive-trap | 3 | 2 | 1 | 35 | 0 | 0.03 | 1.00 |
-| no-crypto | 3 | 3 | 0 | 0 | 0 | — | — |
-| **total** | 15 | 6 | 55 | 99 | 3 | 0.36 | 0.95 |
+| crypto-library | 4 | 1 | 11 | 9 | 0 | 0.55 | 1.00 |
+| crypto-user | 8 | 1 | 71 | 75 | 3 | 0.49 | 0.96 |
+| false-positive-trap | 4 | 3 | 1 | 35 | 0 | 0.03 | 1.00 |
+| no-crypto | 4 | 4 | 0 | 0 | 0 | — | — |
+| **total** | 20 | 9 | 83 | 119 | 3 | 0.41 | 0.97 |
 
 ## N2 — code source
 
@@ -35,8 +35,8 @@ négatifs) ; un symbole ambigu de la base désigne plusieurs algorithmes (faux p
 
 | Catégorie | Crates | Sans FP | VP | FP | FN | Précision | Rappel |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| crypto-library | 2 | 2 | 3 | 0 | 4 | 1.00 | 0.43 |
-| crypto-user | 7 | 5 | 44 | 2 | 6 | 0.96 | 0.88 |
-| false-positive-trap | 3 | 3 | 1 | 0 | 0 | 1.00 | 1.00 |
-| no-crypto | 3 | 3 | 0 | 0 | 0 | — | — |
-| **total** | 15 | 13 | 48 | 2 | 10 | 0.96 | 0.83 |
+| crypto-library | 4 | 4 | 5 | 0 | 6 | 1.00 | 0.45 |
+| crypto-user | 8 | 5 | 60 | 3 | 14 | 0.95 | 0.81 |
+| false-positive-trap | 4 | 4 | 1 | 0 | 0 | 1.00 | 1.00 |
+| no-crypto | 4 | 4 | 0 | 0 | 0 | — | — |
+| **total** | 20 | 17 | 66 | 3 | 20 | 0.96 | 0.77 |

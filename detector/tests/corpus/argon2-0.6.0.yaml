@@ -1,0 +1,14 @@
+crate: argon2
+version: 0.6.0
+checksum: 134c52ddac6d63c576bef8168db10c83c49c26444ecbc68060fef078925a901c
+category: crypto-library
+labeled_on: 2026-12-10
+used:
+  - algorithm: argon2
+    evidence: "src/lib.rs:205 — pub struct Argon2, implémentation d'Argon2 (RFC 9106)"
+  - algorithm: blake2b
+    evidence: "src/blake2b_long.rs:6 — blake2::Blake2b512, fonction H' d'Argon2"
+notes: >
+  Implémente Argon2d, Argon2i et Argon2id. BLAKE2b, fourni par la crate blake2, sert à la
+  fonction de hachage interne H' (RFC 9106, section 3.3). Features par défaut : alloc,
+  getrandom, password-hash (format PHC des mots de passe hachés).

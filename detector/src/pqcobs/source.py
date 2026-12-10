@@ -109,6 +109,8 @@ class _FileScan:
     # « réexport ») : noms importés → chemin, et cibles des jokers (`use ring::*;` → `ring`).
     imported: dict[Scope, dict[str, str]]
     globs: dict[Scope, list[str]]
+    # Fichiers insérés par `include!("…")` au niveau du module, relatifs au fichier analysé.
+    includes: list[str]
 
 
 _PATH_NODES = {"scoped_identifier", "scoped_type_identifier"}
@@ -123,11 +125,16 @@ def _scan(source: bytes, features: Set[str]) -> _FileScan:
     path_nodes: list[tuple[Node, Scope]] = []
     raw_imported: dict[Scope, dict[str, str]] = {}  # nom introduit par un `use` → chemin
     declared: dict[Scope, set[str]] = {}  # modules déclarés (`mod x;`, `mod x { … }`)
+    includes: list[str] = []
     for node in _find_active(
-        tree.root_node, {"use_declaration", "mod_item", *_PATH_NODES}, features
+        tree.root_node, {"use_declaration", "mod_item", "macro_invocation", *_PATH_NODES}, features
     ):
         scope = _scope(node)
-        if node.type == "use_declaration":
+        if node.type == "macro_invocation":
+            included = _included_file(node)
+            if included is not None:
+                includes.append(included)
+        elif node.type == "use_declaration":
             argument = node.child_by_field_name("argument")
             if argument is not None:
                 raw_uses += [(use, scope) for use in _expand(argument, prefix="")]
@@ -178,7 +185,36 @@ def _scan(source: bytes, features: Set[str]) -> _FileScan:
         origin = imported.get(scope, {}).get(root)
         path = _join(origin, rest) if origin is not None else local(path, scope)
         code_paths.append((UsePath(path, _line(node)), origin, scope))
-    return _FileScan(uses, code_paths, modules, imported, globs)
+    return _FileScan(uses, code_paths, modules, imported, globs, includes)
+
+
+def _included_file(node: Node) -> str | None:
+    """Le fichier qu'insère `include!("chemin")` au niveau d'un module, sinon `None`.
+
+    `include!` colle le texte d'un fichier à sa place, à la compilation. On ne suit que la
+    forme simple, une chaîne littérale, et seulement là où elle insère des éléments (en tête
+    de fichier ou dans un module en ligne) : `include!(concat!(env!("OUT_DIR"), …))` désigne
+    du code généré à la compilation, absent de l'archive de la crate.
+    """
+    macro = node.child_by_field_name("macro")
+    statement = node.parent
+    if (
+        macro is None
+        or _text(macro) != "include"
+        or statement is None
+        or statement.type != "expression_statement"
+        or statement.parent is None
+        or statement.parent.type not in {"source_file", "declaration_list"}
+    ):
+        return None
+    arguments = [child for child in node.named_children if child.type == "token_tree"]
+    if len(arguments) != 1:
+        return None
+    literals = arguments[0].named_children
+    if len(literals) != 1 or literals[0].type != "string_literal":
+        return None
+    content = [c for c in literals[0].named_children if c.type == "string_content"]
+    return _text(content[0]) if len(content) == 1 else None
 
 
 def _scope(node: Node) -> Scope:
@@ -459,9 +495,10 @@ def detect_from_source(root: Path, kb: KnowledgeBase) -> list[Detection]:
 
     On procède comme le compilateur, en deux passes :
     1. on part des fichiers racines (`_crate_roots`) et on suit les déclarations `mod x;`
-       actives avec les features par défaut, en notant le chemin de module de chaque fichier
-       (`crate::ring_like`) et ce qu'il importe. Un fichier qu'aucun module actif ne déclare
-       n'est pas lu : code de test, exemples, modules réservés à une feature optionnelle ;
+       et les `include!("…")` actifs avec les features par défaut, en notant le chemin de
+       module de chaque fichier (`crate::ring_like`) et ce qu'il importe. Un fichier
+       qu'aucun module actif ne déclare n'est pas lu : code de test, exemples, modules
+       réservés à une feature optionnelle ;
     2. on rend chaque chemin absolu, on le résout à travers les réexports de la crate
        (`crate::ring_like::signature::…` → `ring::signature::…`), puis on cherche ses symboles.
 
@@ -517,22 +554,27 @@ def _module_tree(
     `seen` est partagé entre les racines : un fichier n'est lu qu'une fois.
     """
     files = []
-    to_visit = [(crate_root, "crate")]
+    # (fichier à lire, son module, fichier « hôte ») : l'hôte situe les `mod x;` du fichier.
+    # C'est le fichier lui-même, sauf pour un texte inséré par `include!`, qui se comporte
+    # comme s'il était écrit dans le fichier qui l'inclut.
+    to_visit = [(crate_root, "crate", crate_root)]
     while to_visit:
-        file, module = to_visit.pop()
+        file, module, host = to_visit.pop()
         file = file.resolve()
         # Déjà lu (un `#[path]` peut boucler), ou hors de la crate (`#[path = "../…"]`).
-        if file in seen or not file.is_relative_to(root):
+        if file in seen or not file.is_relative_to(root) or not file.is_file():
             continue
         seen.add(file)
 
         scan = _scan(file.read_bytes(), features)
         files.append((file, module, scan))
 
-        owns_directory = file in roots or file.name == "mod.rs"
+        host = host.resolve()
+        owns_directory = host in roots or host.name == "mod.rs"
         for declaration in scan.modules:
             child = "::".join([module, *declaration.inline, declaration.name])
-            to_visit += [(f, child) for f in _module_files(file, owns_directory, declaration)]
+            to_visit += [(f, child, f) for f in _module_files(host, owns_directory, declaration)]
+        to_visit += [(file.parent / included, module, host) for included in scan.includes]
     return files
 
 

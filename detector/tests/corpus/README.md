@@ -89,6 +89,11 @@ Ces règles définissent ce que « utiliser un algorithme » veut dire. Elles s'
 | Réexport local d'une crate (`pub(crate) use ring::*;`, `use aws_lc_rs as ring_like;`) | `rcgen`, `rustls` |
 | Modules en ligne avec leurs propres imports, fichiers partagés par `#[path]` | `rustls` |
 | Implémentation TLS : suites, groupes d'échange de clé, signatures, hybrides post-quantiques | `rustls` |
+| Implémentation SSH : chiffrements, échanges de clé (dont hybrides ML-KEM), MAC, types de clés | `russh` |
+| Code inséré par `include!("…")` sous un `#[cfg]` | `russh` |
+| Hachage, DH, échange hybride recodés à la main avec des crates génériques | `russh` |
+| Crate générique sur le hachage (`Hkdf<H>`) | `hkdf` |
+| Algorithmes derrière des features optionnelles (UUID v3 et v5) | `uuid` |
 | Utilisateur de RSA | `cloudfront_sign`, `rcgen`, `ironrdp-pdu` |
 | Dépendance renommée (`md5 = { package = "md-5" }`) | `ironrdp-pdu` |
 | Bibliothèque dont le nom diffère du paquet (`md-5` → `md5`) | `postgres-protocol`, `ironrdp-pdu` |
@@ -98,7 +103,17 @@ Ces règles définissent ce que « utiliser un algorithme » veut dire. Elles s'
 
 ## Cas pas encore couverts
 
-- **Implémentation SSH** (`russh`) : beaucoup d'algorithmes négociables.
+- **Code généré à la compilation** (`include!(concat!(env!("OUT_DIR"), …))`, sortie d'un
+  `build.rs`) : absent de l'archive de la crate, il échappe à N2.
+- **Macros procédurales et `macro_rules!`** qui produisent des chemins vers de la crypto.
+
+## Limites connues de N2 révélées par le corpus
+
+- **Crates absentes de la base** : `curve25519-dalek` (X25519 dans `russh`), `ssh-key`
+  (types de clés ML-DSA), `pkcs5` (PBKDF2 du chiffrement PKCS#8).
+- **Deux paquets, un même nom Rust** : la crate `md5` (utilisée par `russh`) et la
+  bibliothèque de `md-5` s'appellent toutes deux `md5` dans le code. La base ne connaît que
+  `md-5` ; les symboles de `md5` (`md5::Context`) n'y figurent pas.
 
 ## Vérifications en attente
 

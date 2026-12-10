@@ -1,0 +1,15 @@
+crate: hkdf
+version: 0.13.0
+checksum: 4aaa26c720c68b866f2c96ef5c1264b3e6f473fe5d4ce61cd44bbe913e553018
+category: crypto-library
+labeled_on: 2026-12-10
+used:
+  - algorithm: hkdf
+    evidence: "src/lib.rs:85 — pub struct GenericHkdf, implémentation d'HKDF (RFC 5869)"
+  - algorithm: hmac
+    evidence: "src/lib.rs:27 — pub type Hkdf<H> = GenericHkdf<Hmac<H>>"
+notes: >
+  Générique sur la fonction de hachage (`Hkdf<H>`) : le choix revient à l'appelant, et
+  hkdf ne dépend d'aucune crate de hachage hors de ses tests (sha1, sha2 en
+  dev-dependencies). Aucun hachage n'est donc étiqueté, pas même en `uncertain` : la
+  crate n'en nomme aucun.

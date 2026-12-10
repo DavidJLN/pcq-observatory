@@ -23,14 +23,14 @@ EXPECTED_CRATES = {
     # MAC / dérivation de clé
     "hmac", "hkdf", "pbkdf2", "argon2", "scrypt",
     # Boîtes à outils
-    "ring", "openssl", "aws-lc-rs", "rustls", "hpke",
+    "ring", "openssl", "aws-lc-rs", "rustls", "russh", "hpke",
     # Post-quantique
     "ml-kem", "ml-dsa", "slh-dsa", "pqcrypto-mlkem", "pqcrypto-mldsa", "oqs", "libcrux-ml-kem",
 }  # fmt: skip
 
 # `oqs` propose une quinzaine de schémas post-quantiques : en dépendre ne dit pas lequel.
 # `hpke` propose des KEM classiques, post-quantiques et hybrides : même chose.
-TOOLKITS = {"ring", "openssl", "aws-lc-rs", "rustls", "oqs", "hpke"}
+TOOLKITS = {"ring", "openssl", "aws-lc-rs", "rustls", "russh", "oqs", "hpke"}
 
 
 def test_packaged_knowledge_loads_without_argument() -> None:
@@ -77,6 +77,27 @@ def test_grover_rule_witnesses(algorithm_id: str, expected: Classification) -> N
     assert kb.algorithms[algorithm_id].classification is expected
 
 
+# Un hybride est défini par sa construction, donc par son standard : mêmes composantes ne veut
+# pas dire même algorithme. TLS concatène les secrets dans la négociation ; SSH les hache avec
+# la fonction nommée dans l'identifiant ; X-Wing est un KEM autonome.
+HYBRIDS_BY_CONSTRUCTION = [
+    ("x25519-mlkem768", "draft-ietf-tls-ecdhe-mlkem"),
+    ("mlkem768x25519-sha256", "draft-ietf-sshm-mlkem-hybrid-kex"),
+    ("mlkem768nistp256-sha256", "draft-ietf-sshm-mlkem-hybrid-kex"),
+    ("mlkem1024nistp384-sha384", "draft-ietf-sshm-mlkem-hybrid-kex"),
+    ("x-wing", "draft-connolly-cfrg-xwing-kem"),
+]
+
+
+@pytest.mark.parametrize(("algorithm_id", "standard"), HYBRIDS_BY_CONSTRUCTION)
+def test_hybrids_are_told_apart_by_their_standard(algorithm_id: str, standard: str) -> None:
+    kb = load_knowledge()
+
+    algorithm = kb.algorithms[algorithm_id]
+    assert algorithm.classification is Classification.HYBRID
+    assert algorithm.standard == standard
+
+
 def test_families_follow_cyclonedx_registry() -> None:
     # Règle : `family` prend la valeur du registre officiel quand elle existe.
     kb = load_knowledge()
@@ -106,9 +127,10 @@ def test_every_algorithm_is_used_by_a_crate() -> None:
 
 # Crates encore sans symboles, et pourquoi. Toute autre crate doit en avoir.
 CRATES_WITHOUT_SYMBOLS = {
-    # Protocole TLS : les algorithmes sont négociés à l'exécution, pas nommés dans le code
-    # de l'utilisateur. À reprendre avec une analyse dédiée.
+    # Protocoles TLS et SSH : les algorithmes sont négociés à l'exécution, pas nommés dans le
+    # code de l'utilisateur. À reprendre avec une analyse dédiée.
     "rustls",
+    "russh",
     # API très large (liaisons C) : à faire dans un second temps.
     "oqs",
     # Liaisons PQClean et implémentation libcrux : sources pas encore relevées.
@@ -167,6 +189,9 @@ SYMBOL_WITNESSES = [
     ("aws_lc_rs::aead::quic::AES_256", {"aes-256"}),
     ("aws_lc_rs::cipher::AES_256", {"aes-256"}),
     ("aws_lc_rs::cipher::AES_192", {"aes-192"}),
+    # russh : variante OpenSSH de ChaCha20-Poly1305
+    ("aws_lc_rs::aead::chacha20_poly1305_openssh::SealingKey", {"chacha20-poly1305"}),
+    ("ring::aead::chacha20_poly1305_openssh", {"chacha20-poly1305"}),
     # native-tls et autres utilisateurs d'openssl
     ("openssl::hash::MessageDigest::sha256", {"sha-256"}),
     ("openssl::hash::MessageDigest::sha3_256", {"sha3-256"}),
