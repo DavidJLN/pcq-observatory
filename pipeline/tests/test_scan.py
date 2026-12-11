@@ -15,7 +15,13 @@ from pqcobs.knowledge import load_knowledge
 
 from fakes import serve_crate, slow_analysis
 from pqcobs_pipeline.crates_io import CrateRelease
-from pqcobs_pipeline.scan import ScanTimeoutError, fingerprint, partition_key, scan_release
+from pqcobs_pipeline.scan import (
+    ScanTimeoutError,
+    fingerprint,
+    partition_key,
+    pending_releases,
+    scan_release,
+)
 
 
 def read_jsonl(path: Path) -> list[dict]:
@@ -145,3 +151,53 @@ def test_fingerprint_follows_code_and_knowledge_files(tmp_path: Path) -> None:
 
     (package / "knowledge" / "crates.yaml").write_text("- name: rsa\n- name: p256\n")
     assert fingerprint(package) != before
+
+
+# --- Incrémental : ce qui reste à scanner -----------------------------------------------------
+# Les fichiers de résultats font foi : le dossier d'une crate n'existe qu'une fois son scan
+# complet réussi (renommage final). Ce qui reste à faire ne dépend donc pas de l'historique de
+# Dagster, et se recalcule à l'identique sur une autre machine.
+
+
+def done(scans_dir: Path, detector: str, release: CrateRelease) -> None:
+    """Simule le résultat d'un scan réussi de `release` par `detector`."""
+    output = scans_dir / detector / partition_key(release)
+    output.mkdir(parents=True)
+    (output / "scan.json").write_text("{}")
+
+
+RING = CrateRelease("ring", "0.17.14", "a" * 64, 10)
+RING_NEXT = CrateRelease("ring", "0.17.15", "b" * 64, 10)
+SHA2 = CrateRelease("sha2", "0.11.3", "c" * 64, 9)
+
+
+def test_new_version_of_a_crate_is_pending(tmp_path: Path) -> None:
+    # Nouveau dump : ring est passé de 0.17.14 à 0.17.15, sha2 n'a pas bougé. Seule la
+    # nouvelle version reste à scanner.
+    done(tmp_path, "0.0.1-abc", RING)
+    done(tmp_path, "0.0.1-abc", SHA2)
+
+    assert pending_releases([RING_NEXT, SHA2], tmp_path, "0.0.1-abc") == [RING_NEXT]
+
+
+def test_new_detector_rescans_the_whole_population(tmp_path: Path) -> None:
+    # Un détecteur modifié (autre empreinte) écrit dans un autre dossier : tout est à refaire.
+    done(tmp_path, "0.0.1-abc", RING)
+    done(tmp_path, "0.0.1-abc", SHA2)
+
+    assert pending_releases([RING, SHA2], tmp_path, "0.0.1-def") == [RING, SHA2]
+
+
+def test_crate_out_of_the_population_is_not_pending(tmp_path: Path) -> None:
+    # Seule la population du dump compte : une crate sortie du top 2 000 n'est plus scannée,
+    # même par un nouveau détecteur. Ses anciens résultats restent sur le disque.
+    done(tmp_path, "0.0.1-abc", RING)
+
+    assert pending_releases([SHA2], tmp_path, "0.0.1-def") == [SHA2]
+
+
+def test_unfinished_output_is_pending(tmp_path: Path) -> None:
+    # Un dossier sans `scan.json` (écrit en dernier) n'est pas un scan réussi.
+    (tmp_path / "0.0.1-abc" / partition_key(RING)).mkdir(parents=True)
+
+    assert pending_releases([RING], tmp_path, "0.0.1-abc") == [RING]

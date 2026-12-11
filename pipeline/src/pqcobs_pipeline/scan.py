@@ -88,6 +88,28 @@ def detector_fingerprint() -> str:
     return f"{pqcobs.__version__}-{fingerprint(Path(pqcobs.__file__).parent)[:12]}"
 
 
+def pending_releases(
+    population: list[CrateRelease], scans_dir: Path, detector: str
+) -> list[CrateRelease]:
+    """Les crates de `population` sans scan réussi par `detector`, dans l'ordre de la population.
+
+    C'est la définition de l'incrémental : un nouveau dump ne fait scanner que les nouvelles
+    versions (et les nouvelles venues du top 2 000), un nouveau détecteur toute la population,
+    et une crate sortie de la population n'est plus scannée.
+
+    Les fichiers font foi, pas l'historique de Dagster : ni l'option « missing » de
+    l'interface (qui ignore le changement de détecteur), ni « stale » (qui marque tout comme
+    périmé dès que `population` est recalculée) ne donnent ce comportement.
+    `scan.json` est écrit avec les autres fichiers, dans un dossier renommé une fois le scan
+    réussi : sa présence suffit.
+    """
+    return [
+        release
+        for release in population
+        if not (scans_dir / detector / partition_key(release) / "scan.json").is_file()
+    ]
+
+
 def scan_release(
     release: CrateRelease,
     *,
