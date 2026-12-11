@@ -130,6 +130,15 @@ chiffres de [`RESULTS.md`](detector/tests/corpus/RESULTS.md).
 - **Protocoles négociés à l'exécution** : pour `rustls` et `russh`, les algorithmes sont
   choisis pendant la négociation, pas nommés dans le code ; N2 ne les voit pas. `oqs` et les
   crates PQClean/libcrux n'ont pas encore de symboles.
+- **Réexports par joker résolus de façon bornée** : N2 suit les réexports de la crate
+  (`pub use ring::*;`) pour retrouver la crate externe derrière un chemin local. En Rust, un
+  élément local (enum, struct) masque les jokers ; N2 ne connaît pas ces éléments et peut alors
+  appliquer un joker en boucle (`use crate::EitherOrBoth::*;` dans itertools : le chemin
+  s'allonge à chaque tour). Au premier passage sur crates.io, cela a fait tourner le scan
+  sans fin sur quelques crates (cexpr, itertools, rcgen…). La résolution est désormais bornée :
+  un chemin ne s'allonge pas de plus de 8 segments, et 1 000 chemins au plus sont visités.
+  Une résolution abandonnée laisse un chemin local qui ne désigne rien : au pire un faux
+  négatif, jamais un faux positif (aucun effet mesuré sur le corpus).
 - **Couverture de la base** : 37 crates. Des crates répandues manquent (`curve25519-dalek`,
   `ssh-key`, `pkcs5`, `md5`…) ; le scan de la phase 2 dira lesquelles ajouter en priorité.
 - **Petits échantillons** : les lots de première rencontre comptent 10 crates chacun, d'où
