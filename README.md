@@ -140,7 +140,9 @@ chiffres de [`RESULTS.md`](detector/tests/corpus/RESULTS.md).
   Une résolution abandonnée laisse un chemin local qui ne désigne rien : au pire un faux
   négatif, jamais un faux positif (aucun effet mesuré sur le corpus).
 - **Couverture de la base** : 37 crates. Des crates répandues manquent (`curve25519-dalek`,
-  `ssh-key`, `pkcs5`, `md5`…) ; le scan de la phase 2 dira lesquelles ajouter en priorité.
+  `ssh-key`, `pkcs5`, `md5`…). Dans le top 2 000, les plus utilisées sont `curve25519-dalek`,
+  `keccak` et `sha1-smol` (3 à 4 crates chacune ; voir le
+  [premier passage](pipeline/README.md#premier-passage-dump-du-2026-12-11)).
 - **Petits échantillons** : les lots de première rencontre comptent 10 crates chacun, d'où
   des intervalles de confiance larges (N2 : précision entre 0,25 et 0,84 sur le lot
   stratifié).
