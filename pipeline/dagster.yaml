@@ -1,0 +1,26 @@
+# Configuration de l'instance Dagster du pipeline (historique, file d'attente, démons).
+# À copier dans DAGSTER_HOME (data/dagster/) : voir « Lancer le pipeline » dans le README
+# général. Testée par pipeline/tests/test_instance.py.
+
+# Au plus 4 exécutions en parallèle (10 par défaut) : chaque partition est un processus
+# Python à part, et on reste courtois avec crates.io.
+concurrency:
+  runs:
+    max_concurrent_runs: 4
+
+# Surveillance des exécutions, par le démon que lance `dagster dev`. Elle nettoie les
+# exécutions dont le processus a disparu (redémarrage de la machine, processus tué), qui sinon
+# gardent leur place dans la file pour toujours. Le lanceur local ne sait pas vérifier qu'un
+# processus est vivant : ce sont les délais qui font le travail.
+run_monitoring:
+  enabled: true
+  # Une exécution « STARTED » depuis plus de 10 min est arrêtée et marquée en échec. Un scan
+  # normal dure quelques secondes ; le pire attendu (téléchargement d'une grosse crate, puis
+  # analyse coupée à 60 s par SCAN_TIMEOUT) reste loin en dessous.
+  max_runtime_seconds: 600
+  # Une exécution bloquée en « STARTING » ou en « CANCELING » depuis 3 min est marquée en
+  # échec ou annulée.
+  start_timeout_seconds: 180
+  cancel_timeout_seconds: 180
+  # Fréquence des vérifications.
+  poll_interval_seconds: 60

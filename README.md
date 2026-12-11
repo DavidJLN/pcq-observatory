@@ -203,6 +203,7 @@ est un graphe de trois *assets* Dagster :
 ```
 pipeline/
 ├── pyproject.toml          configuration du paquet ; [tool.dagster] pour `dagster dev`
+├── dagster.yaml            configuration de l'instance Dagster, à copier dans DAGSTER_HOME
 ├── src/pqcobs_pipeline/
 │   ├── crates_io.py        dump de crates.io : extraction, population, instantané daté
 │   ├── scan.py             scan d'une crate, empreinte du détecteur
@@ -280,13 +281,31 @@ Dagster garde l'historique des exécutions (quelles partitions sont faites, avec
 détecteur) dans le dossier désigné par la variable `DAGSTER_HOME` : on le place dans `data/`.
 Sans elle, Dagster utilise un dossier temporaire et oublie tout à l'arrêt.
 
+L'instance lit sa configuration dans `DAGSTER_HOME/dagster.yaml`. Ce dossier étant hors git,
+la configuration est versionnée dans `pipeline/dagster.yaml` et copiée au lancement (à refaire
+après chaque modification du fichier) :
+- au plus 4 exécutions en parallèle ;
+- surveillance des exécutions : une exécution dont le processus a disparu (machine redémarrée,
+  processus tué) est marquée en échec ou annulée après un délai, au lieu de bloquer la file.
+
 ```zsh
 export DAGSTER_HOME="$PWD/data/dagster"    # chemin absolu obligatoire
 mkdir -p "$DAGSTER_HOME"
+cp pipeline/dagster.yaml "$DAGSTER_HOME/"
 cd pipeline && dagster dev                 # interface sur http://localhost:3000
 ```
 
-Sous Windows (PowerShell) : `$env:DAGSTER_HOME = "$PWD\data\dagster"`.
+Sous Windows (PowerShell) :
+
+```powershell
+$env:DAGSTER_HOME = "$PWD\data\dagster"
+New-Item -ItemType Directory -Force $env:DAGSTER_HOME
+Copy-Item pipeline\dagster.yaml $env:DAGSTER_HOME
+cd pipeline; dagster dev
+```
+
+Chaque scan est en outre limité à 60 s d'analyse (`SCAN_TIMEOUT` dans `scan.py`) : au-delà,
+l'analyse est tuée et la partition échoue, visible et relançable.
 
 Dans l'interface : matérialiser `population` (télécharge le dump, ~2,5 Go), puis lancer
 `crate_scan` sur les partitions manquantes.

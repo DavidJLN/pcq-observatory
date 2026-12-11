@@ -113,6 +113,7 @@ ruff format detector           # formatage
 ruff format --check detector   # vérification du formatage, comme en CI
 pytest pipeline                # tests du pipeline (ruff s'utilise de même sur pipeline)
 export DAGSTER_HOME="$PWD/data/dagster" && mkdir -p "$DAGSTER_HOME"  # historique Dagster
+cp pipeline/dagster.yaml "$DAGSTER_HOME/"   # config versionnée de l'instance (concurrence, surveillance)
 (cd pipeline && dagster dev)   # interface Dagster locale sur http://localhost:3000
 ```
 
