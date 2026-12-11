@@ -26,6 +26,7 @@ from pqcobs_pipeline.crates_io import (
     POPULATION_COLUMNS,
     CrateRelease,
     extract_tables,
+    latest_population,
     read_population,
     write_population,
 )
@@ -174,3 +175,21 @@ def test_population_snapshot_is_one_line_per_crate_with_its_rank(tmp_path: Path)
             "recent_downloads": 40,
         },
     ]
+
+
+def test_latest_population_reads_back_the_most_recent_snapshot(tmp_path: Path) -> None:
+    # Ce que lit le sensor de scan : la population du dernier dump, relue depuis son
+    # instantané (les noms de fichier AAAA-MM-JJ se trient dans l'ordre chronologique).
+    old = [CrateRelease("alpha", "1.0.0", sha("a"), 50)]
+    new = [
+        CrateRelease("alpha", "1.1.0", sha("b"), 45),
+        CrateRelease("beta", "0.3.0", sha("c"), 40),
+    ]
+    write_population(old, tmp_path / "2026-12-04.jsonl", TIMESTAMP)
+    write_population(new, tmp_path / "2026-12-11.jsonl", TIMESTAMP)
+
+    assert latest_population(tmp_path) == new
+
+
+def test_latest_population_is_empty_before_the_first_dump(tmp_path: Path) -> None:
+    assert latest_population(tmp_path / "populations") == []

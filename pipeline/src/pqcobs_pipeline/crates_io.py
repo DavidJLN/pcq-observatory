@@ -192,6 +192,21 @@ def write_population(releases: Sequence[CrateRelease], path: Path, dump_timestam
     path.write_text("".join(lines), encoding="utf-8")
 
 
+def latest_population(snapshots: Path) -> list[CrateRelease]:
+    """La population du dernier dump, relue depuis son instantané (`[]` s'il n'y en a aucun).
+
+    Les instantanés s'appellent `AAAA-MM-JJ.jsonl` : l'ordre alphabétique est l'ordre
+    chronologique.
+    """
+    paths = sorted(snapshots.glob("*.jsonl"))
+    if not paths:
+        return []
+    return [
+        CrateRelease(row["crate"], row["version"], row["checksum"], row["recent_downloads"])
+        for row in map(json.loads, paths[-1].read_text(encoding="utf-8").splitlines())
+    ]
+
+
 def _rows(path: Path) -> Iterator[dict[str, str]]:
     """Les lignes d'un CSV extrait, une à la fois (les tables complètes ne tiennent pas toutes
     en mémoire sous forme de dictionnaires)."""
