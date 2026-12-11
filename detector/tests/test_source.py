@@ -350,6 +350,36 @@ def test_code_paths_skip_inactive_code() -> None:
     assert code_paths(code) == []
 
 
+def test_cfg_on_match_arm_and_struct_field() -> None:
+    # Le cas de ssh-key : `#[cfg(feature = "p256")]` sur un bras de `match`. Pour un bras
+    # (`match_arm`) ou un champ d'une expression de struct (`field_initializer`), tree-sitter
+    # range l'attribut *dans* l'élément, comme premier enfant, et non comme frère précédent.
+    # Le bras entier, corps compris, dépend de la condition.
+    code = """\
+        fn f(curve: Curve) -> Key {
+            match curve {
+                #[cfg(feature = "p256")]
+                Curve::P256 => { p256::SecretKey::generate_from_rng(rng); }
+                #[cfg(unix)]
+                Curve::Ed25519 => { ed25519_dalek::SigningKey::generate(rng); }
+                _ => unreachable!(),
+            }
+            Key { #[cfg(feature = "sha1")] legacy: sha1::Sha1::new(), modern: sha2::Sha256::new() }
+        }
+        """
+
+    # `unix` n'est pas une feature : la condition est indécidable, le bras est gardé, motif
+    # compris (`Curve::Ed25519`, chemin local sans effet sur la détection).
+    assert code_paths(code) == [
+        ("Curve::Ed25519", 6),
+        ("ed25519_dalek::SigningKey::generate", 6),
+        ("sha2::Sha256::new", 9),
+    ]
+    assert ("p256::SecretKey::generate_from_rng", 4) in [
+        (p.path, p.line) for p in extract_code_paths(dedent(code).encode(), {"p256"})
+    ]
+
+
 # --- Étape 2 : des chemins `use` aux algorithmes ---------------------------------------------
 # `detect_from_uses` cherche chaque chemin dans les `symbols` de la base de connaissances. Ces
 # tests utilisent une petite base fabriquée, pour montrer chaque règle isolément ; le contenu

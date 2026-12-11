@@ -54,7 +54,7 @@ négatifs) ; un symbole ambigu de la base désigne plusieurs algorithmes (faux p
 | Catégorie | Crates | Sans FP | VP | FP | FN | Précision (IC 95 %) | Rappel (IC 95 %) |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | crypto-library | 10 | 10 | 15 | 0 | 15 | 1.00 (0.80–1.00) | 0.50 (0.33–0.67) |
-| crypto-user | 11 | 7 | 64 | 6 | 14 | 0.91 (0.83–0.96) | 0.82 (0.72–0.89) |
+| crypto-user | 11 | 8 | 64 | 3 | 14 | 0.96 (0.88–0.98) | 0.82 (0.72–0.89) |
 | false-positive-trap | 15 | 15 | 1 | 0 | 0 | 1.00 (0.21–1.00) | 1.00 (0.21–1.00) |
 | no-crypto | 15 | 15 | 0 | 0 | 0 | — | — |
-| **total** | 51 | 47 | 80 | 6 | 29 | 0.93 (0.86–0.97) | 0.73 (0.64–0.81) |
+| **total** | 51 | 48 | 80 | 3 | 29 | 0.96 (0.90–0.99) | 0.73 (0.64–0.81) |

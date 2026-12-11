@@ -414,11 +414,19 @@ def _active_children(node: Node, features: Set[str]) -> list[Node]:
         elif child.type in _COMMENTS:
             continue  # un commentaire entre l'attribut et l'élément ne change rien
         else:
+            if child.type in _HOLDS_OWN_ATTRIBUTES:
+                pending += [c for c in child.children if c.type == "attribute_item"]
             if all(_attribute_allows(attribute, features) for attribute in pending):
                 active.append(child)
             pending = []
     return active
 
+
+# Éléments dont tree-sitter range les attributs extérieurs *dans* l'élément, comme enfants,
+# et non comme frères précédents : `#[cfg(…)] Motif => corps` (bras de `match`) et
+# `S { #[cfg(…)] champ: valeur }`. Sans ce cas, la condition ne retirerait que le motif ou le
+# nom du champ, et le corps serait lu comme s'il était compilé (faux positifs de ssh-key).
+_HOLDS_OWN_ATTRIBUTES = {"match_arm", "field_initializer"}
 
 _COMMENTS = {"line_comment", "block_comment"}
 _ATTRIBUTES_AND_COMMENTS = _COMMENTS | {"attribute_item"}
