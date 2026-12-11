@@ -41,7 +41,12 @@ from pqcobs_pipeline.crates_io import (
     read_population,
     write_population,
 )
-from pqcobs_pipeline.scan import detector_fingerprint, partition_key, scan_release
+from pqcobs_pipeline.scan import (
+    detector_fingerprint,
+    partition_key,
+    pending_releases,
+    scan_release,
+)
 
 # pipeline/src/pqcobs_pipeline/ → src/ → pipeline/ → racine du dépôt. Le dossier `data/` est
 # ignoré par git (données téléchargées ou produites).
@@ -120,6 +125,8 @@ def population(
     """Les crates à scanner : les plus téléchargées ces 90 jours, à leur version par défaut.
 
     Écrit l'instantané daté de la population et enregistre une partition de scan par crate.
+    Ses métadonnées disent combien de crates restent à scanner avec le détecteur courant
+    (`pending`).
     """
     releases = read_population(Path(crates_io_dump.tables), POPULATION_SIZE)
     day = crates_io_dump.timestamp[:10]  # AAAA-MM-JJ
@@ -133,11 +140,20 @@ def population(
     new = [key for key in map(partition_key, releases) if key not in known]
     context.instance.add_dynamic_partitions(crate_releases.name, new)
 
+    # Ce qui reste à scanner avec le détecteur courant : nouvelles versions et nouvelles
+    # venues après un dump, toute la population après un changement de détecteur.
+    pending = pending_releases(releases, data_directory.root / "scans", DETECTOR)
+
     return Output(
         releases,
         metadata={
             "crates": len(releases),
             "new_partitions": len(new),
+            "detector": DETECTOR,
+            "pending": len(pending),
+            "first_pending": MetadataValue.md(
+                "\n".join(f"- {partition_key(r)}" for r in pending[:20]) or "—"
+            ),
             "first": MetadataValue.md(
                 "\n".join(f"- {r.name} {r.version} ({r.recent_downloads})" for r in releases[:10])
             ),

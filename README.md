@@ -320,8 +320,12 @@ l'analyse est tuée et la partition échoue, visible et relançable. Une erreur 
 (téléchargement, checksum, archive) est relancée deux fois, à 30 s d'intervalle : elle peut
 venir d'un transfert raté.
 
-Dans l'interface : matérialiser `population` (télécharge le dump, ~2,5 Go), puis lancer
-`crate_scan` sur les partitions manquantes.
+Dans l'interface : matérialiser `population` (télécharge le dump, ~2,5 Go). Ses métadonnées
+donnent le nombre de crates qui restent à scanner avec le détecteur courant (`pending`) : les
+nouvelles versions après un nouveau dump, toute la population après une modification du
+détecteur. Lancer ensuite `crate_scan` sur ces partitions : l'option « missing » de
+l'interface suffit après un nouveau dump, mais pas après une modification du détecteur (les
+partitions déjà faites ne sont pas « manquantes ») ; il faut alors les relancer toutes.
 
 ## Lexique
 

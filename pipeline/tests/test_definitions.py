@@ -166,3 +166,35 @@ def test_analysis_timeout_is_not_retried(tmp_path: Path, monkeypatch: pytest.Mon
 
     assert not scan_partition(tmp_path, monkeypatch, attempts, [too_long])
     assert len(attempts) == 1
+
+
+# --- Incrémental, visible dans l'interface ----------------------------------------------------
+
+
+def test_population_reports_what_remains_to_scan(tmp_path: Path) -> None:
+    # Chaque calcul de la population annonce combien de crates restent à scanner avec le
+    # détecteur courant : c'est le chiffre à regarder après un nouveau dump.
+    release = serve_crate(tmp_path / "server")
+    single_crate_dump(tmp_path / "db-dump.tar.gz", release)
+    instance = DagsterInstance.ephemeral()
+
+    def pending_after_population() -> int:
+        result = materialize(
+            ASSETS,
+            selection=[crates_io_dump, population],
+            instance=instance,
+            resources=resources(tmp_path),
+        )
+        (materialization,) = result.asset_materializations_for_node("population")
+        return materialization.metadata["pending"].value
+
+    assert pending_after_population() == 1
+
+    materialize(
+        ASSETS,
+        selection=[crate_scan],
+        partition_key="demo@1.0.0",
+        instance=instance,
+        resources=resources(tmp_path),
+    )
+    assert pending_after_population() == 0
