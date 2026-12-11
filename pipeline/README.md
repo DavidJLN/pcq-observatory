@@ -5,6 +5,10 @@ Orchestration Dagster du scan de crates.io : téléchargement du dump quotidien,
 **incrémental** : le scan est partitionné par crate (`nom@version`), et une partition n'est
 refaite que si la version de la crate ou le détecteur (code ou base de connaissances) change.
 
+Il tourne seul tant que `dagster dev` tourne : la population est recalculée chaque lundi, et
+un sensor lance le scan de ce qui reste à faire, avec des garde-fous (file bornée, pas de
+doublon, pause en cas d'échecs répétés).
+
 Arborescence, fichiers produits et lancement : voir le [README général](../README.md)
 (sections « Organisation du dépôt » et « Lancer le pipeline »).
 

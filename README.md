@@ -2,8 +2,9 @@
 
 > Observatoire de la préparation post-quantique de l'écosystème open source.
 
-**Statut : en construction. Le détecteur (phase 1) est terminé ; prochaine étape, le pipeline
-de scan de crates.io (phase 2).**
+**Statut : en construction. Le détecteur (phase 1) est terminé ; le pipeline de scan de
+crates.io (phase 2) tourne sur les 2 000 crates les plus téléchargées et est en cours de
+finalisation.**
 
 La migration vers la cryptographie post-quantique commence par un **inventaire** : savoir quels
 algorithmes sont utilisés, où, et lesquels seront cassés par un ordinateur quantique (RSA, ECDSA,
@@ -44,6 +45,41 @@ Les autorités (NIST, ANSSI en France, Union européenne) fixent des calendriers
 l'horizon 2030-2035 et recommandent souvent, pendant la transition, des schémas **hybrides**
 qui combinent un algorithme classique et un algorithme post-quantique (X25519MLKEM768 dans
 TLS, par exemple).
+
+### Pourquoi c'est un enjeu de cybersécurité dès aujourd'hui
+
+*État des lieux à décembre 2026 : les calendriers évoluent, se reporter aux textes cités.*
+
+- **Le calcul de Mosca.** Si des données doivent rester confidentielles pendant *x* années,
+  et qu'une migration prend *y* années, alors il est déjà trop tard dès que *x + y* dépasse le
+  délai *z* avant l'arrivée d'un ordinateur quantique capable de casser RSA et les courbes
+  elliptiques. Personne ne connaît *z* ; mais *y* se compte en années pour une grande
+  organisation, et *x* dépasse dix ans pour des données de santé, de défense ou de propriété
+  intellectuelle. Le *harvest now, decrypt later* rend la question actuelle, pas future.
+- **Les signatures ont aussi une longue durée de vie.** Une clé qui signe des micrologiciels,
+  des mises à jour ou des certificats racines est souvent en service pendant des années.
+  Une signature falsifiable demain, c'est une mise à jour malveillante acceptée comme
+  authentique : la migration des signatures demande donc, elle aussi, d'être anticipée.
+- **Les autorités ont fixé des échéances.** Aux États-Unis, la NSA (CNSA 2.0) et le NIST
+  (projet NIST IR 8547) prévoient de déprécier RSA et les courbes elliptiques vers 2030, puis
+  de les interdire vers 2035 pour les systèmes fédéraux ; les agences fédérales doivent déjà
+  inventorier leur cryptographie chaque année (mémorandum OMB M-23-02). L'Union européenne a
+  adopté en 2025 une feuille de route coordonnée : premiers pas d'ici fin 2026, systèmes à haut
+  risque migrés d'ici 2030, le plus possible d'ici 2035. En France, l'ANSSI recommande une
+  transition progressive, avec des schémas hybrides.
+- **La cryptographie se cache dans la chaîne d'approvisionnement logicielle.** Une
+  application moderne embarque des centaines de dépendances open source, et c'est souvent l'une
+  d'elles, parfois indirecte, qui chiffre ou signe. Les obligations de transparence se
+  renforcent : le *Cyber Resilience Act* européen impose aux fabricants de produits numériques
+  de documenter leurs composants (SBOM). Un inventaire de la cryptographie open source est le
+  prolongement naturel de cet effort.
+- **Il faut devenir crypto-agile.** La première migration ne sera pas la dernière : de
+  nouveaux standards arrivent (HQC), d'autres seront peut-être affaiblis. Savoir à tout moment
+  quel algorithme est utilisé, et où, est la condition pour pouvoir en changer vite.
+- **Le risque classique n'a pas disparu.** MD5 et SHA-1 sont cassés depuis longtemps, sans
+  ordinateur quantique, et circulent encore. L'inventaire les fait apparaître aussi : la
+  classe `classically-broken` prime sur toutes les autres, car c'est le risque le plus
+  immédiat.
 
 ### Le problème : on ne migre que ce qu'on connaît
 
@@ -211,14 +247,19 @@ est un graphe de trois *assets* Dagster :
    vérifiées, analyse N1 + N2, fichiers de résultats. Chaque partition n'est faite qu'une fois
    par version du détecteur (traitement incrémental).
 
+Deux automatismes le font tourner seul : un *schedule* recalcule le dump et la population
+chaque lundi, et un *sensor* lance le scan des crates qui n'en ont pas encore avec le
+détecteur courant (voir « Lancer le pipeline »).
+
 ```
 pipeline/
 ├── pyproject.toml          configuration du paquet ; [tool.dagster] pour `dagster dev`
 ├── dagster.yaml            configuration de l'instance Dagster, à copier dans DAGSTER_HOME
 ├── src/pqcobs_pipeline/
 │   ├── crates_io.py        dump de crates.io : extraction, population, instantané daté
-│   ├── scan.py             scan d'une crate, empreinte du détecteur
-│   └── definitions.py      assets, ressources et partitions Dagster (point d'entrée)
+│   ├── scan.py             scan d'une crate, empreinte du détecteur, crates restant à scanner
+│   ├── automation.py       décision du sensor : quels scans lancer, garde-fous
+│   └── definitions.py      assets, jobs, schedule, sensor et ressources (point d'entrée)
 └── tests/
     └── support/fakes.py    faux crates.io (mini-dump, archives .crate) servis en file://
 ```
@@ -320,12 +361,28 @@ l'analyse est tuée et la partition échoue, visible et relançable. Une erreur 
 (téléchargement, checksum, archive) est relancée deux fois, à 30 s d'intervalle : elle peut
 venir d'un transfert raté.
 
-Dans l'interface : matérialiser `population` (télécharge le dump, ~2,5 Go). Ses métadonnées
-donnent le nombre de crates qui restent à scanner avec le détecteur courant (`pending`) : les
-nouvelles versions après un nouveau dump, toute la population après une modification du
-détecteur. Lancer ensuite `crate_scan` sur ces partitions : l'option « missing » de
-l'interface suffit après un nouveau dump, mais pas après une modification du détecteur (les
-partitions déjà faites ne sont pas « manquantes ») ; il faut alors les relancer toutes.
+### Ce qui tourne tout seul
+
+Tant que `dagster dev` tourne, deux automatismes (onglet *Automation*, actifs d'office) :
+
+- **`weekly_refresh`** (schedule) : chaque lundi à 04 h, heure de Paris, télécharge le dump
+  (~2,5 Go) et recalcule la population. Ses métadonnées donnent le nombre de crates qui
+  restent à scanner avec le détecteur courant (`pending`).
+- **`scan_sensor`** (sensor) : chaque minute, lance le scan des crates de la dernière
+  population qui n'ont pas de résultat avec le détecteur courant. C'est l'incrémental : après
+  un nouveau dump, les nouvelles versions ; après une modification du détecteur, toute la
+  population. Les résultats sur disque font foi, pas l'historique de Dagster.
+
+Garde-fous du sensor (`automation.py`) :
+- **pas de doublon** : une crate déjà demandée pour le détecteur courant n'est pas redemandée,
+  même en échec ; un échec se relance à la main, depuis la page de la partition ;
+- **file bornée** : au plus 100 scans en attente ou en cours ;
+- **disjoncteur** : à partir de 10 échecs sur les 20 derniers scans, le sensor se met en pause
+  et l'affiche (crates.io en panne, détecteur cassé…). Il repart quand les partitions en échec
+  ont été relancées à la main avec succès.
+
+Le premier lancement n'attend pas le lundi : matérialiser `population` dans l'interface
+(*Materialize*), et le sensor prend le relais.
 
 ## Lexique
 
@@ -398,6 +455,9 @@ partitions déjà faites ne sont pas « manquantes ») ; il faut alors les relan
 | **Orchestrateur** | Outil qui enchaîne les étapes d'un pipeline de données dans le bon ordre, les planifie, relance ce qui a échoué et garde l'historique des exécutions. |
 | **Partition** | Dans Dagster, une tranche d'un asset suivie séparément : ici, le scan d'une crate (`ring@0.17.14`). On peut lancer, relancer ou rattraper chaque partition seule. |
 | **Ressource** | Dans Dagster, un objet fourni aux assets (URL d'un service, dossier de stockage) : on la remplace dans les tests sans toucher aux assets. |
+| **Run key** | Clé attachée par un sensor à une exécution demandée : Dagster ne lance jamais deux fois une demande de même clé. |
+| **Schedule** | Dans Dagster, déclenchement d'un *job* (ensemble d'assets à produire) à heure fixe, décrit par une expression cron (`0 4 * * 1` : le lundi à 04 h). |
+| **Sensor** | Dans Dagster, fonction appelée à intervalle régulier qui regarde l'état du monde (fichiers, exécutions passées) et décide quelles exécutions demander. |
 
 ## Licence
 
