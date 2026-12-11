@@ -1,0 +1,46 @@
+# Configuration du paquet Python `pqcobs-pipeline` : l'orchestration du scan de crates.io.
+#
+# Paquet séparé du détecteur (`pqcobs`) : le détecteur reste léger et publiable seul sur PyPI,
+# sans tirer Dagster et ses nombreuses dépendances. Le pipeline, lui, dépend du détecteur.
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "pqcobs-pipeline"
+version = "0.0.1"
+description = "Scan incrémental de crates.io avec le détecteur pqcobs, orchestré par Dagster."
+requires-python = ">=3.12"
+# `pqcobs` n'est pas encore sur PyPI : on l'installe depuis le dépôt, dans la même commande
+# (`pip install -e ./detector -e "./pipeline[dev]"`), et pip le trouve sous ce nom.
+dependencies = [
+    "pqcobs",
+    # Orchestrateur. Il raisonne en « assets » (les données produites) plutôt qu'en tâches :
+    # il sait ce qui a été produit, quand, à partir de quoi, et ce qu'il faut refaire.
+    "dagster>=1.13,<1.14",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "ruff>=0.6",
+    # Interface web locale (`dagster dev`) : graphe des assets, exécutions, journaux.
+    "dagster-webserver>=1.13,<1.14",
+]
+
+# Indique à `dagster dev` (lancé depuis pipeline/) où trouver les définitions du projet.
+[tool.dagster]
+module_name = "pqcobs_pipeline.definitions"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src"]
+
+[tool.ruff.lint]
+# Mêmes règles que le détecteur.
+select = ["E", "F", "I", "UP", "B"]

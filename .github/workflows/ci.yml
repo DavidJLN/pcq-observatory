@@ -1,4 +1,5 @@
-# Intégration continue : à chaque push ou pull request, on vérifie lint + tests du détecteur.
+# Intégration continue : à chaque push ou pull request, on vérifie lint + tests du détecteur
+# et du pipeline.
 name: CI
 
 on:
@@ -24,3 +25,22 @@ jobs:
       # et vérifie que les chiffres publiés dans detector/tests/corpus/RESULTS.md sont à jour.
       - name: Mesure sur le corpus
         run: pytest detector -m corpus
+
+  pipeline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # Le détecteur n'est pas sur PyPI : on l'installe depuis le dépôt, dans la même commande.
+      - name: Installation
+        run: pip install -e ./detector -e "./pipeline[dev]"
+      - name: Lint
+        run: ruff check pipeline && ruff format --check pipeline
+      - name: Tests
+        run: pytest pipeline
+      # Vérifie que Dagster charge les définitions, comme le ferait `dagster dev`.
+      - name: Validation Dagster
+        working-directory: pipeline
+        run: dagster definitions validate

@@ -88,6 +88,7 @@ brew install python@3.12                 # une seule fois
 python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -e "./detector[dev]"
+pip install -e ./detector -e "./pipeline[dev]"   # pipeline (phase 2) : Dagster
 ```
 
 ### Windows (PowerShell)
@@ -96,6 +97,7 @@ pip install -e "./detector[dev]"
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -e "./detector[dev]"
+pip install -e ./detector -e "./pipeline[dev]"   # pipeline (phase 2) : Dagster
 ```
 
 ### Commandes courantes (venv activé, depuis la racine du dépôt)
@@ -109,11 +111,14 @@ python detector/tests/support/measure.py --first-contact random-AAAA-MM-JJ  # fi
 ruff check detector            # lint
 ruff format detector           # formatage
 ruff format --check detector   # vérification du formatage, comme en CI
+pytest pipeline                # tests du pipeline (ruff s'utilise de même sur pipeline)
+(cd pipeline && dagster dev)   # interface Dagster locale sur http://localhost:3000
 ```
 
 ## Conventions
 
-- Layout `src/`, build `hatchling`, configuration dans `detector/pyproject.toml`.
+- Layout `src/`, build `hatchling`, configuration dans `detector/pyproject.toml` et
+  `pipeline/pyproject.toml` (paquet séparé `pqcobs_pipeline`, qui dépend de `pqcobs`).
 - Typage : annotations de type partout, `dataclasses` pour les modèles.
 - Lecture de TOML via `tomllib` (bibliothèque standard), YAML via `PyYAML`.
 - Dépendances ajoutées seulement quand une phase en a besoin (pas d'installation anticipée).
