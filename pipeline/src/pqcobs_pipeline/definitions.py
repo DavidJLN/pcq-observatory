@@ -19,6 +19,9 @@ from pathlib import Path
 from dagster import (
     AssetExecutionContext,
     ConfigurableResource,
+    DagsterRunStatus,
+    DefaultScheduleStatus,
+    DefaultSensorStatus,
     Definitions,
     DynamicPartitionsDefinition,
     Failure,
@@ -26,11 +29,20 @@ from dagster import (
     MetadataValue,
     Output,
     RetryRequested,
+    RunRequest,
+    RunsFilter,
+    ScheduleDefinition,
+    SensorEvaluationContext,
+    SensorResult,
+    SkipReason,
     asset,
+    define_asset_job,
+    sensor,
 )
 from pqcobs.fetch import CRATES_IO, SourceError
 from pqcobs.knowledge import KnowledgeBase, load_knowledge
 
+from pqcobs_pipeline.automation import plan_scans
 from pqcobs_pipeline.crates_io import (
     DUMP_URL,
     POPULATION_COLUMNS,
@@ -38,6 +50,7 @@ from pqcobs_pipeline.crates_io import (
     CrateRelease,
     download,
     extract_tables,
+    latest_population,
     read_population,
     write_population,
 )
@@ -215,8 +228,92 @@ def crate_scan(
     )
 
 
+# --- Automatisation --------------------------------------------------------------------------
+# Un *job* est un ensemble d'assets à produire ensemble ; un *schedule* le lance à heure fixe ;
+# un *sensor* est une fonction que le démon de `dagster dev` appelle à intervalle régulier et
+# qui décide, d'après l'état du monde, quelles exécutions demander. Tous deux ne tournent que
+# si `dagster dev` tourne.
+
+# Le dump et la population, recalculés ensemble.
+refresh_population_job = define_asset_job(
+    "refresh_population", selection=[crates_io_dump, population]
+)
+
+# Le scan d'une partition (une exécution par crate, comme depuis l'interface). Le job hérite
+# du partitionnement de l'asset `crate_scan`.
+crate_scan_job = define_asset_job("crate_scan_job", selection=[crate_scan])
+
+# Chaque lundi à 04 h, heure de Paris (le dump quotidien sort vers 03 h) : la population suit
+# l'écosystème semaine après semaine, pour ~2,5 Go téléchargés.
+weekly_refresh = ScheduleDefinition(
+    name="weekly_refresh",
+    job=refresh_population_job,
+    cron_schedule="0 4 * * 1",
+    execution_timezone="Europe/Paris",
+    default_status=DefaultScheduleStatus.RUNNING,
+)
+
+# Étiquette posée sur chaque scan demandé par le sensor : l'empreinte du détecteur. Elle permet
+# de retrouver ce qui a déjà été demandé pour ce détecteur.
+DETECTOR_TAG = "pqcobs/detector"
+
+_FINISHED = {DagsterRunStatus.SUCCESS, DagsterRunStatus.FAILURE, DagsterRunStatus.CANCELED}
+
+
+@sensor(
+    job=crate_scan_job,
+    minimum_interval_seconds=60,
+    default_status=DefaultSensorStatus.RUNNING,
+)
+def scan_sensor(
+    context: SensorEvaluationContext, data_directory: DataDirectory
+) -> SensorResult | SkipReason:
+    """Lance le scan des crates du dernier dump qui n'en ont pas avec le détecteur courant.
+
+    C'est l'incrémental en marche : après le rafraîchissement hebdomadaire, les nouvelles
+    versions ; après une modification du détecteur, toute la population. La décision et ses
+    garde-fous sont dans `automation.plan_scans`.
+    """
+    root = data_directory.root
+    pending = [
+        partition_key(r)
+        for r in pending_releases(latest_population(root / "populations"), root / "scans", DETECTOR)
+    ]
+    # Les exécutions déjà demandées pour ce détecteur, de la plus récente à la plus ancienne.
+    runs = context.instance.get_runs(
+        RunsFilter(job_name=crate_scan_job.name, tags={DETECTOR_TAG: DETECTOR})
+    )
+    waiting = set(pending)
+    plan = plan_scans(
+        pending,
+        requested={run.tags["dagster/partition"] for run in runs},
+        in_flight=sum(run.status not in _FINISHED for run in runs),
+        # Un échec ne compte plus si la partition a fini par être scannée (relancée à la main
+        # depuis l'interface, par exemple) : c'est ainsi que le disjoncteur se réarme.
+        recent_outcomes=[
+            run.status == DagsterRunStatus.SUCCESS or run.tags["dagster/partition"] not in waiting
+            for run in runs
+            if run.status in _FINISHED
+        ],
+    )
+    if not plan.keys:
+        return SkipReason(plan.skip_reason)
+    return SensorResult(
+        run_requests=[
+            # `run_key` : Dagster ne lance jamais deux fois une demande de même clé.
+            RunRequest(
+                run_key=f"{DETECTOR}/{key}", partition_key=key, tags={DETECTOR_TAG: DETECTOR}
+            )
+            for key in plan.keys
+        ]
+    )
+
+
 defs = Definitions(
     assets=[crates_io_dump, population, crate_scan],
+    jobs=[refresh_population_job, crate_scan_job],
+    schedules=[weekly_refresh],
+    sensors=[scan_sensor],
     resources={
         "crates_io": CratesIo(),
         "data_directory": DataDirectory(path=str(DEFAULT_DATA_DIR)),
