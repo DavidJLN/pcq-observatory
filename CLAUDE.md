@@ -36,7 +36,8 @@ detector/    paquet Python `pqcobs` (publiable sur PyPI) : analyse un projet →
     cbom.py      sortie CycloneDX CBOM                             [phase 1]
     cli.py       interface en ligne de commande                    [phase 1]
   tests/       tests pytest + corpus de crates étiquetées à la main
-pipeline/    orchestration Dagster : dump crates.io, scan, enrichissement RustSec/OSV  [phase 2]
+pipeline/    orchestration Dagster : dump crates.io, scan du top 2 000, incrémental    [phase 2]
+             (enrichissement RustSec/OSV reporté : à reprendre si un rapport en a besoin)
 warehouse/   projet dbt sur DuckDB : staging → faits/dimensions, historique            [phase 3]
 dashboard/   site statique TypeScript (Evidence.dev ou Observable Framework)          [phase 4]
 action/      GitHub Action (Docker) qui produit le CBOM d'un dépôt                    [phase 4]
