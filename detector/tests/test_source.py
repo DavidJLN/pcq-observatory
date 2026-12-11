@@ -8,6 +8,7 @@ avec la ligne où l'élément est écrit. C'est la matière première de N2 : la
 base sont rendus tels quels. Le filtrage est l'étape suivante.
 """
 
+import time
 from pathlib import Path
 from textwrap import dedent
 
@@ -807,6 +808,75 @@ def test_glob_reexport_is_resolved(tmp_path: Path) -> None:
     assert detections_in(root) == [
         ("ecdsa", "ring::signature::ECDSA_P256_SHA256_ASN1", "src/keys.rs", 2),
         ("ed25519", "ring::signature::Ed25519KeyPair", "src/keys.rs", 1),
+    ]
+
+
+def test_mutual_glob_reexports_are_resolved_quickly(tmp_path: Path) -> None:
+    # Le cas de cexpr, const-str… (premier passage sur crates.io) : la racine réexporte ses
+    # modules par joker (`pub use a::*;`) et chaque module réimporte la racine (`use super::*;`).
+    # Chaque joker ouvre une branche qui en ouvre autant : sans mémoire des chemins déjà
+    # visités, la résolution explose (minutes de calcul, gigaoctets de mémoire).
+    modules = [f"m{i}" for i in range(12)]
+    lib = "".join(f"mod {m};\npub use {m}::*;\n" for m in modules) + "mod backend;\n"
+    files = {f"src/{m}.rs": "use super::*;\n" for m in modules}
+    files["src/lib.rs"] = lib
+    files["src/backend.rs"] = "pub(crate) use ring::*;\nuse super::*;\n"
+    files["src/m0.rs"] = "use super::*;\nuse crate::backend::signature::Ed25519KeyPair;\n"
+    root = write_crate(tmp_path, files)
+
+    start = time.perf_counter()
+    found = detections_in(root)
+
+    assert time.perf_counter() - start < 2
+    assert found == [("ed25519", "ring::signature::Ed25519KeyPair", "src/m0.rs", 2)]
+
+
+def test_glob_import_of_local_enum_variants_terminates(tmp_path: Path) -> None:
+    # Le cas de cexpr : `use self::EvalResult::*;` importe les variantes d'un enum local.
+    # `EvalResult` est un élément local du module, qui masque les jokers : il ne faut pas lui
+    # appliquer son propre joker (`…::EvalResult::EvalResult::…`, qui s'allonge sans fin).
+    root = write_crate(
+        tmp_path,
+        {
+            "src/lib.rs": "mod expr;\n",
+            "src/expr.rs": (
+                "pub enum EvalResult { Int(i64) }\n"
+                "use self::EvalResult::*;\n"
+                "use ring::signature;\n"
+                "fn f() { let a = EvalResult::Int(1); let k = signature::Ed25519KeyPair::new(); }\n"
+            ),
+        },
+    )
+
+    assert detections_in(root) == [
+        ("ed25519", "ring::signature::Ed25519KeyPair::new", "src/expr.rs", 4)
+    ]
+
+
+def test_glob_and_named_reexport_in_cycle_terminate(tmp_path: Path) -> None:
+    # Le cas d'itertools : la racine réexporte l'enum (`pub use crate::either_or_both::
+    # EitherOrBoth;`) et son module en importe les variantes par la racine (`use
+    # crate::EitherOrBoth::*;`). Joker et réexport se renvoient la balle et le chemin grandit
+    # à chaque tour : `EitherOrBoth` n'y est pas reconnu comme local, faute de connaître les
+    # enums de la crate. Le garde-fou sur la longueur des chemins arrête la résolution.
+    root = write_crate(
+        tmp_path,
+        {
+            "src/lib.rs": (
+                "mod either_or_both;\n"
+                "pub use crate::either_or_both::EitherOrBoth;\n"
+                "use crate::either_or_both::Left;\n"
+                "use ring::signature;\n"
+                "fn f() { let k = signature::Ed25519KeyPair::new(); }\n"
+            ),
+            "src/either_or_both.rs": (
+                "use crate::EitherOrBoth::*;\npub enum EitherOrBoth { Left(i64) }\n"
+            ),
+        },
+    )
+
+    assert detections_in(root) == [
+        ("ed25519", "ring::signature::Ed25519KeyPair::new", "src/lib.rs", 5)
     ]
 
 

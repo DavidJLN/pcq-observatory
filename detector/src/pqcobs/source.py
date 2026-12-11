@@ -636,32 +636,76 @@ def _absolute(path: str, module: str) -> str:
     return path
 
 
-def _resolve(path: str, exports: dict[str, _Exports], depth: int = 0) -> list[str]:
+def _resolve(path: str, exports: dict[str, _Exports]) -> list[str]:
     """Les chemins externes que désigne `path`, à travers les réexports de la crate.
 
     On cherche le plus long préfixe qui est un module de la crate, puis le segment suivant
     dans ses réexports : nommé (`pub use rsa::pss as sig;`) ou par joker (`use ring::*;`,
     qui peut en donner plusieurs). Un chemin local sans réexport reste tel quel : il ne
     correspond alors à aucun symbole de la base.
+
+    C'est un parcours de graphe : chaque chemin mène à zéro, un ou plusieurs chemins
+    suivants. Les jokers se répondent souvent (`pub use a::*;` à la racine, `use super::*;`
+    dans `a`) : sans mémoire des chemins déjà visités, chaque joker rouvre toutes les
+    branches et le calcul explose.
+
+    Deux garde-fous bornent le reste, car N2 ne connaît pas les éléments locaux (enums,
+    structs) qui, en Rust, masquent les jokers : un joker peut alors s'appliquer en boucle
+    et allonger le chemin à chaque tour (`…::EitherOrBoth::EitherOrBoth::…`, cas
+    d'itertools). Une vraie chaîne de réexports n'allonge un chemin que de quelques
+    segments : au-delà de `_MAX_GROWTH`, on abandonne la branche ; au-delà de
+    `_MAX_VISITED` chemins, on abandonne la résolution. Ce qui est abandonné reste un chemin
+    local, qui ne désigne aucun algorithme : au pire un faux négatif, jamais un faux positif.
+    """
+    limit = len(path.split("::")) + _MAX_GROWTH
+    found: list[str] = []
+    seen = {path}
+    pending = [path]
+    while pending and len(seen) <= _MAX_VISITED:
+        current = pending.pop()
+        following = _follow(current, exports)
+        if following is None:
+            found.append(current)
+            continue
+        # Les cycles (`a` réexporte `b` qui réexporte `a`) s'arrêtent sur un chemin déjà vu.
+        new = [p for p in dict.fromkeys(following) if p not in seen and len(p.split("::")) <= limit]
+        seen.update(new)
+        pending.extend(reversed(new))  # pile : on garde l'ordre des réexports
+    return found or [path]
+
+
+# Garde-fous de `_resolve` : allongement maximal d'un chemin (en segments) et nombre maximal
+# de chemins visités. Largement au-dessus de ce que demandent les crates du corpus.
+_MAX_GROWTH = 8
+_MAX_VISITED = 1_000
+
+
+def _follow(path: str, exports: dict[str, _Exports]) -> list[str] | None:
+    """Les chemins que désigne `path` un réexport plus loin, ou `None` s'il s'arrête là.
+
+    Un chemin s'arrête quand il est externe (`ring::…`) ou qu'aucun réexport ne s'applique.
     """
     segments = path.split("::")
-    # La profondeur borne les réexports en cycle (`a` réexporte `b` qui réexporte `a`).
-    if segments[0] != "crate" or depth > 8:
-        return [path]
+    if segments[0] != "crate":
+        return None
     for end in range(len(segments) - 1, 0, -1):
-        entry = exports.get("::".join(segments[:end]))
+        prefix = "::".join(segments[:end])
+        entry = exports.get(prefix)
         if entry is None:
             continue
         name, rest = segments[end], segments[end + 1 :]
         if name in entry.named:
-            return _resolve("::".join([entry.named[name], *rest]), exports, depth + 1)
-        resolved = [
-            found
-            for glob in entry.globs
-            for found in _resolve("::".join([glob, *segments[end:]]), exports, depth + 1)
-        ]
-        return resolved or [path]
-    return [path]
+            return ["::".join([entry.named[name], *rest])]
+        # Un joker dont la cible est dans le module (`use self::EvalResult::*;`) révèle un
+        # élément local, `EvalResult`. En Rust, un élément local masque les jokers : on ne
+        # cherche pas ce nom à travers eux. Sinon, le joker s'appliquerait à sa propre cible et
+        # le chemin s'allongerait sans fin (`…::EvalResult::EvalResult::…`).
+        local = f"{prefix}::{name}"
+        if any(glob == local or glob.startswith(f"{local}::") for glob in entry.globs):
+            return None
+        globs = ["::".join([glob, *segments[end:]]) for glob in entry.globs]
+        return globs or None
+    return None
 
 
 def _crate_roots(root: Path) -> list[Path]:
