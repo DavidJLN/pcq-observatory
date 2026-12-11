@@ -244,6 +244,15 @@ Chaque algorithme trouvé y apparaît avec sa classification post-quantique, la 
 | **Toolkit** | Bibliothèque qui fournit de nombreux algorithmes (`ring`, `openssl`) : en dépendre en dit peu sur ceux qui servent. |
 | **tree-sitter** | Analyseur syntaxique qui transforme le code source en arbre, interrogeable sans compiler. |
 
+### Données et orchestration
+
+| Terme | Définition |
+|---|---|
+| **Asset** | Dans Dagster, une donnée produite par le pipeline (fichier, table, valeur), décrite par la fonction qui la calcule et les assets dont elle dépend. |
+| **Dagster** | Orchestrateur open source écrit en Python. Il décrit le pipeline comme un graphe d'*assets* plutôt que de tâches, retient ce qui a été produit, quand et à partir de quoi, et offre une interface web pour lancer et suivre les exécutions. |
+| **Incrémental** | Traitement qui ne refait que ce qui a changé (ici : nouvelle version d'une crate, du détecteur ou de la base de connaissances), au lieu de tout recalculer. |
+| **Orchestrateur** | Outil qui enchaîne les étapes d'un pipeline de données dans le bon ordre, les planifie, relance ce qui a échoué et garde l'historique des exécutions. |
+
 ## Licence
 
 À définir (MIT ou Apache-2.0, comme l'écosystème Rust).

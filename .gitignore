@@ -16,6 +16,10 @@ data/
 # Compilation des crates Rust de test (si on lance `cargo` dans tests/fixtures/)
 target/
 
+# Dagster : instance temporaire créée par `dagster dev` quand DAGSTER_HOME n'est pas défini
+# (historique des exécutions en SQLite, propre à la machine)
+.tmp_dagster_home_*/
+
 # dbt
 warehouse/target/
 warehouse/logs/
