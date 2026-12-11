@@ -2,7 +2,8 @@
 
 > Observatoire de la préparation post-quantique de l'écosystème open source.
 
-**Statut : en construction (phase 1 : le détecteur).**
+**Statut : en construction. Le détecteur (phase 1) est terminé ; prochaine étape, le pipeline
+de scan de crates.io (phase 2).**
 
 La migration vers la cryptographie post-quantique commence par un **inventaire** : savoir quels
 algorithmes sont utilisés, où, et lesquels seront cassés par un ordinateur quantique (RSA, ECDSA,
@@ -69,7 +70,7 @@ main.
 | Phase | Contenu | État |
 |---|---|---|
 | 0 | Cadrage : base de connaissances, schéma CBOM, corpus de test | terminé |
-| 1 | Détecteur N1 + N2 + sortie CBOM + CLI | **en cours** |
+| 1 | Détecteur N1 + N2 + sortie CBOM + CLI | terminé |
 | 2 | Pipeline : scan de ~2 000 crates de crates.io | à faire |
 | 3 | Entrepôt de données et historique | à faire |
 | 4 | Tableau de bord, GitHub Action, publication PyPI | à faire |
@@ -97,15 +98,45 @@ Ce que le détecteur sait déjà faire :
   publiés dans [`detector/tests/corpus/RESULTS.md`](detector/tests/corpus/RESULTS.md).
 
 Mesure actuelle sur le corpus (51 crates) : précision 0,36 et rappel 0,97 pour N1,
-précision 0,93 et rappel 0,73 pour N2, avec leurs intervalles de confiance dans
+précision 0,96 et rappel 0,73 pour N2, avec leurs intervalles de confiance dans
 [`RESULTS.md`](detector/tests/corpus/RESULTS.md). Ces chiffres sont optimistes : le
 détecteur a été corrigé à partir d'une partie de ces crates. Pour une estimation honnête,
 des lots sont tirés au hasard et mesurés **avant** toute correction : parmi les 2 000 crates
 les plus téléchargées (10 crates sur 10 sans faux positif), et parmi celles qui dépendent
 d'une crate de la base (N2 : précision 0,57, rappel 0,80, sur 10 crates).
 
-Reste à faire en phase 1 : l'agrandissement du corpus.
-Les algorithmes recodés à la main, sans bibliothèque, échappent par nature à N1 et N2.
+En pratique, **N2 est le niveau fiable** (peu de faux positifs) ; N1 sert de filet large
+(presque rien ne lui échappe, mais il annonce beaucoup trop).
+
+### Limites connues
+
+Choisies en connaissance de cause pour clore la phase 1 ; chacune est visible dans les
+chiffres de [`RESULTS.md`](detector/tests/corpus/RESULTS.md).
+
+- **N1 surestime par construction** : dépendre d'une crate ne veut pas dire utiliser tous ses
+  algorithmes. Dépendre de `rustls` fait annoncer une quinzaine d'algorithmes, dépendre de
+  `sha2` toutes les variantes de SHA-2. C'est l'essentiel des faux positifs de N1.
+- **Confiance N1 non calibrée** : `1/n` (n = nombre d'algorithmes de la crate) est une
+  convention, pas une probabilité mesurée.
+- **N1 ignore les features des dépendances** : la base associe à une crate tous ses
+  algorithmes, même ceux qu'une feature non activée retire.
+- **Symboles ambigus en N2** : certains symboles désignent plusieurs algorithmes
+  (`p256::PublicKey` sert à ECDSA comme à ECDH) ; le détecteur les annonce tous, confiance
+  partagée.
+- **Ce qu'une crate implémente elle-même échappe à N2** : N2 reconnaît les appels aux
+  bibliothèques, pas le code qui les implémente (rappel de 0,50 sur les bibliothèques
+  cryptographiques). Les algorithmes recodés à la main, sans bibliothèque, échappent à N1
+  comme à N2.
+- **Protocoles négociés à l'exécution** : pour `rustls` et `russh`, les algorithmes sont
+  choisis pendant la négociation, pas nommés dans le code ; N2 ne les voit pas. `oqs` et les
+  crates PQClean/libcrux n'ont pas encore de symboles.
+- **Couverture de la base** : 37 crates. Des crates répandues manquent (`curve25519-dalek`,
+  `ssh-key`, `pkcs5`, `md5`…) ; le scan de la phase 2 dira lesquelles ajouter en priorité.
+- **Petits échantillons** : les lots de première rencontre comptent 10 crates chacun, d'où
+  des intervalles de confiance larges (N2 : précision entre 0,25 et 0,84 sur le lot
+  stratifié).
+- **Pas encore de N3** : la propagation transitive par le graphe de dépendances viendra plus
+  tard.
 
 ## Composants
 
