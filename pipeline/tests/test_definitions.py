@@ -12,11 +12,15 @@ leur liste n'est pas connue à l'avance, c'est l'asset `population` qui l'alimen
 import json
 from pathlib import Path
 
+import pytest
 from dagster import DagsterInstance, FilesystemIOManager, materialize
+from pqcobs.fetch import SourceError
 
+import pqcobs_pipeline.definitions as definitions
 from fakes import TIMESTAMP, serve_crate, single_crate_dump
 from pqcobs_pipeline.definitions import (
     DETECTOR,
+    SCAN_RETRIES,
     CratesIo,
     DataDirectory,
     crate_releases,
@@ -25,6 +29,7 @@ from pqcobs_pipeline.definitions import (
     defs,
     population,
 )
+from pqcobs_pipeline.scan import ScanTimeoutError
 
 ASSETS = [crates_io_dump, population, crate_scan]
 
@@ -92,3 +97,72 @@ def test_population_then_scan_of_one_partition(tmp_path: Path) -> None:
     ]
     (materialization,) = second.asset_materializations_for_node("crate_scan")
     assert "sha-256" in materialization.metadata["algorithms"].value
+
+
+# --- Relance des échecs de téléchargement ----------------------------------------------------
+# Le premier passage a perdu une partition sur un délai réseau (bytecount). Une erreur de
+# sources (`SourceError`) peut venir d'un transfert raté : la partition est relancée. Une
+# analyse trop longue ou une erreur du détecteur se reproduiraient à l'identique : pas de
+# relance.
+
+
+def scan_partition(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    attempts: list[str],
+    fails_with: list[Exception],
+) -> bool:
+    """Scanne `demo@1.0.0` ; les `len(fails_with)` premiers essais lèvent ces erreurs."""
+    release = serve_crate(tmp_path / "server")
+    single_crate_dump(tmp_path / "db-dump.tar.gz", release)
+    instance = DagsterInstance.ephemeral()
+    materialize(
+        ASSETS,
+        selection=[crates_io_dump, population],
+        instance=instance,
+        resources=resources(tmp_path),
+    )
+
+    real_scan = definitions.scan_release
+
+    def flaky_scan(*args, **kwargs):
+        attempts.append("essai")
+        if len(attempts) <= len(fails_with):
+            raise fails_with[len(attempts) - 1]
+        return real_scan(*args, **kwargs)
+
+    monkeypatch.setattr(definitions, "scan_release", flaky_scan)
+    monkeypatch.setattr(definitions, "RETRY_DELAY", 0)  # pas d'attente dans les tests
+    result = materialize(
+        ASSETS,
+        selection=[crate_scan],
+        partition_key="demo@1.0.0",
+        instance=instance,
+        resources=resources(tmp_path),
+        raise_on_error=False,
+    )
+    return result.success
+
+
+def test_failed_download_is_retried(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    attempts: list[str] = []
+    timeout = SourceError("demo 1.0.0 : téléchargement impossible (timed out)")
+
+    assert scan_partition(tmp_path, monkeypatch, attempts, [timeout])
+    assert len(attempts) == 2
+
+
+def test_download_retries_are_limited(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    attempts: list[str] = []
+    down = SourceError("demo 1.0.0 : téléchargement impossible (503)")
+
+    assert not scan_partition(tmp_path, monkeypatch, attempts, [down] * 10)
+    assert len(attempts) == 1 + SCAN_RETRIES
+
+
+def test_analysis_timeout_is_not_retried(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    attempts: list[str] = []
+    too_long = ScanTimeoutError("demo 1.0.0 : analyse interrompue après 60 s")
+
+    assert not scan_partition(tmp_path, monkeypatch, attempts, [too_long])
+    assert len(attempts) == 1

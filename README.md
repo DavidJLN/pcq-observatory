@@ -316,7 +316,9 @@ cd pipeline; dagster dev
 ```
 
 Chaque scan est en outre limité à 60 s d'analyse (`SCAN_TIMEOUT` dans `scan.py`) : au-delà,
-l'analyse est tuée et la partition échoue, visible et relançable.
+l'analyse est tuée et la partition échoue, visible et relançable. Une erreur de sources
+(téléchargement, checksum, archive) est relancée deux fois, à 30 s d'intervalle : elle peut
+venir d'un transfert raté.
 
 Dans l'interface : matérialiser `population` (télécharge le dump, ~2,5 Go), puis lancer
 `crate_scan` sur les partitions manquantes.

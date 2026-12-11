@@ -25,9 +25,10 @@ from dagster import (
     MaterializeResult,
     MetadataValue,
     Output,
+    RetryRequested,
     asset,
 )
-from pqcobs.fetch import CRATES_IO
+from pqcobs.fetch import CRATES_IO, SourceError
 from pqcobs.knowledge import KnowledgeBase, load_knowledge
 
 from pqcobs_pipeline.crates_io import (
@@ -49,6 +50,12 @@ DEFAULT_DATA_DIR = Path(__file__).resolve().parents[3] / "data"
 # Identité du détecteur installé (version + empreinte de son code et de sa base), calculée au
 # chargement des définitions : c'est la `code_version` du scan.
 DETECTOR = detector_fingerprint()
+
+# Relances d'une partition dont les sources n'ont pu être obtenues, et attente avant chacune
+# (en secondes). Une coupure passagère de crates.io a le temps de se résorber, et une crate
+# vraiment introuvable échoue au bout de 3 essais.
+SCAN_RETRIES = 2
+RETRY_DELAY = 30
 
 # Une partition par crate de la population, de clé `nom@version`. Partitions *dynamiques* :
 # leur liste est enregistrée dans l'instance Dagster au fil des dumps, par l'asset `population`.
@@ -155,6 +162,11 @@ def crate_scan(
 
     Les fichiers sont l'unique résultat : l'asset ne renvoie que des métadonnées
     (`MaterializeResult`), rien n'est rangé par le gestionnaire d'E/S.
+
+    Une erreur de sources (`SourceError`) est relancée : elle peut venir d'un transfert raté
+    (délai dépassé, mais aussi archive tronquée, d'où un checksum faux). Les autres erreurs
+    (analyse trop longue, bogue du détecteur) se reproduiraient à l'identique : la partition
+    échoue tout de suite.
     """
     key = context.partition_key
     release = next((r for r in population if partition_key(r) == key), None)
@@ -164,14 +176,21 @@ def crate_scan(
         raise Failure(f"{key} n'est plus dans la population : checksum inconnu")
 
     root = data_directory.root
-    summary = scan_release(
-        release,
-        sources_dir=root / "sources",
-        output_dir=root / "scans" / DETECTOR / key,
-        kb=_knowledge(),
-        detector=DETECTOR,
-        crates_url=crates_io.crates_url,
-    )
+    try:
+        summary = scan_release(
+            release,
+            sources_dir=root / "sources",
+            output_dir=root / "scans" / DETECTOR / key,
+            kb=_knowledge(),
+            detector=DETECTOR,
+            crates_url=crates_io.crates_url,
+        )
+    except SourceError as error:
+        # `RetryRequested` demande à Dagster de refaire l'étape après une attente, au plus
+        # `max_retries` fois ; ensuite, l'étape échoue avec l'erreur d'origine (`from`).
+        # Contrairement à une `RetryPolicy`, qui relance quelle que soit l'erreur, on choisit
+        # ici lesquelles méritent un nouvel essai.
+        raise RetryRequested(max_retries=SCAN_RETRIES, seconds_to_wait=RETRY_DELAY) from error
     return MaterializeResult(
         metadata={
             "detections": summary.detections,

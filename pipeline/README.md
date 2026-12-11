@@ -29,7 +29,8 @@ sorties :
   restées « en cours » : elles occupaient les quatre places, et la file ne bougeait plus.
 
 Un échec réseau isolé (délai de connexion TLS dépassé en téléchargeant bytecount) a aussi
-montré qu'aucune relance automatique n'existait.
+montré qu'aucune relance automatique n'existait : une erreur de sources est désormais
+relancée deux fois, à 30 s d'intervalle.
 
 ### Résultats du passage complet
 
