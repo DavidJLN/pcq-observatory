@@ -1,11 +1,15 @@
-"""Sources des crates du corpus : téléchargement, vérification, extraction dans un cache.
+"""Sources d'une crate publiée sur crates.io : téléchargement, vérification, extraction.
 
-Les sources ne sont pas commitées (poids, licences) : on les télécharge depuis crates.io, à la
-version exacte de l'étiquette, et on vérifie que leur SHA-256 est celui de l'étiquette. On
-analyse ainsi exactement les octets qui ont été lus pour étiqueter.
+Sert à la mesure sur le corpus (phase 1) et au scan de crates.io par le pipeline (phase 2).
 
-Le cache vit dans `data/corpus/` à la racine du dépôt (ignoré par git) : le réseau n'est
-nécessaire qu'au premier passage.
+On télécharge l'archive `.crate` d'une version exacte et on vérifie que son SHA-256 est celui
+attendu (le `checksum` d'une étiquette du corpus, ou celui de l'index de crates.io) : on
+analyse ainsi exactement les octets voulus. Les sources sont extraites dans un cache
+(`cache_dir/nom-version/`) : le réseau n'est nécessaire qu'au premier appel.
+
+Une archive téléchargée est une donnée non fiable : on vérifie avant d'ouvrir, et on extrait
+avec le filtre de sécurité de `tarfile`. On ne fait que *lire* ces sources : rien n'y est
+jamais compilé ni exécuté (pas de `build.rs`).
 """
 
 import hashlib
@@ -17,12 +21,10 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-# tests/support/ → tests/ → detector/ → racine du dépôt.
-DEFAULT_CACHE_DIR = Path(__file__).resolve().parents[3] / "data" / "corpus"
 # URL des archives : {base}/{crate}/{version}/download (API publique de crates.io).
 CRATES_IO = "https://static.crates.io/crates"
 # crates.io demande aux clients automatiques un User-Agent qui les identifie.
-_USER_AGENT = "pqcobs-corpus"
+_USER_AGENT = "pqcobs"
 
 
 class SourceError(RuntimeError):
@@ -33,7 +35,7 @@ def fetch_crate(
     crate: str,
     version: str,
     checksum: str,
-    cache_dir: Path = DEFAULT_CACHE_DIR,
+    cache_dir: Path,
     *,
     base_url: str = CRATES_IO,
 ) -> Path:
@@ -47,9 +49,7 @@ def fetch_crate(
     # Vérifier *avant* d'ouvrir l'archive : on ne décompresse pas des octets inattendus.
     actual = hashlib.sha256(data).hexdigest()
     if actual != checksum:
-        raise SourceError(
-            f"{crate} {version} : checksum inattendu ({actual}, l'étiquette dit {checksum})"
-        )
+        raise SourceError(f"{crate} {version} : checksum inattendu ({actual}, attendu {checksum})")
 
     cache_dir.mkdir(parents=True, exist_ok=True)
     # Extraction dans un dossier temporaire du cache, puis renommage : si l'extraction échoue

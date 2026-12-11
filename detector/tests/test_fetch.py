@@ -1,8 +1,9 @@
-"""Tests du téléchargement des sources du corpus (phase 1, étape 3).
+"""Tests du téléchargement des sources d'une crate depuis crates.io (`pqcobs.fetch`).
 
-Les sources ne sont pas dans le dépôt : on télécharge l'archive `.crate` de chaque version
-étiquetée, on vérifie son SHA-256 contre le `checksum` de l'étiquette, puis on l'extrait dans
-un cache local. Ces tests n'utilisent pas le réseau : ils fabriquent une archive dans un dossier
+Écrit en phase 1 pour le corpus, déplacé dans le paquet en phase 2 pour servir aussi au
+pipeline. On télécharge l'archive `.crate` d'une version, on vérifie son SHA-256 contre le
+checksum attendu (celui de l'étiquette, ou de l'index de crates.io), puis on l'extrait dans un
+cache local. Ces tests n'utilisent pas le réseau : ils fabriquent une archive dans un dossier
 temporaire et la servent par une URL `file://`, que `urllib` sait lire comme une URL `https://`.
 """
 
@@ -13,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from corpus_sources import SourceError, fetch_crate
+from pqcobs.fetch import SourceError, fetch_crate
 
 
 def make_crate(directory: Path, members: dict[str, bytes]) -> tuple[str, str]:

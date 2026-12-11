@@ -14,7 +14,6 @@ from datetime import date
 from pathlib import Path
 
 from corpus_labels import CORPUS_DIR, Label, load_corpus
-from corpus_sources import DEFAULT_CACHE_DIR, fetch_crate
 from evaluation import TOTAL, Score, render_markdown, score_corpus
 from first_contact import (
     FIRST_CONTACT_FILE,
@@ -24,11 +23,16 @@ from first_contact import (
     render_first_contacts,
 )
 from pqcobs import __version__
+from pqcobs.fetch import fetch_crate
 from pqcobs.knowledge import KnowledgeBase, load_knowledge
 from pqcobs.manifest import detect_from_manifest
 from pqcobs.source import detect_from_source
 
 RESULTS_FILE = CORPUS_DIR / "RESULTS.md"
+# Cache des sources du corpus, à la racine du dépôt (`data/` est ignoré par git) : les sources
+# ne sont pas commitées (poids, licences), elles sont téléchargées au premier passage.
+# tests/support/ → tests/ → detector/ → racine du dépôt.
+DEFAULT_CACHE_DIR = Path(__file__).resolve().parents[3] / "data" / "corpus"
 
 _HEADER = """\
 # Mesures du détecteur sur le corpus

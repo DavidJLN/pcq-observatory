@@ -6,7 +6,7 @@ chiffres fait échouer la CI. Pour régénérer :
 
     python detector/tests/support/measure.py
 
-Marqué `corpus` : télécharge les crates au premier passage (voir `corpus_sources.py`).
+Marqué `corpus` : télécharge les crates au premier passage (voir `pqcobs.fetch`).
 """
 
 import pytest
