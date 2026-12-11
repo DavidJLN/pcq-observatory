@@ -6,15 +6,16 @@ par des URL `file://`, sans réseau.
 """
 
 import json
+import time
 from pathlib import Path
 
 import pytest
 from pqcobs.fetch import SourceError
 from pqcobs.knowledge import load_knowledge
 
-from fakes import serve_crate
+from fakes import serve_crate, slow_analysis
 from pqcobs_pipeline.crates_io import CrateRelease
-from pqcobs_pipeline.scan import fingerprint, partition_key, scan_release
+from pqcobs_pipeline.scan import ScanTimeoutError, fingerprint, partition_key, scan_release
 
 
 def read_jsonl(path: Path) -> list[dict]:
@@ -101,6 +102,29 @@ def test_failed_download_writes_nothing(tmp_path: Path) -> None:
             crates_url=(tmp_path / "server").as_uri(),
         )
 
+    assert not (tmp_path / "scans").exists()
+
+
+def test_scan_that_runs_too_long_is_stopped_and_writes_nothing(tmp_path: Path) -> None:
+    # Le premier passage sur crates.io a bloqué sur quelques crates (N2 en boucle, des Go de
+    # mémoire) jusqu'à faire tomber la machine. Passé le délai, l'analyse est tuée et la
+    # partition échoue, visible et relançable, au lieu d'occuper une place indéfiniment.
+    release = serve_crate(tmp_path / "server")
+
+    start = time.perf_counter()
+    with pytest.raises(ScanTimeoutError, match="demo 1.0.0"):
+        scan_release(
+            release,
+            sources_dir=tmp_path / "sources",
+            output_dir=tmp_path / "scans" / "demo@1.0.0",
+            kb=load_knowledge(),
+            detector="0.0.1-abc",
+            crates_url=(tmp_path / "server").as_uri(),
+            timeout=1,
+            analyzer=slow_analysis,
+        )
+
+    assert time.perf_counter() - start < 10
     assert not (tmp_path / "scans").exists()
 
 

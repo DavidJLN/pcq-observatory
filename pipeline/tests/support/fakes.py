@@ -160,3 +160,13 @@ def _add(archive: tarfile.TarFile, name: str, data: bytes) -> None:
     info = tarfile.TarInfo(name)
     info.size = len(data)
     archive.addfile(info, io.BytesIO(data))
+
+
+def slow_analysis(root: Path, kb: object) -> None:
+    """Une analyse qui ne finit pas à temps, comme N2 sur les réexports en cycle (cexpr…).
+
+    Au niveau du module, pas dans un test : le processus enfant l'importe par son nom.
+    """
+    import time
+
+    time.sleep(60)

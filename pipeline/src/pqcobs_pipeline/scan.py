@@ -13,18 +13,26 @@ et le convertira. Parquet (colonnes typées, compressées) aura sa place là, pa
 
 Les sorties sont reproductibles (ni horodatage ni ordre aléatoire) et ne sont écrites qu'une
 fois le scan complet réussi : pas de résultat partiel pris pour bon.
+
+L'analyse tourne dans un processus enfant, tué au-delà de `SCAN_TIMEOUT` : le premier passage
+sur crates.io a montré qu'un cas imprévu du détecteur peut tourner sans fin en dévorant la
+mémoire. Un processus à part est la seule façon sûre de l'arrêter : un délai dans le même
+processus (`signal.alarm`) n'interrompt pas une boucle dans du code C (tree-sitter), et la
+mémoire d'un processus tué revient entièrement au système.
 """
 
 import hashlib
 import json
+import multiprocessing
 import shutil
 import tempfile
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 import pqcobs
-from pqcobs.cbom import analyze, render_cbom
+from pqcobs.cbom import Analysis, analyze, render_cbom
 from pqcobs.detection import Detection
 from pqcobs.fetch import CRATES_IO, fetch_crate
 from pqcobs.knowledge import KnowledgeBase
@@ -33,6 +41,15 @@ from pqcobs_pipeline.crates_io import CrateRelease
 
 # Fichiers du détecteur qui comptent pour l'empreinte : son code et sa base de connaissances.
 _FINGERPRINTED = {".py", ".yaml"}
+
+# Délai maximal de l'analyse d'une crate, en secondes. La plus lente du premier passage
+# (aws-sdk-s3, une crate géante) prend ~6 s : 60 s laissent une large marge, tout en coupant
+# un emballement avant qu'il n'ait pris trop de mémoire.
+SCAN_TIMEOUT = 60.0
+
+
+class ScanTimeoutError(Exception):
+    """L'analyse d'une crate a dépassé le délai : sans doute un cas que le détecteur gère mal."""
 
 
 @dataclass(frozen=True)
@@ -79,15 +96,19 @@ def scan_release(
     kb: KnowledgeBase,
     detector: str,
     crates_url: str = CRATES_IO,
+    timeout: float = SCAN_TIMEOUT,
+    analyzer: Callable[[Path, KnowledgeBase], Analysis] = analyze,
 ) -> ScanSummary:
     """Scanne `release` et écrit ses fichiers dans `output_dir` (remplacé s'il existe).
 
-    Lève `pqcobs.fetch.SourceError` si les sources ne peuvent être obtenues ou vérifiées.
+    Lève `pqcobs.fetch.SourceError` si les sources ne peuvent être obtenues ou vérifiées, et
+    `ScanTimeoutError` si l'analyse dépasse `timeout` secondes. `analyzer` ne sert qu'aux
+    tests, pour simuler une analyse trop lente.
     """
     root = fetch_crate(
         release.name, release.version, release.checksum, sources_dir, base_url=crates_url
     )
-    analysis = analyze(root, kb)
+    analysis = _analyze_with_timeout(release, root, kb, timeout, analyzer)
     cbom = render_cbom(analysis.package, analysis.libraries, analysis.detections, kb)
     rows = [_row(release, detection, kb) for detection in analysis.detections]
     summary = {
@@ -117,6 +138,31 @@ def scan_release(
         detections=len(rows),
         algorithms=tuple(sorted({d.algorithm for d in analysis.detections})),
     )
+
+
+def _analyze_with_timeout(
+    release: CrateRelease,
+    root: Path,
+    kb: KnowledgeBase,
+    timeout: float,
+    analyzer: Callable[[Path, KnowledgeBase], Analysis],
+) -> Analysis:
+    """`analyzer(root, kb)` dans un processus enfant, tué s'il dépasse `timeout` secondes.
+
+    Contexte `spawn` : l'enfant démarre un interpréteur neuf (~0,2 s), au lieu de copier le
+    processus parent (`fork`), ce qui est risqué quand le parent a des threads, comme Dagster.
+    Arguments et résultat traversent la frontière par `pickle` ; une exception levée dans
+    l'enfant est relevée ici, telle quelle.
+    """
+    with multiprocessing.get_context("spawn").Pool(processes=1) as pool:
+        pending = pool.apply_async(analyzer, (root, kb))
+        try:
+            return pending.get(timeout)
+        except multiprocessing.TimeoutError:
+            # La sortie du bloc `with` appelle `pool.terminate()` : l'enfant est tué.
+            raise ScanTimeoutError(
+                f"{release.name} {release.version} : analyse interrompue après {timeout:g} s"
+            ) from None
 
 
 def _row(release: CrateRelease, detection: Detection, kb: KnowledgeBase) -> dict[str, Any]:
