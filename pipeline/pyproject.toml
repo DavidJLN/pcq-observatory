@@ -35,11 +35,14 @@ module_name = "pqcobs_pipeline.definitions"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Fabriques de faux (dump, archives `.crate`) importables par les tests.
+pythonpath = ["tests/support"]
 
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-src = ["src"]
+# Dossiers de notre propre code, pour ranger leurs imports à part des bibliothèques tierces.
+src = ["src", "tests/support"]
 
 [tool.ruff.lint]
 # Mêmes règles que le détecteur.

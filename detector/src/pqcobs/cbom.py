@@ -21,6 +21,7 @@ Choix de conception :
 """
 
 from collections import defaultdict
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -73,8 +74,18 @@ _TECHNIQUES = {
 }
 
 
-def build_cbom(root: Path, kb: KnowledgeBase) -> dict[str, Any]:
-    """Analyse la crate du dossier `root` (N1 puis N2) et renvoie son CBOM."""
+@dataclass(frozen=True)
+class Analysis:
+    """Ce que l'analyse d'une crate a lu et trouvé : de quoi assembler son CBOM."""
+
+    package: Package
+    # Les dépendances connues de la base, avec leur version verrouillée (ou `None`).
+    libraries: dict[str, str | None]
+    detections: list[Detection]  # N1 puis N2
+
+
+def analyze(root: Path, kb: KnowledgeBase) -> Analysis:
+    """Analyse la crate du dossier `root` : N1 (manifeste) puis N2 (code source)."""
     package = read_package(root / "Cargo.toml")
     versions = read_locked_versions(root / "Cargo.lock", package.name)
     libraries = {
@@ -83,7 +94,13 @@ def build_cbom(root: Path, kb: KnowledgeBase) -> dict[str, Any]:
         if name in kb.crates
     }
     detections = detect_from_manifest(root / "Cargo.toml", kb) + detect_from_source(root, kb)
-    return render_cbom(package, libraries, detections, kb)
+    return Analysis(package, libraries, detections)
+
+
+def build_cbom(root: Path, kb: KnowledgeBase) -> dict[str, Any]:
+    """Analyse la crate du dossier `root` (N1 puis N2) et renvoie son CBOM."""
+    analysis = analyze(root, kb)
+    return render_cbom(analysis.package, analysis.libraries, analysis.detections, kb)
 
 
 def render_cbom(

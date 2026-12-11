@@ -11,6 +11,11 @@
       // comme le déclare `pythonpath` dans detector/pyproject.toml pour pytest.
       "root": "detector/tests",
       "extraPaths": ["detector/tests/support"]
+    },
+    {
+      // Même chose pour le pipeline (`pythonpath` de pipeline/pyproject.toml).
+      "root": "pipeline/tests",
+      "extraPaths": ["pipeline/tests/support"]
     }
   ]
 }

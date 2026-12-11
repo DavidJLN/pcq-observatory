@@ -112,6 +112,7 @@ ruff check detector            # lint
 ruff format detector           # formatage
 ruff format --check detector   # vérification du formatage, comme en CI
 pytest pipeline                # tests du pipeline (ruff s'utilise de même sur pipeline)
+export DAGSTER_HOME="$PWD/data/dagster" && mkdir -p "$DAGSTER_HOME"  # historique Dagster
 (cd pipeline && dagster dev)   # interface Dagster locale sur http://localhost:3000
 ```
 
@@ -129,7 +130,7 @@ pytest pipeline                # tests du pipeline (ruff s'utilise de même sur 
 |---|---|---|
 | 0 | Cadrage : base de connaissances (~30 crates), schéma CBOM, corpus de test | terminé |
 | 1 | Détecteur N1 + N2 + sortie CBOM + CLI (TDD) | terminé (limites connues : README) |
-| 2 | Pipeline Dagster : dump crates.io, scan ~2 000 crates, incrémental | **prochaine** |
+| 2 | Pipeline Dagster : dump crates.io, scan ~2 000 crates, incrémental | **en cours** |
 | 3 | Entrepôt dbt/DuckDB, tests de qualité, historique | à faire |
 | 4 | Dashboard + GitHub Action + publication PyPI | à faire |
 | 5 | Premier rapport « État de crates.io » | à faire |

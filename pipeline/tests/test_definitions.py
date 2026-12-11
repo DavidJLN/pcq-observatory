@@ -1,30 +1,94 @@
-"""Le squelette du pipeline : Dagster trouve les définitions et sait produire un asset.
+"""Le pipeline Dagster, de bout en bout : dump → population → scan d'une partition.
 
 Un *asset* Dagster est une donnée produite par une fonction Python (un fichier, une table, une
-valeur). `materialize` produit des assets en mémoire, sans serveur ni base Dagster : c'est la
-façon de les tester comme de simples fonctions.
+valeur). `materialize` produit des assets sans serveur : c'est la façon de les tester.
+
+Le scan est *partitionné* : une partition par crate, de clé `nom@version`. Dagster suit l'état
+de chaque partition séparément (produite, manquante, en échec, périmée), ce qui permet de ne
+scanner que ce qui manque, et de relancer une crate seule. Ces partitions sont *dynamiques* :
+leur liste n'est pas connue à l'avance, c'est l'asset `population` qui l'alimente.
 """
 
-import pqcobs
-from dagster import materialize
+import json
+from pathlib import Path
 
-from pqcobs_pipeline.definitions import crates_io_dump, defs, detector_version, population
+from dagster import DagsterInstance, FilesystemIOManager, materialize
+
+from fakes import TIMESTAMP, serve_crate, single_crate_dump
+from pqcobs_pipeline.definitions import (
+    DETECTOR,
+    CratesIo,
+    DataDirectory,
+    crate_releases,
+    crate_scan,
+    crates_io_dump,
+    defs,
+    population,
+)
+
+ASSETS = [crates_io_dump, population, crate_scan]
 
 
-def test_detector_version_asset_comes_from_the_detector() -> None:
-    # Premier lien entre le pipeline et le détecteur. Cette version servira à savoir quelles
-    # crates rescanner quand le détecteur change (traitement incrémental).
-    result = materialize([detector_version])
-
-    assert result.success
-    assert result.output_for_node("detector_version") == pqcobs.__version__
+def resources(tmp_path: Path) -> dict:
+    # Les ressources portent ce qui change entre les tests et la production : les URL de
+    # crates.io (ici des `file://`) et les dossiers de données. Le gestionnaire d'E/S
+    # (`io_manager`) range sur disque la valeur de chaque asset, pour qu'une exécution
+    # suivante la retrouve : c'est ainsi que la partition lit la population.
+    return {
+        "crates_io": CratesIo(
+            dump_url=(tmp_path / "db-dump.tar.gz").as_uri(),
+            crates_url=(tmp_path / "server").as_uri(),
+        ),
+        "data_directory": DataDirectory(path=str(tmp_path / "data")),
+        "io_manager": FilesystemIOManager(base_dir=str(tmp_path / "storage")),
+    }
 
 
 def test_definitions_expose_the_assets() -> None:
     # `defs` est l'objet que lit `dagster dev` (voir `[tool.dagster]` dans pyproject.toml).
     # Si un asset n'y est pas déclaré, il n'apparaît pas dans l'interface et ne s'exécute pas.
-    assert defs.resolve_asset_graph().get_all_asset_keys() == {
-        detector_version.key,
-        crates_io_dump.key,
-        population.key,
-    }
+    assert defs.resolve_asset_graph().get_all_asset_keys() == {a.key for a in ASSETS}
+
+
+def test_scan_is_versioned_by_the_detector_fingerprint() -> None:
+    # `code_version` : Dagster compare la version du code qui a produit chaque partition à
+    # la version actuelle, et signale comme périmées celles d'un autre détecteur.
+    assert crate_scan.code_versions_by_key[crate_scan.key] == DETECTOR
+
+
+def test_population_then_scan_of_one_partition(tmp_path: Path) -> None:
+    release = serve_crate(tmp_path / "server")
+    single_crate_dump(tmp_path / "db-dump.tar.gz", release)
+    instance = DagsterInstance.ephemeral()  # instance Dagster en mémoire, le temps du test
+
+    # 1. La population : un instantané daté, et une partition par crate.
+    first = materialize(
+        ASSETS,
+        selection=[crates_io_dump, population],
+        instance=instance,
+        resources=resources(tmp_path),
+    )
+    assert first.success
+    snapshot = tmp_path / "data" / "populations" / "2026-12-11.jsonl"
+    assert json.loads(snapshot.read_text(encoding="utf-8"))["dump"] == TIMESTAMP
+    assert instance.get_dynamic_partitions(crate_releases.name) == ["demo@1.0.0"]
+
+    # 2. Le scan d'une partition, dans une autre exécution : la population est relue depuis
+    # le stockage, les sources téléchargées et vérifiées, les fichiers écrits sous
+    # l'empreinte du détecteur.
+    second = materialize(
+        ASSETS,
+        selection=[crate_scan],
+        partition_key="demo@1.0.0",
+        instance=instance,
+        resources=resources(tmp_path),
+    )
+    assert second.success
+    output = tmp_path / "data" / "scans" / DETECTOR / "demo@1.0.0"
+    assert sorted(p.name for p in output.iterdir()) == [
+        "cbom.json",
+        "detections.jsonl",
+        "scan.json",
+    ]
+    (materialization,) = second.asset_materializations_for_node("crate_scan")
+    assert "sha-256" in materialization.metadata["algorithms"].value

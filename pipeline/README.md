@@ -1,8 +1,12 @@
 # pipeline — phase 2
 
-Orchestration Dagster : téléchargement du dump quotidien de crates.io, sélection des crates à
-scanner (les 2 000 plus téléchargées), appel du détecteur. Traitement **incrémental** : une
-crate n'est réanalysée que si sa version, celle du détecteur ou la base de connaissances change.
+Orchestration Dagster du scan de crates.io : téléchargement du dump quotidien, sélection des
+2 000 crates les plus téléchargées, appel du détecteur sur chacune. Traitement
+**incrémental** : le scan est partitionné par crate (`nom@version`), et une partition n'est
+refaite que si la version de la crate ou le détecteur (code ou base de connaissances) change.
+
+Arborescence, fichiers produits et lancement : voir le [README général](../README.md)
+(sections « Organisation du dépôt » et « Lancer le pipeline »).
 
 L'enrichissement avec les avis de sécurité RustSec/OSV est reporté : il ne mesure pas la
 préparation post-quantique, et sera repris si un rapport en a besoin (avis touchant la crypto

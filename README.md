@@ -71,7 +71,7 @@ main.
 |---|---|---|
 | 0 | Cadrage : base de connaissances, schéma CBOM, corpus de test | terminé |
 | 1 | Détecteur N1 + N2 + sortie CBOM + CLI | terminé |
-| 2 | Pipeline : scan de ~2 000 crates de crates.io | à faire |
+| 2 | Pipeline : scan de ~2 000 crates de crates.io | **en cours** |
 | 3 | Entrepôt de données et historique | à faire |
 | 4 | Tableau de bord, GitHub Action, publication PyPI | à faire |
 | 5 | Premier rapport « État de crates.io » | à faire |
@@ -138,16 +138,97 @@ chiffres de [`RESULTS.md`](detector/tests/corpus/RESULTS.md).
 - **Pas encore de N3** : la propagation transitive par le graphe de dépendances viendra plus
   tard.
 
-## Composants
+## Organisation du dépôt
 
-| Dossier | Rôle |
-|---|---|
-| `detector/` | Bibliothèque + CLI Python : analyse un projet, produit son CBOM |
-| `pipeline/` | Ingestion et scan continu de crates.io (Dagster) |
-| `warehouse/` | Modélisation des résultats (dbt + DuckDB) |
-| `dashboard/` | Tableau de bord public (site statique) |
-| `action/` | GitHub Action : le CBOM de votre dépôt à chaque push |
-| `reports/` | Rapports publiés |
+Le projet est une chaîne de traitement : le **détecteur** analyse une crate, le **pipeline**
+l'applique aux crates les plus téléchargées de crates.io, l'**entrepôt** modélise les résultats,
+puis le **tableau de bord** et les **rapports** les publient.
+
+```
+crates.io ──► pipeline/ ──appelle──► detector/ ──► data/ ──► warehouse/ ──► dashboard/, reports/
+              (Dagster)              (pqcobs)      (brut)    (dbt+DuckDB)
+```
+
+| Dossier | Rôle | Phase | État |
+|---|---|---|---|
+| `detector/` | Paquet Python `pqcobs` : analyse une crate et produit son CBOM | 1 | terminé |
+| `pipeline/` | Paquet Python `pqcobs_pipeline` : scan incrémental de crates.io, orchestré par Dagster | 2 | en cours |
+| `warehouse/` | Modélisation des résultats (dbt + DuckDB), historique | 3 | à venir |
+| `dashboard/` | Tableau de bord public (site statique) | 4 | à venir |
+| `action/` | GitHub Action : le CBOM d'un dépôt à chaque push | 4 | à venir |
+| `reports/` | Rapports publiés (« État de crates.io ») | 5 | à venir |
+| `data/` | Données téléchargées et produites, **ignorées par git** | — | — |
+
+Les dossiers « à venir » ne contiennent pour l'instant qu'un README qui décrit leur rôle.
+
+### `detector/` — le détecteur (`pqcobs`)
+
+Bibliothèque et ligne de commande, publiable seule sur PyPI. Elle ne fait que *lire* les
+sources : rien n'est compilé ni exécuté.
+
+```
+detector/
+├── pyproject.toml          configuration du paquet (dépendances, pytest, ruff)
+├── src/pqcobs/
+│   ├── knowledge/          base de connaissances
+│   │   ├── crates.yaml       crates ↔ algorithmes, et symboles du code (N2)
+│   │   └── algorithms.yaml   catalogue des algorithmes et leur classification
+│   ├── manifest.py         N1 : lecture de Cargo.toml / Cargo.lock, algorithmes déduits
+│   ├── source.py           N2 : analyse du code Rust avec tree-sitter
+│   ├── cfg.py              évaluation des conditions #[cfg(…)] (code compilé ou non)
+│   ├── detection.py        modèle commun : une détection (algorithme, niveau, confiance…)
+│   ├── cbom.py             analyse complète d'une crate et assemblage du CBOM CycloneDX
+│   ├── fetch.py            téléchargement et vérification des sources depuis crates.io
+│   └── cli.py              commande `pqcobs scan`
+└── tests/
+    ├── corpus/             crates étiquetées à la main, lots tirés au hasard, RESULTS.md
+    ├── fixtures/           crate de démonstration et son CBOM attendu
+    ├── schemas/            schéma officiel CycloneDX 1.7, pour valider les CBOM
+    └── support/            outillage de mesure (étiquettes, scores, tirages, RESULTS.md)
+```
+
+### `pipeline/` — le scan de crates.io (`pqcobs_pipeline`)
+
+Paquet séparé, qui dépend du détecteur : `pqcobs` reste ainsi léger, sans Dagster. Le pipeline
+est un graphe de trois *assets* Dagster :
+
+1. **`crates_io_dump`** : télécharge le dump quotidien de crates.io (~2,5 Go) et n'en garde que
+   les colonnes utiles ;
+2. **`population`** : les 2 000 crates les plus téléchargées sur 90 jours, à leur version par
+   défaut ; enregistre une partition de scan par crate ;
+3. **`crate_scan`** : une partition par crate (`nom@version`) : sources téléchargées et
+   vérifiées, analyse N1 + N2, fichiers de résultats. Chaque partition n'est faite qu'une fois
+   par version du détecteur (traitement incrémental).
+
+```
+pipeline/
+├── pyproject.toml          configuration du paquet ; [tool.dagster] pour `dagster dev`
+├── src/pqcobs_pipeline/
+│   ├── crates_io.py        dump de crates.io : extraction, population, instantané daté
+│   ├── scan.py             scan d'une crate, empreinte du détecteur
+│   └── definitions.py      assets, ressources et partitions Dagster (point d'entrée)
+└── tests/
+    └── support/fakes.py    faux crates.io (mini-dump, archives .crate) servis en file://
+```
+
+### `data/` — les données (hors git)
+
+Rien n'y est versionné : tout se télécharge ou se recalcule.
+
+```
+data/
+├── corpus/                 sources des crates du corpus (cache de la mesure)
+├── crates-io-dump/         archive du dump et tables allégées (remplacées à chaque dump)
+├── populations/            un instantané par dump : AAAA-MM-JJ.jsonl
+├── sources/                sources des crates scannées (cache)
+├── scans/<détecteur>/<crate>@<version>/
+│                           cbom.json, detections.jsonl, scan.json
+└── dagster/                instance Dagster (DAGSTER_HOME) : historique des exécutions
+```
+
+`<détecteur>` est la version du détecteur suivie d'une empreinte de son code et de sa base
+(ex. `0.0.1-8c4a5a1e9ab0`) : un détecteur modifié écrit dans un nouveau dossier, sans effacer
+les résultats précédents, qui restent comparables.
 
 ## Démarrage rapide
 
@@ -185,6 +266,30 @@ pqcobs --help
 
 Chaque algorithme trouvé y apparaît avec sa classification post-quantique, la façon dont il a
 été détecté (dépendance, code source) et une confiance entre 0 et 1.
+
+## Lancer le pipeline
+
+Installer les deux paquets (venv activé, depuis la racine du dépôt) :
+
+```sh
+pip install -e ./detector -e "./pipeline[dev]"
+pytest pipeline
+```
+
+Dagster garde l'historique des exécutions (quelles partitions sont faites, avec quel
+détecteur) dans le dossier désigné par la variable `DAGSTER_HOME` : on le place dans `data/`.
+Sans elle, Dagster utilise un dossier temporaire et oublie tout à l'arrêt.
+
+```zsh
+export DAGSTER_HOME="$PWD/data/dagster"    # chemin absolu obligatoire
+mkdir -p "$DAGSTER_HOME"
+cd pipeline && dagster dev                 # interface sur http://localhost:3000
+```
+
+Sous Windows (PowerShell) : `$env:DAGSTER_HOME = "$PWD\data\dagster"`.
+
+Dans l'interface : matérialiser `population` (télécharge le dump, ~2,5 Go), puis lancer
+`crate_scan` sur les partitions manquantes.
 
 ## Lexique
 
@@ -249,9 +354,14 @@ Chaque algorithme trouvé y apparaît avec sa classification post-quantique, la 
 | Terme | Définition |
 |---|---|
 | **Asset** | Dans Dagster, une donnée produite par le pipeline (fichier, table, valeur), décrite par la fonction qui la calcule et les assets dont elle dépend. |
+| **code_version** | Dans Dagster, la version du code qui produit un asset. Ici, l'empreinte du détecteur : une partition scannée avec un autre détecteur est signalée comme périmée. |
 | **Dagster** | Orchestrateur open source écrit en Python. Il décrit le pipeline comme un graphe d'*assets* plutôt que de tâches, retient ce qui a été produit, quand et à partir de quoi, et offre une interface web pour lancer et suivre les exécutions. |
+| **Dump** | Copie complète d'une base de données, publiée en fichiers. crates.io publie chaque nuit la partie publique de la sienne (un CSV par table). |
 | **Incrémental** | Traitement qui ne refait que ce qui a changé (ici : nouvelle version d'une crate, du détecteur ou de la base de connaissances), au lieu de tout recalculer. |
+| **JSON Lines** | Format texte avec un objet JSON par ligne (`.jsonl`) : simple à écrire au fil de l'eau, lu directement par DuckDB. |
 | **Orchestrateur** | Outil qui enchaîne les étapes d'un pipeline de données dans le bon ordre, les planifie, relance ce qui a échoué et garde l'historique des exécutions. |
+| **Partition** | Dans Dagster, une tranche d'un asset suivie séparément : ici, le scan d'une crate (`ring@0.17.14`). On peut lancer, relancer ou rattraper chaque partition seule. |
+| **Ressource** | Dans Dagster, un objet fourni aux assets (URL d'un service, dossier de stockage) : on la remplace dans les tests sans toucher aux assets. |
 
 ## Licence
 

@@ -21,10 +21,11 @@ import pytest
 
 from cyclonedx_schema import cyclonedx_validator, load_json
 from pqcobs import __version__
-from pqcobs.cbom import build_cbom, render_cbom
+from pqcobs.cbom import analyze, build_cbom, render_cbom
 from pqcobs.detection import Detection, Level
 from pqcobs.knowledge import KnowledgeBase, load_knowledge
-from pqcobs.manifest import Package
+from pqcobs.manifest import Package, detect_from_manifest
+from pqcobs.source import detect_from_source
 
 FIXTURE = Path(__file__).parent / "fixtures" / "demo-signer"
 
@@ -59,6 +60,19 @@ def test_output_is_reproducible(kb: KnowledgeBase) -> None:
     second = json.dumps(build_cbom(FIXTURE, kb))
 
     assert first == second
+
+
+def test_analysis_gives_the_detections_behind_the_cbom(kb: KnowledgeBase) -> None:
+    # Le pipeline (phase 2) range le CBOM *et* les détections à plat : `analyze` lit la crate
+    # une seule fois, `render_cbom` assemble ensuite le document sans relire de fichier.
+    analysis = analyze(FIXTURE, kb)
+
+    assert analysis.package.name == "demo-signer"
+    assert analysis.detections == (
+        detect_from_manifest(FIXTURE / "Cargo.toml", kb) + detect_from_source(FIXTURE, kb)
+    )
+    cbom = render_cbom(analysis.package, analysis.libraries, analysis.detections, kb)
+    assert cbom == build_cbom(FIXTURE, kb)
 
 
 # --- Cas particuliers, sur des détections fabriquées ------------------------------------------

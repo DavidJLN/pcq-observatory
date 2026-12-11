@@ -168,6 +168,30 @@ def read_population(tables: Path, size: int = POPULATION_SIZE) -> list[CrateRele
     return releases[:size]
 
 
+def write_population(releases: Sequence[CrateRelease], path: Path, dump_timestamp: str) -> None:
+    """Écrit l'instantané de la population : une ligne JSON par crate, avec son rang.
+
+    Chaque ligne porte la date du dump : l'entrepôt (phase 3) empile les instantanés et suit
+    ainsi, dump après dump, quelles crates dominent et à quelle version.
+    """
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lines = (
+        json.dumps(
+            {
+                "dump": dump_timestamp,
+                "rank": rank,
+                "crate": release.name,
+                "version": release.version,
+                "checksum": release.checksum,
+                "recent_downloads": release.recent_downloads,
+            }
+        )
+        + "\n"
+        for rank, release in enumerate(releases, start=1)
+    )
+    path.write_text("".join(lines), encoding="utf-8")
+
+
 def _rows(path: Path) -> Iterator[dict[str, str]]:
     """Les lignes d'un CSV extrait, une à la fois (les tables complètes ne tiennent pas toutes
     en mémoire sous forme de dictionnaires)."""
