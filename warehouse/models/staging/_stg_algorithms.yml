@@ -1,0 +1,29 @@
+# Documentation et tests de stg_algorithms.
+# Mêmes conventions que _stg_populations.yml (entrées des tests unitaires en SQL typé).
+models:
+  - name: stg_algorithms
+    description: >
+      Le catalogue des algorithmes de chaque détecteur, renommé. Un même identifiant peut
+      changer de classification d'un détecteur à l'autre : le grain est (détecteur, algorithme).
+    columns:
+      - name: detector_version
+        data_tests: [not_null]
+      - name: algorithm_id
+        data_tests: [not_null]
+      - name: algorithm_name
+        data_tests: [not_null]
+      - name: family
+        data_tests: [not_null]
+      - name: primitive
+        data_tests: [not_null]
+      - name: classification
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: "{{ var('classifications') }}"
+      - name: standard
+      - name: components
+    data_tests:
+      - unique:
+          column_name: "detector_version || '/' || algorithm_id"

@@ -16,9 +16,25 @@ flags:
   # de la machine sans nécessité.
   send_anonymous_usage_stats: false
 
+vars:
+  # Les classes post-quantiques de la base de connaissances (voir CLAUDE.md et
+  # pqcobs.knowledge.Classification). Une valeur hors de cette liste fait échouer les tests :
+  # une nouvelle classe doit être ajoutée ici sciemment, pas découverte dans un graphique.
+  classifications:
+    - quantum-vulnerable
+    - quantum-resistant
+    - quantum-weakened
+    - quantum-safe-symmetric
+    - hybrid
+    - classically-broken
+
 models:
   pqcobs_warehouse:
     # La couche staging est faite de vues : elles ne stockent rien et relisent les fichiers
     # bruts à chaque requête, donc elles sont toujours à jour et ne coûtent rien à reconstruire.
     staging:
       +materialized: view
+    # Les marts (dimensions, puis faits) sont des tables : calculées une fois par `dbt build`,
+    # elles sont lues telles quelles par les rapports, sans relire les fichiers bruts.
+    marts:
+      +materialized: table

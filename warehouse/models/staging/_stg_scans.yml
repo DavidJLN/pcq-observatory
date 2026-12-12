@@ -1,0 +1,22 @@
+# Documentation et tests de stg_scans.
+# Mêmes conventions que _stg_populations.yml (entrées des tests unitaires en SQL typé).
+models:
+  - name: stg_scans
+    description: Un scan réussi par ligne, renommé. Aucune règle métier.
+    columns:
+      - name: detector_version
+        data_tests: [not_null]
+      - name: crate_name
+        data_tests: [not_null]
+      - name: crate_version
+        data_tests: [not_null]
+      - name: checksum
+        data_tests: [not_null]
+      - name: detection_count
+        data_tests:
+          - not_null
+          - in_range: {arguments: {min_value: 0, max_value: 100000}}
+    data_tests:
+      # Le grain : une crate@version n'est scannée qu'une fois par détecteur.
+      - unique:
+          column_name: "detector_version || '/' || crate_name || '@' || crate_version"

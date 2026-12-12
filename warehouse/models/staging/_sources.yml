@@ -42,3 +42,100 @@ sources:
             description: Somme SHA-256 de l'archive de cette version, publiée par crates.io.
           - name: recent_downloads
             description: Téléchargements sur les 90 derniers jours.
+
+      - name: scans
+        description: >
+          Un résumé par scan réussi (data/scans/<détecteur>/<crate>@<version>/scan.json) :
+          quelle crate, quelle archive, quel détecteur, combien de détections. Un scan raté
+          n'écrit rien : l'absence de fichier est l'absence de scan.
+        config:
+          # `format = 'auto'` : chaque fichier est un objet JSON indenté, pas une ligne.
+          external_location: >-
+            read_json('{{ env_var('PQCOBS_DATA_DIR', '../data') }}/scans/*/*/scan.json',
+              format = 'auto',
+              columns = struct_pack(
+                crate := 'VARCHAR',
+                version := 'VARCHAR',
+                checksum := 'VARCHAR',
+                detector := 'VARCHAR',
+                detections := 'INTEGER'))
+        columns:
+          - name: crate
+          - name: version
+          - name: checksum
+            description: Somme SHA-256 de l'archive vérifiée avant l'analyse.
+          - name: detector
+            description: Version du détecteur et empreinte de son code et de sa base.
+          - name: detections
+            description: Nombre de lignes du fichier detections.jsonl voisin.
+
+      - name: detections
+        description: >
+          Les détections à plat, une par ligne (data/scans/<détecteur>/<crate>@<version>/
+          detections.jsonl). Le détecteur n'est pas dans les lignes, seulement dans le chemin :
+          `filename = true` ajoute le chemin de chaque fichier en colonne.
+        config:
+          external_location: >-
+            read_json('{{ env_var('PQCOBS_DATA_DIR', '../data') }}/scans/*/*/detections.jsonl',
+              format = 'newline_delimited',
+              filename = true,
+              columns = struct_pack(
+                crate := 'VARCHAR',
+                version := 'VARCHAR',
+                algorithm := 'VARCHAR',
+                classification := 'VARCHAR',
+                level := 'VARCHAR',
+                confidence := 'DOUBLE',
+                source := 'VARCHAR',
+                location := 'VARCHAR',
+                line := 'INTEGER'))
+        columns:
+          - name: filename
+            description: Chemin du fichier lu, ajouté par DuckDB.
+          - name: algorithm
+            description: Identifiant de l'algorithme dans la base de connaissances.
+          - name: classification
+            description: Classification de l'algorithme, recopiée par le scan.
+          - name: level
+            description: Niveau de détection (N1 manifeste, N2 code source).
+          - name: confidence
+            description: Confiance de la détection, entre 0 et 1.
+          - name: source
+            description: >
+              Crate d'où vient la détection : une dépendance (N1) ou la crate dont le code
+              utilise le symbole (N2).
+          - name: location
+            description: Fichier source de la détection (N2 seulement).
+          - name: line
+            description: Ligne dans ce fichier (N2 seulement).
+
+      - name: algorithms
+        description: >
+          Le catalogue des algorithmes de chaque détecteur
+          (data/knowledge/<détecteur>/algorithms.jsonl), exporté par l'asset `knowledge_base`.
+        config:
+          external_location: >-
+            read_json('{{ env_var('PQCOBS_DATA_DIR', '../data') }}/knowledge/*/algorithms.jsonl',
+              format = 'newline_delimited',
+              columns = struct_pack(
+                detector := 'VARCHAR',
+                id := 'VARCHAR',
+                name := 'VARCHAR',
+                family := 'VARCHAR',
+                primitive := 'VARCHAR',
+                classification := 'VARCHAR',
+                standard := 'VARCHAR',
+                components := 'VARCHAR[]'))
+        columns:
+          - name: detector
+          - name: id
+          - name: name
+          - name: family
+            description: Famille de l'algorithme (registre CycloneDX quand elle y figure).
+          - name: primitive
+            description: Type de primitive, vocabulaire CycloneDX (signature, kem, hash…).
+          - name: classification
+          - name: standard
+            description: Référence normative, si elle existe.
+          - name: components
+            description: Composantes d'un hybride (vide sinon).

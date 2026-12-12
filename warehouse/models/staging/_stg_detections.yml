@@ -1,0 +1,98 @@
+# Documentation et tests de stg_detections.
+# Mêmes conventions que _stg_populations.yml (entrées des tests unitaires en SQL typé).
+models:
+  - name: stg_detections
+    description: >
+      Une détection par ligne, avec le détecteur qui l'a produite (lu dans le chemin du
+      fichier). Aucune règle métier, aucun filtrage.
+    columns:
+      - name: detector_version
+        data_tests: [not_null]
+      - name: crate_name
+        data_tests: [not_null]
+      - name: crate_version
+        data_tests: [not_null]
+      - name: algorithm_id
+        data_tests: [not_null]
+      - name: classification
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: "{{ var('classifications') }}"
+      - name: level
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [N1, N2]
+      - name: confidence
+        data_tests:
+          - not_null
+          - in_range: {arguments: {min_value: 0, max_value: 1}}
+      - name: source_crate
+        data_tests: [not_null]
+      - name: location
+        description: Fichier source (N2 seulement, nul en N1).
+      - name: line
+        description: Ligne dans ce fichier (N2 seulement, nulle en N1).
+
+unit_tests:
+  - name: stg_detections_reads_the_detector_from_the_file_path
+    description: >
+      Le détecteur est le dossier grand-parent du fichier
+      (…/scans/<détecteur>/<crate>@<version>/detections.jsonl), quel que soit le dossier
+      de données choisi.
+    model: stg_detections
+    given:
+      - input: source('pipeline', 'detections')
+        format: sql
+        rows: |
+          select
+              '/tmp/autre/scans/0.0.1-abc/ring@0.17.14/detections.jsonl'::varchar as filename,
+              'ring'::varchar as crate,
+              '0.17.14'::varchar as version,
+              'sha-256'::varchar as algorithm,
+              'quantum-safe-symmetric'::varchar as classification,
+              'N2'::varchar as level,
+              1.0::double as confidence,
+              'ring'::varchar as source,
+              'src/lib.rs'::varchar as location,
+              12::integer as line
+    expect:
+      rows:
+        - detector_version: 0.0.1-abc
+          crate_name: ring
+          crate_version: "0.17.14"
+          algorithm_id: sha-256
+          classification: quantum-safe-symmetric
+          level: N2
+          confidence: 1.0
+          source_crate: ring
+          location: src/lib.rs
+          line: 12
+
+  - name: stg_detections_reads_windows_paths_too
+    description: >
+      Sous Windows, DuckDB écrit les chemins avec des barres obliques inverses : le projet se
+      lance aussi sous Windows (CLAUDE.md), le détecteur doit y être lu de la même façon.
+    model: stg_detections
+    given:
+      - input: source('pipeline', 'detections')
+        format: sql
+        rows: |
+          select
+              'C:\data\scans\0.0.1-abc\ring@0.17.14\detections.jsonl'::varchar as filename,
+              'ring'::varchar as crate,
+              '0.17.14'::varchar as version,
+              'rsa-signature'::varchar as algorithm,
+              'quantum-vulnerable'::varchar as classification,
+              'N1'::varchar as level,
+              0.5::double as confidence,
+              'rsa'::varchar as source,
+              null::varchar as location,
+              null::integer as line
+    expect:
+      rows:
+        - detector_version: 0.0.1-abc
+          crate_name: ring
