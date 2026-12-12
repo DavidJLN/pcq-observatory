@@ -2,9 +2,10 @@
 
 > Observatoire de la préparation post-quantique de l'écosystème open source.
 
-**Statut : en construction. Le détecteur (phase 1) est terminé ; le pipeline de scan de
-crates.io (phase 2) tourne sur les 2 000 crates les plus téléchargées et est en cours de
-finalisation.**
+**Statut : en construction. Le détecteur (phase 1) et le pipeline de scan de crates.io
+(phase 2) sont terminés : les 2 000 crates les plus téléchargées sont scannées, puis seules
+leurs nouvelles versions le sont à chaque rafraîchissement hebdomadaire. Prochaine étape :
+l'entrepôt de données (phase 3).**
 
 La migration vers la cryptographie post-quantique commence par un **inventaire** : savoir quels
 algorithmes sont utilisés, où, et lesquels seront cassés par un ordinateur quantique (RSA, ECDSA,
@@ -107,8 +108,8 @@ main.
 |---|---|---|
 | 0 | Cadrage : base de connaissances, schéma CBOM, corpus de test | terminé |
 | 1 | Détecteur N1 + N2 + sortie CBOM + CLI | terminé |
-| 2 | Pipeline : scan de ~2 000 crates de crates.io | **en cours** |
-| 3 | Entrepôt de données et historique | à faire |
+| 2 | Pipeline : scan de ~2 000 crates de crates.io | terminé |
+| 3 | Entrepôt de données et historique | **prochaine étape** |
 | 4 | Tableau de bord, GitHub Action, publication PyPI | à faire |
 | 5 | Premier rapport « État de crates.io » | à faire |
 
@@ -199,7 +200,7 @@ crates.io ──► pipeline/ ──appelle──► detector/ ──► data/ �
 | Dossier | Rôle | Phase | État |
 |---|---|---|---|
 | `detector/` | Paquet Python `pqcobs` : analyse une crate et produit son CBOM | 1 | terminé |
-| `pipeline/` | Paquet Python `pqcobs_pipeline` : scan incrémental de crates.io, orchestré par Dagster | 2 | en cours |
+| `pipeline/` | Paquet Python `pqcobs_pipeline` : scan incrémental de crates.io, orchestré par Dagster | 2 | terminé |
 | `warehouse/` | Modélisation des résultats (dbt + DuckDB), historique | 3 | à venir |
 | `dashboard/` | Tableau de bord public (site statique) | 4 | à venir |
 | `action/` | GitHub Action : le CBOM d'un dépôt à chaque push | 4 | à venir |

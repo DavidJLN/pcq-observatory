@@ -131,7 +131,7 @@ cp pipeline/dagster.yaml "$DAGSTER_HOME/"   # config versionnée de l'instance (
 |---|---|---|
 | 0 | Cadrage : base de connaissances (~30 crates), schéma CBOM, corpus de test | terminé |
 | 1 | Détecteur N1 + N2 + sortie CBOM + CLI (TDD) | terminé (limites connues : README) |
-| 2 | Pipeline Dagster : dump crates.io, scan ~2 000 crates, incrémental | **en cours** |
+| 2 | Pipeline Dagster : dump crates.io, scan ~2 000 crates, incrémental | terminé |
 | 3 | Entrepôt dbt/DuckDB, tests de qualité, historique | à faire |
 | 4 | Dashboard + GitHub Action + publication PyPI | à faire |
 | 5 | Premier rapport « État de crates.io » | à faire |
