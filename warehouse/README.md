@@ -3,3 +3,71 @@
 Projet dbt sur DuckDB : modèles `staging` (données brutes nettoyées), puis faits et dimensions
 (crates, versions, algorithmes, détections). Tests de qualité dbt et historisation pour suivre
 l'évolution de l'écosystème dans le temps.
+
+## Cadrage
+
+### Sources
+
+Les sorties brutes du pipeline (phase 2), lues directement par DuckDB, sans import :
+
+- `data/populations/<jour>.jsonl` : la population de chaque dump (rang, crate, version) ;
+- `data/scans/<détecteur>/<crate@version>/scan.json` et `detections.jsonl` : les scans réussis
+  et leurs détections ;
+- la base de connaissances, exportée en JSON Lines par le pipeline (DuckDB ne lit pas le YAML),
+  versionnée comme le détecteur par son empreinte.
+
+### Modèle
+
+- **staging** : une vue par source, typée et nettoyée, sans règle métier ;
+- **dimensions** : crates, algorithmes (classification), versions du détecteur, dumps ;
+- **faits** : `fct_population` (une ligne par crate et par dump : le dénominateur, avec la
+  présence ou non d'un scan), `fct_detections` (une ligne par détection), puis le statut de
+  chaque crate par dump et par niveau.
+
+### Historique
+
+Les instantanés de population sont datés et jamais réécrits : l'historique est un **fait
+d'instantanés périodiques** (une ligne par crate et par dump), pas un `dbt snapshot` (qui sert
+quand la source est écrasée).
+
+**Comparabilité à détecteur constant** : chaque fait garde la version du détecteur qui l'a
+produit, et une série publiée ne compare que des mesures du même détecteur. Un changement de
+détecteur demande de rescanner l'historique plutôt que de mélanger, dans une même courbe,
+l'évolution de l'écosystème et celle de l'outil.
+
+### Statut d'une crate : la qualité avant le verdict
+
+Le faux positif est le risque principal du projet ; le faux négatif sur un algorithme cassé
+est un risque de sécurité. Le statut est donc construit pour ne rien masquer et ne rien
+affirmer au-delà de ce que le détecteur mesure :
+
+- **aucune perte d'information** : les faits gardent toutes les détections, avec leur niveau
+  et leur confiance, sans filtrage ;
+- **un statut par niveau, jamais fusionné** : N1 (dépendances, « exposition ») et N2 (code
+  source, « usage ») ont des précisions mesurées différentes ; les additionner rendrait le
+  chiffre ininterprétable ;
+- **pas de seuil de confiance arbitraire** : un seuil masquerait des algorithmes cassés
+  (3DES hérité de `aws-lc-rs` par `rustls`, confiance 0,03). Il ne sera fixé que s'il est
+  calibré sur le corpus étiqueté, au moment d'un rapport ;
+- **des libellés descriptifs, pas de verdict** : « vulnérable sans alternative PQ détectée »,
+  « PQ ou hybride détecté », « aucune crypto détectée » — jamais « prête » ni « sans crypto »,
+  qu'un détecteur ne peut pas garantir ;
+- **la classe la plus urgente prime** : `classically-broken`, puis `quantum-vulnerable` sans
+  post-quantique, puis avec, etc. ; cette règle est couverte par des tests unitaires dbt,
+  cas limites compris.
+
+### Orchestration
+
+dbt d'abord autonome (`dbt build`), branché à Dagster (`dagster-dbt`) au dernier pas, pour une
+traçabilité de bout en bout, du dump de crates.io à l'indicateur.
+
+### Pas prévus
+
+| Pas | Contenu |
+|---|---|
+| 3.1 | Squelette dbt-duckdb, sources déclarées, un premier modèle de staging testé |
+| 3.2 | Export de la base de connaissances, staging et dimensions |
+| 3.3 | `fct_population` et `fct_detections`, tests de données et tests unitaires |
+| 3.4 | Statut des crates par niveau, selon les règles ci-dessus |
+| 3.5 | Historique sur deux dumps réels (11 et 12 décembre 2026) |
+| 3.6 | Intégration Dagster (`dagster-dbt`) et documentation |

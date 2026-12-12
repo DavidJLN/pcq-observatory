@@ -4,7 +4,7 @@
 
 **Statut : en construction. Le détecteur (phase 1) et le pipeline de scan de crates.io
 (phase 2) sont terminés : les 2 000 crates les plus téléchargées sont scannées, puis seules
-leurs nouvelles versions le sont à chaque rafraîchissement hebdomadaire. Prochaine étape :
+leurs nouvelles versions le sont à chaque rafraîchissement hebdomadaire. En cours :
 l'entrepôt de données (phase 3).**
 
 La migration vers la cryptographie post-quantique commence par un **inventaire** : savoir quels
@@ -109,7 +109,7 @@ main.
 | 0 | Cadrage : base de connaissances, schéma CBOM, corpus de test | terminé |
 | 1 | Détecteur N1 + N2 + sortie CBOM + CLI | terminé |
 | 2 | Pipeline : scan de ~2 000 crates de crates.io | terminé |
-| 3 | Entrepôt de données et historique | **prochaine étape** |
+| 3 | Entrepôt de données et historique | **en cours** |
 | 4 | Tableau de bord, GitHub Action, publication PyPI | à faire |
 | 5 | Premier rapport « État de crates.io » | à faire |
 
@@ -450,15 +450,22 @@ Le premier lancement n'attend pas le lundi : matérialiser `population` dans l'i
 | **Asset** | Dans Dagster, une donnée produite par le pipeline (fichier, table, valeur), décrite par la fonction qui la calcule et les assets dont elle dépend. |
 | **code_version** | Dans Dagster, la version du code qui produit un asset. Ici, l'empreinte du détecteur : une partition scannée avec un autre détecteur est signalée comme périmée. |
 | **Dagster** | Orchestrateur open source écrit en Python. Il décrit le pipeline comme un graphe d'*assets* plutôt que de tâches, retient ce qui a été produit, quand et à partir de quoi, et offre une interface web pour lancer et suivre les exécutions. |
+| **dbt** | *data build tool* : outil qui décrit les transformations d'un entrepôt comme des requêtes SQL versionnées (un fichier par table), les exécute dans l'ordre de leurs dépendances, et les vérifie par des tests (tests de données sur les tables produites, tests unitaires sur des entrées fabriquées). |
+| **Dimension** | Dans un entrepôt, table qui décrit le contexte des faits (une crate, un algorithme et sa classification, une version du détecteur, une date de dump) : c'est par elle qu'on filtre et qu'on regroupe. |
+| **DuckDB** | Base de données analytique *embarquée* : une bibliothèque, sans serveur, dont la base tient dans un seul fichier. Elle stocke les données par colonne, ce qui rend rapides les agrégations sur beaucoup de lignes, et lit directement JSON Lines, CSV et Parquet. C'est l'équivalent local d'un entrepôt cloud (Snowflake, BigQuery). |
 | **Dump** | Copie complète d'une base de données, publiée en fichiers. crates.io publie chaque nuit la partie publique de la sienne (un CSV par table). |
+| **Entrepôt de données** | Base organisée pour l'analyse plutôt que pour les opérations courantes : les données brutes y sont nettoyées puis modélisées en faits et dimensions, et l'historique y est conservé pour suivre une évolution dans le temps. |
+| **Fait** | Dans un entrepôt, table des événements ou des mesures, à un *grain* précis (une ligne = une crate dans un dump, une détection…) : c'est elle qu'on compte et qu'on agrège. |
 | **Incrémental** | Traitement qui ne refait que ce qui a changé (ici : nouvelle version d'une crate, du détecteur ou de la base de connaissances), au lieu de tout recalculer. |
 | **JSON Lines** | Format texte avec un objet JSON par ligne (`.jsonl`) : simple à écrire au fil de l'eau, lu directement par DuckDB. |
+| **OLAP / OLTP** | Les deux familles de bases de données. OLTP (transactionnelle, ex. PostgreSQL) : lire ou modifier quelques lignes à la fois, stockage par ligne. OLAP (analytique, ex. DuckDB) : agréger quelques colonnes sur toutes les lignes, stockage par colonne. |
 | **Orchestrateur** | Outil qui enchaîne les étapes d'un pipeline de données dans le bon ordre, les planifie, relance ce qui a échoué et garde l'historique des exécutions. |
 | **Partition** | Dans Dagster, une tranche d'un asset suivie séparément : ici, le scan d'une crate (`ring@0.17.14`). On peut lancer, relancer ou rattraper chaque partition seule. |
 | **Ressource** | Dans Dagster, un objet fourni aux assets (URL d'un service, dossier de stockage) : on la remplace dans les tests sans toucher aux assets. |
 | **Run key** | Clé attachée par un sensor à une exécution demandée : Dagster ne lance jamais deux fois une demande de même clé. |
 | **Schedule** | Dans Dagster, déclenchement d'un *job* (ensemble d'assets à produire) à heure fixe, décrit par une expression cron (`0 4 * * 1` : le lundi à 04 h). |
 | **Sensor** | Dans Dagster, fonction appelée à intervalle régulier qui regarde l'état du monde (fichiers, exécutions passées) et décide quelles exécutions demander. |
+| **Staging** | Première couche d'un entrepôt : une vue par source brute, renommée, typée et nettoyée, sans règle métier. Les couches suivantes ne lisent jamais les données brutes directement. |
 
 ## Licence
 

@@ -39,6 +39,8 @@ detector/    paquet Python `pqcobs` (publiable sur PyPI) : analyse un projet →
 pipeline/    orchestration Dagster : dump crates.io, scan du top 2 000, incrémental    [phase 2]
              (enrichissement RustSec/OSV reporté : à reprendre si un rapport en a besoin)
 warehouse/   projet dbt sur DuckDB : staging → faits/dimensions, historique            [phase 3]
+             (historique à détecteur constant ; statut par niveau, sans seuil ni verdict :
+             voir le cadrage dans warehouse/README.md)
 dashboard/   site statique TypeScript (Evidence.dev ou Observable Framework)          [phase 4]
 action/      GitHub Action (Docker) qui produit le CBOM d'un dépôt                    [phase 4]
 reports/     rapports publiés (« État de crates.io, <mois> <année> »)                 [phase 5]
@@ -132,7 +134,7 @@ cp pipeline/dagster.yaml "$DAGSTER_HOME/"   # config versionnée de l'instance (
 | 0 | Cadrage : base de connaissances (~30 crates), schéma CBOM, corpus de test | terminé |
 | 1 | Détecteur N1 + N2 + sortie CBOM + CLI (TDD) | terminé (limites connues : README) |
 | 2 | Pipeline Dagster : dump crates.io, scan ~2 000 crates, incrémental | terminé |
-| 3 | Entrepôt dbt/DuckDB, tests de qualité, historique | à faire |
+| 3 | Entrepôt dbt/DuckDB, tests de qualité, historique | **en cours** |
 | 4 | Dashboard + GitHub Action + publication PyPI | à faire |
 | 5 | Premier rapport « État de crates.io » | à faire |
 
