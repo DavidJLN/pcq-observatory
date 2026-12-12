@@ -238,7 +238,7 @@ detector/
 ### `pipeline/` — le scan de crates.io (`pqcobs_pipeline`)
 
 Paquet séparé, qui dépend du détecteur : `pqcobs` reste ainsi léger, sans Dagster. Le pipeline
-est un graphe de trois *assets* Dagster :
+est un graphe de quatre *assets* Dagster :
 
 1. **`crates_io_dump`** : télécharge le dump quotidien de crates.io (~2,5 Go) et n'en garde que
    les colonnes utiles ;
@@ -246,10 +246,12 @@ est un graphe de trois *assets* Dagster :
    défaut ; enregistre une partition de scan par crate ;
 3. **`crate_scan`** : une partition par crate (`nom@version`) : sources téléchargées et
    vérifiées, analyse N1 + N2, fichiers de résultats. Chaque partition n'est faite qu'une fois
-   par version du détecteur (traitement incrémental).
+   par version du détecteur (traitement incrémental) ;
+4. **`knowledge_base`** : exporte la base de connaissances du détecteur en JSON Lines, pour
+   l'entrepôt (DuckDB ne lit pas le YAML).
 
-Deux automatismes le font tourner seul : un *schedule* recalcule le dump et la population
-chaque lundi, et un *sensor* lance le scan des crates qui n'en ont pas encore avec le
+Deux automatismes le font tourner seul : un *schedule* recalcule le dump, la population et l'export de la
+base chaque lundi, et un *sensor* lance le scan des crates qui n'en ont pas encore avec le
 détecteur courant (voir « Lancer le pipeline »).
 
 ```
@@ -260,6 +262,7 @@ pipeline/
 │   ├── crates_io.py        dump de crates.io : extraction, population, instantané daté
 │   ├── scan.py             scan d'une crate, empreinte du détecteur, crates restant à scanner
 │   ├── automation.py       décision du sensor : quels scans lancer, garde-fous
+│   ├── knowledge_export.py export de la base de connaissances pour l'entrepôt
 │   └── definitions.py      assets, jobs, schedule, sensor et ressources (point d'entrée)
 └── tests/
     └── support/fakes.py    faux crates.io (mini-dump, archives .crate) servis en file://
@@ -277,6 +280,8 @@ data/
 ├── sources/                sources des crates scannées (cache)
 ├── scans/<détecteur>/<crate>@<version>/
 │                           cbom.json, detections.jsonl, scan.json
+├── knowledge/<détecteur>/  algorithms.jsonl : la base de connaissances de ce détecteur
+├── warehouse.duckdb        l'entrepôt, reconstruit par `dbt build`
 └── dagster/                instance Dagster (DAGSTER_HOME) : historique des exécutions
 ```
 

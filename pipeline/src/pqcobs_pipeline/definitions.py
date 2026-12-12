@@ -3,13 +3,15 @@
 `dagster dev` (lancé depuis pipeline/) importe ce module et lit `defs` (voir `[tool.dagster]`
 dans pyproject.toml).
 
-Le graphe : `crates_io_dump` → `population` → `crate_scan` (une partition par crate).
+Le graphe : `crates_io_dump` → `population` → `crate_scan` (une partition par crate), et à
+part `knowledge_base`, l'export de la base de connaissances pour l'entrepôt.
 
 Fichiers produits, sous le dossier de données (`data/` à la racine du dépôt) :
 - `crates-io-dump/` : l'archive du dump et ses tables allégées (écrasées à chaque dump) ;
 - `populations/<date du dump>.jsonl` : un instantané par dump, jamais réécrit ;
 - `sources/<crate>-<version>/` : les sources téléchargées et vérifiées (cache) ;
-- `scans/<détecteur>/<crate>@<version>/` : les résultats, un dossier par détecteur.
+- `scans/<détecteur>/<crate>@<version>/` : les résultats, un dossier par détecteur ;
+- `knowledge/<détecteur>/algorithms.jsonl` : le catalogue des algorithmes de ce détecteur.
 """
 
 from dataclasses import dataclass
@@ -54,6 +56,7 @@ from pqcobs_pipeline.crates_io import (
     read_population,
     write_population,
 )
+from pqcobs_pipeline.knowledge_export import write_algorithms
 from pqcobs_pipeline.scan import (
     detector_fingerprint,
     partition_key,
@@ -228,15 +231,30 @@ def crate_scan(
     )
 
 
+@asset(code_version=DETECTOR)
+def knowledge_base(data_directory: DataDirectory) -> MaterializeResult:
+    """Le catalogue des algorithmes du détecteur courant, en JSON Lines, pour l'entrepôt.
+
+    Rangé sous l'empreinte du détecteur, comme les scans : l'entrepôt relie chaque détection à
+    la classification de la base qui l'a produite.
+    """
+    kb = _knowledge()
+    write_algorithms(
+        kb, data_directory.root / "knowledge" / DETECTOR / "algorithms.jsonl", detector=DETECTOR
+    )
+    return MaterializeResult(metadata={"algorithms": len(kb.algorithms), "detector": DETECTOR})
+
+
 # --- Automatisation --------------------------------------------------------------------------
 # Un *job* est un ensemble d'assets à produire ensemble ; un *schedule* le lance à heure fixe ;
 # un *sensor* est une fonction que le démon de `dagster dev` appelle à intervalle régulier et
 # qui décide, d'après l'état du monde, quelles exécutions demander. Tous deux ne tournent que
 # si `dagster dev` tourne.
 
-# Le dump et la population, recalculés ensemble.
+# Le dump et la population, recalculés ensemble, et l'export de la base de connaissances
+# (quelques Ko, réécrit à l'identique tant que le détecteur ne change pas).
 refresh_population_job = define_asset_job(
-    "refresh_population", selection=[crates_io_dump, population]
+    "refresh_population", selection=[crates_io_dump, population, knowledge_base]
 )
 
 # Le scan d'une partition (une exécution par crate, comme depuis l'interface). Le job hérite
@@ -310,7 +328,7 @@ def scan_sensor(
 
 
 defs = Definitions(
-    assets=[crates_io_dump, population, crate_scan],
+    assets=[crates_io_dump, population, crate_scan, knowledge_base],
     jobs=[refresh_population_job, crate_scan_job],
     schedules=[weekly_refresh],
     sensors=[scan_sensor],

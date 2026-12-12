@@ -27,11 +27,13 @@ from pqcobs_pipeline.definitions import (
     crate_scan,
     crates_io_dump,
     defs,
+    knowledge_base,
     population,
+    refresh_population_job,
 )
 from pqcobs_pipeline.scan import ScanTimeoutError
 
-ASSETS = [crates_io_dump, population, crate_scan]
+ASSETS = [crates_io_dump, population, crate_scan, knowledge_base]
 
 
 def resources(tmp_path: Path) -> dict:
@@ -198,3 +200,29 @@ def test_population_reports_what_remains_to_scan(tmp_path: Path) -> None:
         resources=resources(tmp_path),
     )
     assert pending_after_population() == 0
+
+
+# --- Base de connaissances, exportée pour l'entrepôt ------------------------------------------
+
+
+def test_knowledge_base_is_exported_under_the_detector_fingerprint(tmp_path: Path) -> None:
+    result = materialize(ASSETS, selection=[knowledge_base], resources=resources(tmp_path))
+
+    assert result.success
+    export = tmp_path / "data" / "knowledge" / DETECTOR / "algorithms.jsonl"
+    rows = [json.loads(line) for line in export.read_text(encoding="utf-8").splitlines()]
+    assert {row["detector"] for row in rows} == {DETECTOR}
+    (materialization,) = result.asset_materializations_for_node("knowledge_base")
+    assert materialization.metadata["algorithms"].value == len(rows)
+
+
+def test_knowledge_base_is_versioned_by_the_detector_fingerprint() -> None:
+    # Comme le scan : un nouveau détecteur (code ou base modifiés) rend l'export périmé.
+    assert knowledge_base.code_versions_by_key[knowledge_base.key] == DETECTOR
+
+
+def test_weekly_refresh_also_exports_the_knowledge_base() -> None:
+    # Le rafraîchissement hebdomadaire tient l'export à jour : après un changement de
+    # détecteur, l'entrepôt trouve la base qui va avec les nouveaux scans.
+    selected = refresh_population_job.selection.resolve(defs.resolve_asset_graph())
+    assert knowledge_base.key in selected
