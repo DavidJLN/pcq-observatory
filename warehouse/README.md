@@ -28,7 +28,38 @@ Choix techniques :
 - **tests unitaires sans données** : leurs entrées sont écrites en SQL typé, ils tournent en
   CI où `data/` est vide, à l'heure de Paris pour que le calcul des dates en UTC soit
   vraiment vérifié ;
-- **statistiques d'usage de dbt désactivées** (`dbt_project.yml`).
+- **statistiques d'usage de dbt désactivées** (`dbt_project.yml`) ;
+- **dbt et Dagster dans le même venv** : dbt exige protobuf < 7, d'où la borne sur
+  `grpcio-health-checking` dans `requirements.txt` (sans elle, `dagster dev` ne démarre plus).
+
+## Modèles
+
+```
+models/
+├── staging/                vues sur les fichiers bruts, renommées et typées
+│   ├── _sources.yml        les sources : populations, scans, détections, algorithmes
+│   ├── stg_populations     une crate par dump (jour calculé en UTC)
+│   ├── stg_scans           un scan réussi par ligne
+│   ├── stg_detections      une détection par ligne, détecteur lu dans le chemin du fichier
+│   └── stg_algorithms      la base de connaissances de chaque détecteur
+└── marts/                  tables, lues par les rapports
+    ├── dim_dump            un dump par ligne (l'axe du temps)
+    ├── dim_crate           toute crate passée par la population, premier et dernier dump
+    ├── dim_detector        une version du détecteur (version de pqcobs, empreinte, scans)
+    └── dim_algorithm       un algorithme par détecteur, avec sa classification
+macros/tests/in_range.sql   test générique : valeur dans un intervalle
+tests/                      tests singuliers : cohérence entre sources
+```
+
+Les tests de cohérence entre sources (`tests/`) vérifient que :
+
+- chaque scan annonce autant de détections que son fichier en contient ;
+- chaque détection désigne un algorithme de la base de son détecteur, avec la même
+  classification ;
+- tout détecteur qui a produit des scans a exporté sa base (sinon : matérialiser l'asset
+  `knowledge_base` dans Dagster).
+
+Chacun a été vérifié sur une copie volontairement corrompue des données : il échoue bien.
 
 ## Cadrage
 

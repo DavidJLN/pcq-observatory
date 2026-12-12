@@ -1,0 +1,169 @@
+# Les dimensions de l'entrepôt : le contexte par lequel on filtre et regroupe les faits.
+# Matérialisées en tables (dbt_project.yml) : ce sont elles que liront les rapports et le
+# tableau de bord, sans relire les fichiers bruts.
+models:
+  - name: dim_dump
+    description: Un dump de crates.io par ligne, avec la taille de sa population.
+    columns:
+      - name: dump_date
+        description: Jour UTC du dump ; clé de la dimension.
+        data_tests: [not_null, unique]
+      - name: dump_at
+        data_tests: [not_null, unique]
+      - name: crate_count
+        description: Nombre de crates de la population de ce dump.
+        data_tests:
+          - not_null
+          # La population est le top 2 000 (POPULATION_SIZE du pipeline) : un autre nombre
+          # signale un dump tronqué ou un changement de périmètre à documenter.
+          - accepted_values:
+              arguments:
+                values: [2000]
+
+  - name: dim_crate
+    description: >
+      Une crate par ligne : toute crate entrée au moins une fois dans la population, avec le
+      premier et le dernier dump où elle y figure.
+    columns:
+      - name: crate_name
+        data_tests: [not_null, unique]
+      - name: first_seen_dump_date
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_dump')
+                field: dump_date
+      - name: last_seen_dump_date
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_dump')
+                field: dump_date
+      - name: dump_count
+        description: Nombre de dumps où la crate figure dans la population.
+        data_tests: [not_null]
+
+  - name: dim_detector
+    description: >
+      Une version du détecteur par ligne : toute version qui a produit des scans ou exporté
+      sa base de connaissances.
+    columns:
+      - name: detector_version
+        description: Version du paquet pqcobs et empreinte de son code et de sa base.
+        data_tests: [not_null, unique]
+      - name: pqcobs_version
+        data_tests: [not_null]
+      - name: fingerprint
+        description: Début de l'empreinte SHA-256 du code et de la base de connaissances.
+        data_tests: [not_null]
+      - name: scan_count
+        description: Nombre de scans réussis avec ce détecteur.
+        data_tests: [not_null]
+
+  - name: dim_algorithm
+    description: >
+      Un algorithme de la base de connaissances par ligne et par détecteur : la classification
+      d'un algorithme peut changer quand la base évolue, chaque détecteur garde la sienne.
+    columns:
+      - name: detector_version
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_detector')
+                field: detector_version
+      - name: algorithm_id
+        data_tests: [not_null]
+      - name: algorithm_name
+        data_tests: [not_null]
+      - name: family
+        data_tests: [not_null]
+      - name: primitive
+        data_tests: [not_null]
+      - name: classification
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: "{{ var('classifications') }}"
+      - name: standard
+      - name: components
+    data_tests:
+      - unique:
+          column_name: "detector_version || '/' || algorithm_id"
+
+unit_tests:
+  - name: dim_dump_counts_the_population_of_each_dump
+    model: dim_dump
+    given:
+      - input: ref('stg_populations')
+        format: sql
+        rows: |
+          select * from (values
+              ('2026-12-11 02:00:00+00'::timestamptz, '2026-12-11'::date, 'syn'),
+              ('2026-12-11 02:00:00+00'::timestamptz, '2026-12-11'::date, 'serde'),
+              ('2026-12-12 02:00:00+00'::timestamptz, '2026-12-12'::date, 'syn')
+          ) as t(dump_at, dump_date, crate_name)
+    expect:
+      rows:
+        - {dump_date: "2026-12-11", crate_count: 2}
+        - {dump_date: "2026-12-12", crate_count: 1}
+
+  - name: dim_crate_keeps_the_first_and_last_dump_of_each_crate
+    description: >
+      Une crate sortie de la population (serde, absente du dernier dump) reste dans la
+      dimension : ses scans passés doivent toujours se relier à elle.
+    model: dim_crate
+    given:
+      - input: ref('stg_populations')
+        format: sql
+        rows: |
+          select * from (values
+              ('2026-12-11'::date, 'syn'),
+              ('2026-12-11'::date, 'serde'),
+              ('2026-12-12'::date, 'syn')
+          ) as t(dump_date, crate_name)
+    expect:
+      rows:
+        - crate_name: serde
+          first_seen_dump_date: "2026-12-11"
+          last_seen_dump_date: "2026-12-11"
+          dump_count: 1
+        - crate_name: syn
+          first_seen_dump_date: "2026-12-11"
+          last_seen_dump_date: "2026-12-12"
+          dump_count: 2
+
+  - name: dim_detector_splits_version_and_fingerprint
+    description: >
+      L'empreinte est ce qui suit le dernier tiret : une version de pré-publication
+      (0.1.0-rc1) contient elle-même un tiret. Un détecteur qui n'a encore rien scanné (base
+      exportée juste après un changement) figure avec 0 scan.
+    model: dim_detector
+    given:
+      - input: ref('stg_scans')
+        format: sql
+        rows: |
+          select * from (values
+              ('0.0.1-d42b62b2de08'),
+              ('0.0.1-d42b62b2de08')
+          ) as t(detector_version)
+      - input: ref('stg_algorithms')
+        format: sql
+        rows: |
+          select * from (values
+              ('0.0.1-d42b62b2de08'),
+              ('0.1.0-rc1-0123456789ab')
+          ) as t(detector_version)
+    expect:
+      rows:
+        - detector_version: 0.0.1-d42b62b2de08
+          pqcobs_version: "0.0.1"
+          fingerprint: d42b62b2de08
+          scan_count: 2
+        - detector_version: 0.1.0-rc1-0123456789ab
+          pqcobs_version: 0.1.0-rc1
+          fingerprint: 0123456789ab
+          scan_count: 0
