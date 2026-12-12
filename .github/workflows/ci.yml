@@ -1,5 +1,5 @@
-# Intégration continue : à chaque push ou pull request, on vérifie lint + tests du détecteur
-# et du pipeline.
+# Intégration continue : à chaque push ou pull request, on vérifie lint + tests du détecteur,
+# du pipeline et de l'entrepôt.
 name: CI
 
 on:
@@ -44,3 +44,31 @@ jobs:
       - name: Validation Dagster
         working-directory: pipeline
         run: dagster definitions validate
+
+  warehouse:
+    runs-on: ubuntu-latest
+    # Fuseau de Paris, et non UTC comme par défaut sur GitHub : en UTC, une date mal calculée
+    # (fuseau de la session au lieu d'UTC) donnerait le bon jour par hasard, et le test
+    # unitaire qui la vérifie ne protégerait plus de rien.
+    env:
+      TZ: Europe/Paris
+      # Pas de données en CI (le dossier data/ est hors git) : un dossier vide suffit, car les
+      # tests unitaires fournissent leurs propres entrées.
+      PQCOBS_DATA_DIR: ${{ github.workspace }}/ci-data
+    defaults:
+      run:
+        working-directory: warehouse
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Installation
+        run: pip install -r requirements.txt && mkdir -p "$PQCOBS_DATA_DIR"
+      # Vérifie que le projet se lit (modèles, sources, tests) sans erreur ni avertissement.
+      - name: Validation dbt
+        run: dbt parse --warn-error
+      # Seuls les tests unitaires tournent ici : les tests de données ont besoin des vraies
+      # données, ils se lancent en local avec `dbt build`.
+      - name: Tests unitaires dbt
+        run: dbt test --select test_type:unit

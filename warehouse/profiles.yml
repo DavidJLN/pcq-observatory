@@ -1,0 +1,13 @@
+# Connexion de dbt à la base. Avec DuckDB, pas de serveur ni de mot de passe : la base est un
+# simple fichier, créé au premier `dbt build`. Ce fichier ne contient donc aucun secret et peut
+# être versionné (dbt le trouve car on lance dbt depuis warehouse/).
+#
+# Le dossier des données est lu dans la variable d'environnement PQCOBS_DATA_DIR, par défaut
+# ../data (le dossier data/ à la racine du dépôt) : la CI le remplace par un dossier vide.
+pqcobs_warehouse:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('PQCOBS_DATA_DIR', '../data') }}/warehouse.duckdb"
+      threads: 4

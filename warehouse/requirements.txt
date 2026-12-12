@@ -1,0 +1,6 @@
+# Entrepôt (phase 3) : dbt Core et son adaptateur DuckDB.
+# dbt Core 1.12 (Python) plutôt que dbt v2 : DuckDB n'est qu'en bêta dans v2, et des fonctions
+# de dbt-duckdb que l'on utilise (sources lues directement dans des fichiers) n'y sont pas
+# encore toutes. La ligne 1.12 est maintenue jusqu'en juillet 2027.
+dbt-core~=1.12.8
+dbt-duckdb~=1.11.1

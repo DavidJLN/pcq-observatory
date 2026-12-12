@@ -1,0 +1,88 @@
+# Documentation, tests de données et tests unitaires de stg_populations.
+#
+# Deux sortes de tests dans dbt :
+# - les tests de données (`data_tests`) s'exécutent sur les vraies tables produites : ils
+#   vérifient les données (pas de nulle, pas de doublon) ;
+# - les tests unitaires (`unit_tests`) remplacent les entrées du modèle par quelques lignes
+#   fabriquées et comparent la sortie à celle attendue : ils vérifient la logique du SQL, sans
+#   dépendre des données réelles (c'est ce qui permet le TDD).
+#
+# Les entrées des tests unitaires sont écrites en SQL (`format: sql`), avec des types
+# explicites : par défaut dbt interroge la source pour connaître ses colonnes, ce qu'il ne
+# sait pas faire pour une source lue dans des fichiers. Les tests ne dépendent ainsi d'aucune
+# donnée réelle, et tournent en CI où data/ est vide.
+models:
+  - name: stg_populations
+    description: >
+      Population de chaque dump de crates.io, typée et renommée : une ligne par crate et par
+      dump. Aucune règle métier.
+    columns:
+      - name: dump_at
+        description: Horodatage du dump (avec fuseau).
+        data_tests: [not_null]
+      - name: dump_date
+        description: >
+          Jour du dump, en UTC, comme le nom de l'instantané écrit par le pipeline. Calculé en
+          UTC quel que soit le fuseau de la machine qui lance dbt.
+        data_tests: [not_null]
+      - name: rank
+        data_tests: [not_null]
+      - name: crate_name
+        data_tests: [not_null]
+      - name: crate_version
+        data_tests: [not_null]
+      - name: checksum
+        data_tests: [not_null]
+      - name: recent_downloads
+        data_tests: [not_null]
+    data_tests:
+      # Le grain du modèle : une crate n'apparaît qu'une fois par dump.
+      - unique:
+          column_name: "dump_date || '/' || crate_name"
+
+unit_tests:
+  - name: stg_populations_renames_and_types_columns
+    description: Les colonnes brutes sont renommées et typées.
+    model: stg_populations
+    given:
+      - input: source('pipeline', 'populations')
+        format: sql
+        rows: |
+          select
+              '2026-12-12T02:00:27.327272964Z'::varchar as dump,
+              1::integer as rank,
+              'syn'::varchar as crate,
+              '3.0.10'::varchar as version,
+              '4ae9ccbe'::varchar as checksum,
+              1110738516::bigint as recent_downloads
+    expect:
+      rows:
+        - dump_at: "2026-12-12 02:00:27.327272+00"
+          dump_date: "2026-12-12"
+          rank: 1
+          crate_name: syn
+          crate_version: "3.0.10"
+          checksum: 4ae9ccbe
+          recent_downloads: 1110738516
+
+  - name: stg_populations_dump_date_is_utc_whatever_the_session_time_zone
+    description: >
+      Un dump publié à 23 h 30 UTC appartient au jour UTC, même si la session DuckDB est à
+      l'heure de Paris (où il est déjà 00 h 30 le lendemain). Sinon la date ne correspondrait
+      plus au nom de l'instantané, et deux dumps pourraient tomber le même jour.
+    model: stg_populations
+    given:
+      - input: source('pipeline', 'populations')
+        format: sql
+        rows: |
+          select
+              '2026-12-12T23:30:00.123456789Z'::varchar as dump,
+              1::integer as rank,
+              'syn'::varchar as crate,
+              '3.0.10'::varchar as version,
+              '4ae9ccbe'::varchar as checksum,
+              1::bigint as recent_downloads
+    expect:
+      rows:
+        - dump_date: "2026-12-12"
+          crate_name: syn

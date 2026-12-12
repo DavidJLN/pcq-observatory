@@ -1,0 +1,44 @@
+# Sources : les données brutes que dbt ne produit pas, ici les fichiers écrits par le pipeline
+# (phase 2). Avec dbt-duckdb, une source peut être un fichier : `external_location` dit à DuckDB
+# comment le lire, et `{{ source('pipeline', 'populations') }}` dans un modèle est remplacé par
+# cette lecture. Aucun import : les fichiers restent la référence.
+#
+# Les colonnes sont déclarées explicitement plutôt que devinées par DuckDB : si le pipeline
+# change de format, la lecture échoue bruyamment au lieu de changer de type en silence. Elles
+# sont lues telles quelles (texte pour la date) ; le typage est le travail du staging.
+sources:
+  - name: pipeline
+    description: Sorties brutes du pipeline Dagster (phase 2), en JSON Lines.
+    tables:
+      - name: populations
+        description: >
+          Un instantané par dump de crates.io (data/populations/<jour UTC>.jsonl) : les 2 000
+          crates les plus téléchargées sur 90 jours, à leur version par défaut. Les fichiers ne
+          sont jamais réécrits.
+        config:
+          # `external_location` est un gabarit où `{name}` désigne le nom de la table : les
+          # accolades y sont réservées, d'où `struct_pack(...)` plutôt que le littéral `{...}`
+          # de DuckDB pour décrire les colonnes.
+          external_location: >-
+            read_json('{{ env_var('PQCOBS_DATA_DIR', '../data') }}/{name}/*.jsonl',
+              format = 'newline_delimited',
+              columns = struct_pack(
+                dump := 'VARCHAR',
+                rank := 'INTEGER',
+                crate := 'VARCHAR',
+                version := 'VARCHAR',
+                checksum := 'VARCHAR',
+                recent_downloads := 'BIGINT'))
+        columns:
+          - name: dump
+            description: Horodatage du dump au format ISO 8601, en UTC, à la nanoseconde.
+          - name: rank
+            description: Rang de la crate par téléchargements récents (1 = la plus téléchargée).
+          - name: crate
+            description: Nom de la crate.
+          - name: version
+            description: Version par défaut de la crate au moment du dump.
+          - name: checksum
+            description: Somme SHA-256 de l'archive de cette version, publiée par crates.io.
+          - name: recent_downloads
+            description: Téléchargements sur les 90 derniers jours.

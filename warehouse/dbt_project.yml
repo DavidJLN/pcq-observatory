@@ -1,0 +1,24 @@
+# Projet dbt de l'entrepôt : transforme les sorties brutes du pipeline (JSON Lines) en tables
+# d'analyse, dans une base DuckDB. dbt lit ce fichier pour savoir où sont les modèles et comment
+# les construire ; la connexion à la base est décrite à part, dans profiles.yml.
+name: pqcobs_warehouse
+version: "0.1.0"
+profile: pqcobs_warehouse
+
+model-paths: ["models"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+
+clean-targets: ["target", "dbt_packages"]
+
+flags:
+  # Par défaut, dbt envoie des statistiques d'usage anonymes à son éditeur : rien ne sort
+  # de la machine sans nécessité.
+  send_anonymous_usage_stats: false
+
+models:
+  pqcobs_warehouse:
+    # La couche staging est faite de vues : elles ne stockent rien et relisent les fichiers
+    # bruts à chaque requête, donc elles sont toujours à jour et ne coûtent rien à reconstruire.
+    staging:
+      +materialized: view

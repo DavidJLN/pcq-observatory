@@ -4,6 +4,32 @@ Projet dbt sur DuckDB : modèles `staging` (données brutes nettoyées), puis fa
 (crates, versions, algorithmes, détections). Tests de qualité dbt et historisation pour suivre
 l'évolution de l'écosystème dans le temps.
 
+## Utilisation
+
+```sh
+pip install -r warehouse/requirements.txt   # une fois, venv activé
+cd warehouse
+dbt build                                   # construit les modèles et lance tous les tests
+dbt test --select test_type:unit            # tests unitaires seuls (sans données), comme en CI
+```
+
+La base est un fichier, `data/warehouse.duckdb`, recréé par `dbt build`. dbt se lance depuis
+`warehouse/` : il y trouve `profiles.yml` (connexion, sans secret) et lit les données dans
+`../data`, ou dans le dossier donné par `PQCOBS_DATA_DIR`.
+
+Choix techniques :
+
+- **dbt Core 1.12 + dbt-duckdb**, pas dbt v2 : DuckDB n'y est qu'en bêta et certaines
+  fonctions de l'adaptateur Python (sources lues dans des fichiers) n'y sont pas encore ;
+- **sources lues sur place** : les fichiers JSON Lines du pipeline restent la référence,
+  DuckDB les lit à chaque requête (`external_location`), avec des colonnes déclarées pour que
+  tout changement de format échoue bruyamment ;
+- **staging en vues** : rien n'est copié, toujours à jour ;
+- **tests unitaires sans données** : leurs entrées sont écrites en SQL typé, ils tournent en
+  CI où `data/` est vide, à l'heure de Paris pour que le calcul des dates en UTC soit
+  vraiment vérifié ;
+- **statistiques d'usage de dbt désactivées** (`dbt_project.yml`).
+
 ## Cadrage
 
 ### Sources

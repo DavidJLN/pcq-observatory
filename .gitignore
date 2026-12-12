@@ -24,6 +24,7 @@ target/
 warehouse/target/
 warehouse/logs/
 warehouse/dbt_packages/
+warehouse/.user.yml
 
 # Dashboard
 node_modules/

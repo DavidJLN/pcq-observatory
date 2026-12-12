@@ -91,6 +91,7 @@ python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -e "./detector[dev]"
 pip install -e ./detector -e "./pipeline[dev]"   # pipeline (phase 2) : Dagster
+pip install -r warehouse/requirements.txt         # entrepôt (phase 3) : dbt + DuckDB
 ```
 
 ### Windows (PowerShell)
@@ -100,6 +101,7 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -e "./detector[dev]"
 pip install -e ./detector -e "./pipeline[dev]"   # pipeline (phase 2) : Dagster
+pip install -r warehouse/requirements.txt         # entrepôt (phase 3) : dbt + DuckDB
 ```
 
 ### Commandes courantes (venv activé, depuis la racine du dépôt)
@@ -117,7 +119,12 @@ pytest pipeline                # tests du pipeline (ruff s'utilise de même sur 
 export DAGSTER_HOME="$PWD/data/dagster" && mkdir -p "$DAGSTER_HOME"  # historique Dagster
 cp pipeline/dagster.yaml "$DAGSTER_HOME/"   # config versionnée de l'instance (concurrence, surveillance)
 (cd pipeline && dagster dev)   # interface Dagster locale sur http://localhost:3000
+(cd warehouse && dbt build)    # entrepôt : construit les modèles et lance tous les tests
+(cd warehouse && dbt test --select test_type:unit)   # tests unitaires seuls, comme en CI
 ```
+
+dbt se lance toujours depuis `warehouse/` : il y trouve `profiles.yml`, et les chemins vers
+`data/` sont relatifs à ce dossier (`PQCOBS_DATA_DIR` pour en changer).
 
 ## Conventions
 
