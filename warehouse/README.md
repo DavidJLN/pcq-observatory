@@ -24,7 +24,10 @@ Choix techniques :
 - **sources lues sur place** : les fichiers JSON Lines du pipeline restent la référence,
   DuckDB les lit à chaque requête (`external_location`), avec des colonnes déclarées pour que
   tout changement de format échoue bruyamment ;
-- **staging en vues** : rien n'est copié, toujours à jour ;
+- **tout en tables**, staging compris : les fichiers bruts ne sont lus qu'au `dbt build`, et
+  la base est autonome. Des vues garderaient le chemin relatif des sources (`../data/…`),
+  valable seulement depuis `warehouse/` : ouverte d'ailleurs (tableau de bord, notebook), la
+  base aurait des vues cassées ;
 - **tests unitaires sans données** : leurs entrées sont écrites en SQL typé, ils tournent en
   CI où `data/` est vide, à l'heure de Paris pour que le calcul des dates en UTC soit
   vraiment vérifié ;
@@ -36,7 +39,7 @@ Choix techniques :
 
 ```
 models/
-├── staging/                vues sur les fichiers bruts, renommées et typées
+├── staging/                les fichiers bruts, renommés et typés
 │   ├── _sources.yml        les sources : populations, scans, détections, algorithmes
 │   ├── stg_populations     une crate par dump (jour calculé en UTC)
 │   ├── stg_scans           un scan réussi par ligne
@@ -46,7 +49,9 @@ models/
     ├── dim_dump            un dump par ligne (l'axe du temps)
     ├── dim_crate           toute crate passée par la population, premier et dernier dump
     ├── dim_detector        une version du détecteur (version de pqcobs, empreinte, scans)
-    └── dim_algorithm       un algorithme par détecteur, avec sa classification
+    ├── dim_algorithm       un algorithme par détecteur, avec sa classification
+    ├── fct_population      le dénominateur : (dump, détecteur, crate), scannée ou non
+    └── fct_detections      une détection par ligne, classée selon la base de son détecteur
 macros/tests/in_range.sql   test générique : valeur dans un intervalle
 tests/                      tests singuliers : cohérence entre sources
 ```
@@ -57,9 +62,23 @@ Les tests de cohérence entre sources (`tests/`) vérifient que :
 - chaque détection désigne un algorithme de la base de son détecteur, avec la même
   classification ;
 - tout détecteur qui a produit des scans a exporté sa base (sinon : matérialiser l'asset
-  `knowledge_base` dans Dagster).
+  `knowledge_base` dans Dagster) ;
+- un scan porte la somme de contrôle que crates.io publie pour sa version (l'archive
+  analysée est bien celle qui est comptée).
 
-Chacun a été vérifié sur une copie volontairement corrompue des données : il échoue bien.
+Chacun a été vérifié sur une copie volontairement corrompue des données : il échoue bien, et
+`dbt build` saute alors les modèles qui en dépendent, si bien que des faits faux ne sont
+jamais construits.
+
+### Les faits, et deux choix qui protègent les chiffres
+
+- **`fct_population` croise la population et les détecteurs** : grain (dump, détecteur,
+  crate). Une part se calcule ainsi à détecteur constant, et une crate non scannée par ce
+  détecteur reste au dénominateur (`is_scanned` faux) au lieu de disparaître. Un scan se
+  rattache par la version : une nouvelle version n'hérite pas du scan de la précédente.
+- **`fct_detections` garde tout** : aucun seuil de confiance, et une jointure *externe* sur
+  la base de connaissances. Un algorithme absent de la base laisse une classification nulle,
+  que `not_null` signale, au lieu d'une ligne perdue par une jointure interne.
 
 ## Cadrage
 

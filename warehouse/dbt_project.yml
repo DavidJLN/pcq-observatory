@@ -30,11 +30,12 @@ vars:
 
 models:
   pqcobs_warehouse:
-    # La couche staging est faite de vues : elles ne stockent rien et relisent les fichiers
-    # bruts à chaque requête, donc elles sont toujours à jour et ne coûtent rien à reconstruire.
+    # Tout est matérialisé en tables : les fichiers bruts ne sont lus qu'une fois, par
+    # `dbt build`, et la base est autonome. Des vues garderaient le chemin relatif des
+    # sources (`../data/…`), valable seulement depuis warehouse/ : ouverte d'ailleurs (tableau
+    # de bord, notebook), la base aurait des vues cassées. Quelques milliers de lignes : la
+    # copie ne coûte rien.
     staging:
-      +materialized: view
-    # Les marts (dimensions, puis faits) sont des tables : calculées une fois par `dbt build`,
-    # elles sont lues telles quelles par les rapports, sans relire les fichiers bruts.
+      +materialized: table
     marts:
       +materialized: table

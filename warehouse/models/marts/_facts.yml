@@ -1,0 +1,178 @@
+# Les faits de l'entrepôt : ce qu'on compte et qu'on agrège.
+models:
+  - name: fct_population
+    description: >
+      Le dénominateur : une ligne par dump, par détecteur et par crate de la population de ce
+      dump, avec le scan de cette version par ce détecteur s'il existe. Le détecteur est dans
+      le grain pour la comparabilité à détecteur constant : un détecteur récent n'a pas
+      encore scanné les anciens dumps, et cela se voit (is_scanned faux) au lieu d'être
+      comblé par les scans d'un autre détecteur.
+    columns:
+      - name: dump_date
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_dump')
+                field: dump_date
+      - name: detector_version
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_detector')
+                field: detector_version
+      - name: crate_name
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_crate')
+                field: crate_name
+      - name: crate_version
+        data_tests: [not_null]
+      - name: rank
+        data_tests: [not_null]
+      - name: recent_downloads
+        data_tests: [not_null]
+      - name: is_scanned
+        description: Cette version a un scan réussi par ce détecteur.
+        data_tests: [not_null]
+      - name: detection_count
+        description: Nombre de détections du scan ; nul si la version n'est pas scannée.
+    data_tests:
+      - unique:
+          column_name: "dump_date || '/' || detector_version || '/' || crate_name"
+
+  - name: fct_detections
+    description: >
+      Une détection par ligne, toutes conservées (aucun seuil de confiance, voir le cadrage),
+      avec la classification de la base de connaissances de son détecteur.
+    columns:
+      - name: detection_id
+        description: >
+          Identifiant stable de la détection (empreinte de son détecteur, sa crate, son
+          algorithme, son niveau, sa source et son emplacement).
+        data_tests: [not_null, unique]
+      - name: detector_version
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_detector')
+                field: detector_version
+      - name: crate_name
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_crate')
+                field: crate_name
+      - name: crate_version
+        data_tests: [not_null]
+      - name: algorithm_id
+        data_tests: [not_null]
+      - name: classification
+        description: >
+          Classification tirée de dim_algorithm (même détecteur). Nulle si l'algorithme manque
+          à la base de ce détecteur : la jointure garde la ligne pour que ce test échoue,
+          plutôt que de perdre la détection en silence.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: "{{ var('classifications') }}"
+      - name: level
+        data_tests: [not_null]
+      - name: confidence
+        data_tests: [not_null]
+      - name: source_crate
+        data_tests: [not_null]
+      - name: location
+      - name: line
+
+unit_tests:
+  - name: fct_population_tells_which_versions_each_detector_scanned
+    description: >
+      syn 3.0.10 est scannée par le détecteur D1. serde ne l'est pas. tokio n'a été scannée
+      qu'à son ancienne version (1.0.0) : sa nouvelle version (1.1.0) reste à scanner. Le
+      détecteur D2, qui n'a encore rien scanné, a ses lignes, toutes non scannées.
+    model: fct_population
+    given:
+      - input: ref('stg_populations')
+        format: sql
+        rows: |
+          select * from (values
+              ('2026-12-12'::date, 1, 'syn', '3.0.10', 100::bigint),
+              ('2026-12-12'::date, 2, 'serde', '1.0.0', 90::bigint),
+              ('2026-12-12'::date, 3, 'tokio', '1.1.0', 80::bigint)
+          ) as t(dump_date, rank, crate_name, crate_version, recent_downloads)
+      - input: ref('stg_scans')
+        format: sql
+        rows: |
+          select * from (values
+              ('D1', 'syn', '3.0.10', 4),
+              ('D1', 'tokio', '1.0.0', 0)
+          ) as t(detector_version, crate_name, crate_version, detection_count)
+      - input: ref('dim_detector')
+        format: sql
+        rows: |
+          select * from (values ('D1'), ('D2')) as t(detector_version)
+    expect:
+      rows:
+        - {detector_version: D1, crate_name: syn, is_scanned: true, detection_count: 4}
+        - {detector_version: D1, crate_name: serde, is_scanned: false, detection_count: null}
+        - {detector_version: D1, crate_name: tokio, is_scanned: false, detection_count: null}
+        - {detector_version: D2, crate_name: syn, is_scanned: false, detection_count: null}
+        - {detector_version: D2, crate_name: serde, is_scanned: false, detection_count: null}
+        - {detector_version: D2, crate_name: tokio, is_scanned: false, detection_count: null}
+
+  - name: fct_detections_takes_the_classification_of_its_own_detector
+    description: >
+      La base de D2 a reclassé un algorithme : chaque détection garde la classification de
+      la base du détecteur qui l'a produite (comparabilité à détecteur constant).
+    model: fct_detections
+    given:
+      - input: ref('stg_detections')
+        format: sql
+        rows: |
+          select * from (values
+              ('D1', 'demo', '1.0.0', 'algo', 'N1', 1.0::double, 'demo', null, null::integer),
+              ('D2', 'demo', '1.0.0', 'algo', 'N1', 1.0::double, 'demo', null, null::integer)
+          ) as t(detector_version, crate_name, crate_version, algorithm_id, level, confidence,
+                 source_crate, location, line)
+      - input: ref('dim_algorithm')
+        format: sql
+        rows: |
+          select * from (values
+              ('D1', 'algo', 'quantum-safe-symmetric'),
+              ('D2', 'algo', 'quantum-weakened')
+          ) as t(detector_version, algorithm_id, classification)
+    expect:
+      rows:
+        - {detector_version: D1, classification: quantum-safe-symmetric}
+        - {detector_version: D2, classification: quantum-weakened}
+
+  - name: fct_detections_keeps_a_detection_missing_from_the_knowledge_base
+    description: >
+      Une détection dont l'algorithme manque à la base de son détecteur est gardée, avec une
+      classification nulle : le test not_null la signale, au lieu qu'une jointure interne la
+      fasse disparaître des comptes.
+    model: fct_detections
+    given:
+      - input: ref('stg_detections')
+        format: sql
+        rows: |
+          select * from (values
+              ('D1', 'demo', '1.0.0', 'inconnu', 'N1', 1.0::double, 'demo', null, null::integer)
+          ) as t(detector_version, crate_name, crate_version, algorithm_id, level, confidence,
+                 source_crate, location, line)
+      - input: ref('dim_algorithm')
+        format: sql
+        rows: |
+          select * from (values ('D1', 'algo', 'hybrid')) as t(detector_version, algorithm_id,
+                 classification)
+    expect:
+      rows:
+        - {algorithm_id: inconnu, classification: null}
+
