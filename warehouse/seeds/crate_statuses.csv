@@ -1,0 +1,9 @@
+status,urgency_rank,label
+classically-broken,1,"Algorithme déjà cassé détecté (MD5, SHA-1, 3DES…)"
+vulnerable-without-pq,2,"Asymétrique vulnérable au quantique détecté, sans alternative post-quantique ou hybride détectée"
+vulnerable-with-pq,3,"Asymétrique vulnérable au quantique détecté, avec une alternative post-quantique ou hybride détectée"
+weakened-symmetric,4,"Symétrique ou hachage affaibli par Grover détecté (AES-128, SHA-224…)"
+pq-without-vulnerable,5,"Post-quantique ou hybride détecté, sans asymétrique vulnérable détecté"
+safe-symmetric-only,6,"Seulement du symétrique ou du hachage à marge suffisante détecté"
+no-crypto-detected,7,"Aucune cryptographie détectée"
+not-scanned,,"Pas de scan de cette version par ce détecteur"

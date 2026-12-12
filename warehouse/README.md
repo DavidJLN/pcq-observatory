@@ -51,7 +51,9 @@ models/
     ├── dim_detector        une version du détecteur (version de pqcobs, empreinte, scans)
     ├── dim_algorithm       un algorithme par détecteur, avec sa classification
     ├── fct_population      le dénominateur : (dump, détecteur, crate), scannée ou non
-    └── fct_detections      une détection par ligne, classée selon la base de son détecteur
+    ├── fct_detections      une détection par ligne, classée selon la base de son détecteur
+    └── fct_crate_status    le statut post-quantique de chaque crate, par niveau
+seeds/crate_statuses.csv    catalogue des statuts : code, ordre d'urgence, libellé
 macros/tests/in_range.sql   test générique : valeur dans un intervalle
 tests/                      tests singuliers : cohérence entre sources
 ```
@@ -79,6 +81,39 @@ jamais construits.
 - **`fct_detections` garde tout** : aucun seuil de confiance, et une jointure *externe* sur
   la base de connaissances. Un algorithme absent de la base laisse une classification nulle,
   que `not_null` signale, au lieu d'une ligne perdue par une jointure interne.
+
+### Le statut d'une crate (`fct_crate_status`)
+
+Une ligne par dump, détecteur, crate et niveau (N1, N2). Le statut est le premier cas vrai,
+dans l'ordre d'urgence de la seed `crate_statuses` :
+
+| Rang | Statut | Ce qui a été détecté (à ce niveau) |
+|---|---|---|
+| 1 | `classically-broken` | un algorithme déjà cassé (MD5, SHA-1, 3DES…) |
+| 2 | `vulnerable-without-pq` | de l'asymétrique vulnérable, sans post-quantique ni hybride |
+| 3 | `vulnerable-with-pq` | de l'asymétrique vulnérable, avec du post-quantique ou de l'hybride |
+| 4 | `weakened-symmetric` | du symétrique ou du hachage affaibli par Grover (AES-128…) |
+| 5 | `pq-without-vulnerable` | du post-quantique ou de l'hybride, sans asymétrique vulnérable |
+| 6 | `safe-symmetric-only` | seulement du symétrique ou du hachage à marge suffisante |
+| 7 | `no-crypto-detected` | rien |
+| — | `not-scanned` | pas de scan de cette version par ce détecteur : aucun constat |
+
+- **L'affaibli (4) passe avant le post-quantique (5)** : un risque, même modéré, prime sur
+  une bonne nouvelle ; une crate qui a ML-KEM et AES-128 est rangée en 4.
+- **Rien n'est perdu** : pour chaque classe, la plus forte confiance détectée reste en
+  colonne (`*_max_confidence`, nulle si la classe est absente). Un statut N1 qui repose sur
+  une confiance de 0,03 (rustls : 3DES hérité d'aws-lc-rs) le montre, au lieu d'être masqué
+  par un seuil ou présenté comme certain.
+- **Pas de `else`** : une classe que la règle ne connaît pas laisse le statut nul, et le
+  build échoue, au lieu de ranger la crate en silence dans « aucune cryptographie ».
+- **Les tests unitaires ont été éprouvés par mutation** : neuf altérations de la règle
+  (ordre inversé, seuil caché, niveaux fusionnés, rattachement sans la version ou sans le
+  détecteur, hybride oublié…) font chacune échouer au moins un test. Deux mutations ont
+  d'abord survécu ; elles ont conduit à retirer du code redondant et à combler un trou
+  dans un test.
+
+Ces statuts décrivent des détections, pas l'écosystème : avant d'en publier une part, il
+faut la précision mesurée de chaque niveau (N1 surestime par construction).
 
 ## Cadrage
 

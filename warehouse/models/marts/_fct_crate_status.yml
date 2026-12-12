@@ -1,0 +1,212 @@
+# Le statut post-quantique de chaque crate : la règle métier centrale de l'entrepôt.
+# Ses règles viennent du cadrage (README, « Statut d'une crate : la qualité avant le
+# verdict ») ; chacune est couverte par un test unitaire ci-dessous.
+models:
+  - name: fct_crate_status
+    description: >
+      Une ligne par dump, détecteur, crate et niveau de détection (N1 « exposition » par les
+      dépendances, N2 « usage » dans le code source), jamais fusionnés. Le statut résume les
+      classes détectées, la plus urgente primant ; les colonnes *_max_confidence gardent,
+      pour chaque classe, la plus forte confiance détectée (nulle si la classe n'est pas
+      détectée) : rien n'est perdu ni filtré.
+    columns:
+      - name: dump_date
+        data_tests: [not_null]
+      - name: detector_version
+        data_tests: [not_null]
+      - name: crate_name
+        data_tests: [not_null]
+      - name: crate_version
+        data_tests: [not_null]
+      - name: level
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: "{{ var('levels') }}"
+      - name: status
+        description: >
+          Code du statut (seed crate_statuses). Nul seulement si une détection relève d'une
+          classe que la règle ne connaît pas : le test not_null le signale.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('crate_statuses')
+                field: status
+      - name: is_scanned
+        data_tests: [not_null]
+      - name: detection_count
+        description: Détections de ce niveau ; nul si la version n'est pas scannée.
+      - name: classically_broken_max_confidence
+      - name: quantum_vulnerable_max_confidence
+      - name: post_quantum_max_confidence
+        description: Classes quantum-resistant et hybrid réunies.
+      - name: quantum_weakened_max_confidence
+      - name: quantum_safe_symmetric_max_confidence
+    data_tests:
+      - unique:
+          column_name: "dump_date || '/' || detector_version || '/' || crate_name || '/' || level"
+
+unit_tests:
+  - name: fct_crate_status_the_most_urgent_class_wins
+    description: >
+      Une crate par cas de la règle de priorité. Ordre : cassé, vulnérable sans PQ,
+      vulnérable avec PQ, symétrique affaibli, PQ sans vulnérable, symétrique sûr seul, rien.
+      L'affaibli passe avant le PQ : un risque, même modéré, prime sur une bonne nouvelle.
+    model: fct_crate_status
+    overrides:
+      vars:
+        levels: [N1]
+    given:
+      - input: ref('fct_population')
+        format: sql
+        rows: |
+          select '2026-12-12'::date as dump_date, 'D1' as detector_version, crate_name,
+                 '1.0.0' as crate_version, true as is_scanned
+          from (values ('broken'), ('vuln'), ('vuln_pq'), ('vuln_hybrid'), ('weak_pq'),
+                       ('pq'), ('safe'), ('empty')) as t(crate_name)
+      - input: ref('fct_detections')
+        format: sql
+        rows: |
+          select 'D1' as detector_version, crate_name, '1.0.0' as crate_version,
+                 'N1' as level, classification, 1.0::double as confidence
+          from (values
+              ('broken', 'classically-broken'),
+              ('broken', 'quantum-vulnerable'),
+              ('vuln', 'quantum-vulnerable'),
+              ('vuln', 'quantum-safe-symmetric'),
+              ('vuln_pq', 'quantum-vulnerable'),
+              ('vuln_pq', 'quantum-resistant'),
+              ('vuln_hybrid', 'quantum-vulnerable'),
+              ('vuln_hybrid', 'hybrid'),
+              ('weak_pq', 'quantum-weakened'),
+              ('weak_pq', 'quantum-resistant'),
+              ('pq', 'quantum-resistant'),
+              ('pq', 'quantum-safe-symmetric'),
+              ('safe', 'quantum-safe-symmetric')
+          ) as t(crate_name, classification)
+    expect:
+      rows:
+        - {crate_name: broken, status: classically-broken, detection_count: 2}
+        - {crate_name: vuln, status: vulnerable-without-pq, detection_count: 2}
+        - {crate_name: vuln_pq, status: vulnerable-with-pq, detection_count: 2}
+        - {crate_name: vuln_hybrid, status: vulnerable-with-pq, detection_count: 2}
+        - {crate_name: weak_pq, status: weakened-symmetric, detection_count: 2}
+        - {crate_name: pq, status: pq-without-vulnerable, detection_count: 2}
+        - {crate_name: safe, status: safe-symmetric-only, detection_count: 1}
+        - {crate_name: empty, status: no-crypto-detected, detection_count: 0}
+
+  - name: fct_crate_status_keeps_levels_apart
+    description: >
+      N1 et N2 ne sont jamais fusionnés : une crate exposée à RSA par ses dépendances (N1)
+      mais qui n'en utilise rien dans son code (N2) a deux statuts distincts. Chaque niveau a
+      sa ligne, même sans détection.
+    model: fct_crate_status
+    given:
+      - input: ref('fct_population')
+        format: sql
+        rows: |
+          select '2026-12-12'::date as dump_date, 'D1' as detector_version,
+                 'demo' as crate_name, '1.0.0' as crate_version, true as is_scanned
+      - input: ref('fct_detections')
+        format: sql
+        rows: |
+          select 'D1' as detector_version, 'demo' as crate_name, '1.0.0' as crate_version,
+                 'N1' as level, 'quantum-vulnerable' as classification, 0.5::double as confidence
+    expect:
+      rows:
+        - {level: N1, status: vulnerable-without-pq, detection_count: 1}
+        - {level: N2, status: no-crypto-detected, detection_count: 0}
+
+  - name: fct_crate_status_applies_no_confidence_threshold
+    description: >
+      Une détection de très faible confiance (3DES hérité d'une boîte à outils, 0,03) donne
+      quand même son statut : aucun seuil ne la masque. Sa confiance reste visible, pour que
+      le lecteur sache sur quoi le statut repose.
+    model: fct_crate_status
+    overrides:
+      vars:
+        levels: [N1]
+    given:
+      - input: ref('fct_population')
+        format: sql
+        rows: |
+          select '2026-12-12'::date as dump_date, 'D1' as detector_version,
+                 'rustls' as crate_name, '0.23.49' as crate_version, true as is_scanned
+      - input: ref('fct_detections')
+        format: sql
+        rows: |
+          select 'D1' as detector_version, 'rustls' as crate_name, '0.23.49' as crate_version,
+                 'N1' as level, classification, confidence
+          from (values
+              ('classically-broken', 0.03::double),
+              ('hybrid', 1.0::double),
+              ('hybrid', 0.03::double)
+          ) as t(classification, confidence)
+    expect:
+      rows:
+        - status: classically-broken
+          classically_broken_max_confidence: 0.03
+          quantum_vulnerable_max_confidence: null
+          post_quantum_max_confidence: 1.0
+          quantum_weakened_max_confidence: null
+          quantum_safe_symmetric_max_confidence: null
+
+  - name: fct_crate_status_unscanned_is_not_no_crypto
+    description: >
+      Une version sans scan (serde) n'a pas « aucune cryptographie détectée » : elle n'a pas
+      de constat du tout. Les détections ne se prêtent pas : ni celles de l'ancienne version
+      d'une crate (tokio 1.0.0 utilisait RSA, 1.1.0 n'utilise plus rien), ni celles d'un
+      autre détecteur (syn, vue par D1 mais pas par D2).
+    model: fct_crate_status
+    overrides:
+      vars:
+        levels: [N1]
+    given:
+      - input: ref('fct_population')
+        format: sql
+        rows: |
+          select * from (values
+              ('2026-12-12'::date, 'D1', 'serde', '1.0.0', false),
+              ('2026-12-12'::date, 'D1', 'tokio', '1.1.0', true),
+              ('2026-12-12'::date, 'D2', 'syn', '3.0.10', true)
+          ) as t(dump_date, detector_version, crate_name, crate_version, is_scanned)
+      - input: ref('fct_detections')
+        format: sql
+        rows: |
+          select * from (values
+              ('D1', 'serde', '0.9.0', 'N1', 'quantum-vulnerable', 1.0::double),
+              ('D1', 'tokio', '1.0.0', 'N1', 'quantum-vulnerable', 1.0::double),
+              ('D1', 'syn', '3.0.10', 'N1', 'quantum-vulnerable', 1.0::double)
+          ) as t(detector_version, crate_name, crate_version, level, classification,
+                 confidence)
+    expect:
+      rows:
+        - {crate_name: serde, status: not-scanned, detection_count: null}
+        - {crate_name: tokio, status: no-crypto-detected, detection_count: 0}
+        - {crate_name: syn, status: no-crypto-detected, detection_count: 0}
+
+  - name: fct_crate_status_unknown_class_gives_no_status
+    description: >
+      Une classe que la règle ne connaît pas (ajoutée à la base sans mettre la règle à jour)
+      ne doit pas tomber en « aucune cryptographie détectée » : le statut est nul, et le
+      test not_null fait échouer le build.
+    model: fct_crate_status
+    overrides:
+      vars:
+        levels: [N1]
+    given:
+      - input: ref('fct_population')
+        format: sql
+        rows: |
+          select '2026-12-12'::date as dump_date, 'D1' as detector_version,
+                 'demo' as crate_name, '1.0.0' as crate_version, true as is_scanned
+      - input: ref('fct_detections')
+        format: sql
+        rows: |
+          select 'D1' as detector_version, 'demo' as crate_name, '1.0.0' as crate_version,
+                 'N1' as level, 'quantum-mystery' as classification, 1.0::double as confidence
+    expect:
+      rows:
+        - {crate_name: demo, status: null, detection_count: 1}

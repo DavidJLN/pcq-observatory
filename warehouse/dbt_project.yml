@@ -7,6 +7,7 @@ profile: pqcobs_warehouse
 
 model-paths: ["models"]
 test-paths: ["tests"]
+seed-paths: ["seeds"]
 macro-paths: ["macros"]
 
 clean-targets: ["target", "dbt_packages"]
@@ -27,6 +28,9 @@ vars:
     - quantum-safe-symmetric
     - hybrid
     - classically-broken
+  # Les niveaux de détection, chacun avec son propre statut (jamais fusionnés). N3 (transitif)
+  # s'ajoutera ici quand le détecteur le produira.
+  levels: [N1, N2]
 
 models:
   pqcobs_warehouse:

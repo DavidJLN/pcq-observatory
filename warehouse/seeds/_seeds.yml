@@ -1,0 +1,28 @@
+# Seeds : petites tables de référence écrites à la main, versionnées en CSV dans le dépôt et
+# chargées dans la base par `dbt build` (ou `dbt seed`). Elles servent aux données qui sont
+# des décisions du projet, pas des mesures.
+seeds:
+  - name: crate_statuses
+    description: >
+      Le catalogue des statuts d'une crate (fct_crate_status), du plus urgent au moins
+      urgent. Les libellés décrivent ce qui a été *détecté*, jamais un verdict : « aucune
+      cryptographie détectée » n'est pas « sans cryptographie », et aucun statut ne dit
+      « prête pour le post-quantique ».
+    config:
+      column_types:
+        status: varchar
+        urgency_rank: integer
+        label: varchar
+    columns:
+      - name: status
+        description: Code stable du statut (identifiant, en anglais).
+        data_tests: [not_null, unique]
+      - name: urgency_rank
+        description: >
+          Ordre de priorité : quand une crate relève de plusieurs classes, la plus urgente
+          (le plus petit rang) donne le statut. Nul pour « pas de scan », qui n'est pas un
+          constat sur la crate.
+        data_tests: [unique]
+      - name: label
+        description: Libellé affiché, en français.
+        data_tests: [not_null]
