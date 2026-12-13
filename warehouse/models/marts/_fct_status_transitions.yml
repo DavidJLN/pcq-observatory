@@ -1,0 +1,182 @@
+# L'historique : comment le statut des crates évolue d'un dump au suivant.
+# Cadrage (README, « Historique ») : à détecteur constant, un statut par niveau, et les
+# entrées et sorties de la population distinguées des vrais changements de statut.
+models:
+  - name: fct_status_transitions
+    description: >
+      Une ligne par paire de dumps consécutifs, détecteur, crate et niveau de détection.
+      Toutes les lignes sont gardées, y compris sans changement : elles forment le
+      dénominateur d'une part (« x % des crates ont changé de statut »). change_kind
+      distingue ce qui relève de la population (entrée, sortie du top), de l'absence de
+      constat (un des deux côtés non scanné) et du statut lui-même.
+    columns:
+      - name: from_dump_date
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_dump')
+                field: dump_date
+      - name: to_dump_date
+        description: Le dump qui suit from_dump_date, sans en sauter aucun.
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_dump')
+                field: dump_date
+      - name: detector_version
+        description: >
+          Le même détecteur des deux côtés : une transition ne compare jamais deux
+          détecteurs, pour ne pas mêler l'évolution de l'écosystème et celle de l'outil.
+        data_tests: [not_null]
+      - name: crate_name
+        data_tests: [not_null]
+      - name: level
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: "{{ var('levels') }}"
+      - name: from_crate_version
+        description: Nulle si la crate entre dans la population.
+      - name: to_crate_version
+        description: Nulle si la crate sort de la population.
+      - name: from_status
+        description: Nul si la crate entre dans la population.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('crate_statuses')
+                field: status
+      - name: to_status
+        description: Nul si la crate sort de la population.
+        data_tests:
+          - relationships:
+              arguments:
+                to: ref('crate_statuses')
+                field: status
+      - name: change_kind
+        description: >
+          entered / exited : la crate entre dans la population suivie ou en sort (ce n'est
+          pas un changement de statut). not-comparable : présente aux deux dumps, mais un
+          côté n'est pas scanné, donc pas de constat à comparer. changed / unchanged : les
+          deux côtés sont scannés, et le statut change ou non.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [entered, exited, not-comparable, changed, unchanged]
+      - name: is_version_changed
+        description: >
+          Une nouvelle version a été publiée entre les deux dumps : à détecteur constant,
+          c'est elle qui explique un changement de statut. Nul pour une entrée ou une sortie.
+    data_tests:
+      - unique:
+          column_name: >
+            from_dump_date || '/' || detector_version || '/' || crate_name || '/' || level
+
+unit_tests:
+  - name: fct_status_transitions_tells_population_moves_from_status_changes
+    description: >
+      Une crate par cas. stable garde son statut ; upgraded publie une version qui ajoute du
+      post-quantique ; newcomer entre dans le top et leaver en sort (des mouvements de
+      population, pas des changements de statut) ; unscanned publie une version pas encore
+      scannée, qui n'est pas « aucune crypto » : la comparaison est impossible.
+    model: fct_status_transitions
+    overrides:
+      vars:
+        levels: [N1]
+    given:
+      - input: ref('dim_dump')
+        format: sql
+        rows: |
+          select * from (values ('2026-12-11'::date), ('2026-12-12'::date)) as t(dump_date)
+      - input: ref('fct_crate_status')
+        format: sql
+        rows: |
+          select * from (values
+              ('2026-12-11'::date, 'D1', 'stable', '1.0.0', 'N1', 'safe-symmetric-only'),
+              ('2026-12-12'::date, 'D1', 'stable', '1.0.0', 'N1', 'safe-symmetric-only'),
+              ('2026-12-11'::date, 'D1', 'upgraded', '1.0.0', 'N1', 'vulnerable-without-pq'),
+              ('2026-12-12'::date, 'D1', 'upgraded', '1.1.0', 'N1', 'vulnerable-with-pq'),
+              ('2026-12-12'::date, 'D1', 'newcomer', '0.1.0', 'N1', 'no-crypto-detected'),
+              ('2026-12-11'::date, 'D1', 'leaver', '2.0.0', 'N1', 'classically-broken'),
+              ('2026-12-11'::date, 'D1', 'unscanned', '1.0.0', 'N1', 'no-crypto-detected'),
+              ('2026-12-12'::date, 'D1', 'unscanned', '1.1.0', 'N1', 'not-scanned')
+          ) as t(dump_date, detector_version, crate_name, crate_version, level, status)
+    expect:
+      rows:
+        - {crate_name: stable, from_crate_version: 1.0.0, to_crate_version: 1.0.0,
+           from_status: safe-symmetric-only, to_status: safe-symmetric-only,
+           change_kind: unchanged, is_version_changed: false}
+        - {crate_name: upgraded, from_crate_version: 1.0.0, to_crate_version: 1.1.0,
+           from_status: vulnerable-without-pq, to_status: vulnerable-with-pq,
+           change_kind: changed, is_version_changed: true}
+        - {crate_name: newcomer, from_crate_version: null, to_crate_version: 0.1.0,
+           from_status: null, to_status: no-crypto-detected, change_kind: entered,
+           is_version_changed: null}
+        - {crate_name: leaver, from_crate_version: 2.0.0, to_crate_version: null,
+           from_status: classically-broken, to_status: null, change_kind: exited,
+           is_version_changed: null}
+        - {crate_name: unscanned, from_crate_version: 1.0.0, to_crate_version: 1.1.0,
+           from_status: no-crypto-detected, to_status: not-scanned,
+           change_kind: not-comparable, is_version_changed: true}
+
+  - name: fct_status_transitions_compares_consecutive_dumps_only
+    description: >
+      Trois dumps : la crate gap, sortie du top le 11 puis revenue le 12, donne une sortie
+      (10 → 11) puis une entrée (11 → 12), jamais une comparaison directe 10 → 12 qui
+      cacherait son absence. Le dernier dump n'a pas de suivant : pas de ligne qui en part.
+    model: fct_status_transitions
+    overrides:
+      vars:
+        levels: [N1]
+    given:
+      - input: ref('dim_dump')
+        format: sql
+        rows: |
+          select * from (values ('2026-12-10'::date), ('2026-12-11'::date),
+                                ('2026-12-12'::date)) as t(dump_date)
+      - input: ref('fct_crate_status')
+        format: sql
+        rows: |
+          select * from (values
+              ('2026-12-10'::date, 'D1', 'gap', '1.0.0', 'N1', 'no-crypto-detected'),
+              ('2026-12-12'::date, 'D1', 'gap', '1.0.0', 'N1', 'no-crypto-detected')
+          ) as t(dump_date, detector_version, crate_name, crate_version, level, status)
+    expect:
+      rows:
+        - {from_dump_date: 2026-12-10, to_dump_date: 2026-12-11, change_kind: exited}
+        - {from_dump_date: 2026-12-11, to_dump_date: 2026-12-12, change_kind: entered}
+
+  - name: fct_status_transitions_never_mixes_detectors_or_levels
+    description: >
+      Le détecteur D2, sorti entre les deux dumps, n'a scanné que le second : sa transition
+      n'est pas comparable, et le statut de D1 ne lui est pas prêté. Pour D1, N1 change
+      (nouvelle dépendance RSA) quand N2 ne change pas : chaque niveau a sa transition.
+    model: fct_status_transitions
+    given:
+      - input: ref('dim_dump')
+        format: sql
+        rows: |
+          select * from (values ('2026-12-11'::date), ('2026-12-12'::date)) as t(dump_date)
+      - input: ref('fct_crate_status')
+        format: sql
+        rows: |
+          select * from (values
+              ('2026-12-11'::date, 'D1', 'demo', '1.0.0', 'N1', 'no-crypto-detected'),
+              ('2026-12-12'::date, 'D1', 'demo', '1.1.0', 'N1', 'vulnerable-without-pq'),
+              ('2026-12-11'::date, 'D1', 'demo', '1.0.0', 'N2', 'no-crypto-detected'),
+              ('2026-12-12'::date, 'D1', 'demo', '1.1.0', 'N2', 'no-crypto-detected'),
+              ('2026-12-11'::date, 'D2', 'demo', '1.0.0', 'N1', 'not-scanned'),
+              ('2026-12-12'::date, 'D2', 'demo', '1.1.0', 'N1', 'vulnerable-without-pq'),
+              ('2026-12-11'::date, 'D2', 'demo', '1.0.0', 'N2', 'not-scanned'),
+              ('2026-12-12'::date, 'D2', 'demo', '1.1.0', 'N2', 'no-crypto-detected')
+          ) as t(dump_date, detector_version, crate_name, crate_version, level, status)
+    expect:
+      rows:
+        - {detector_version: D1, level: N1, change_kind: changed}
+        - {detector_version: D1, level: N2, change_kind: unchanged}
+        - {detector_version: D2, level: N1, change_kind: not-comparable}
+        - {detector_version: D2, level: N2, change_kind: not-comparable}

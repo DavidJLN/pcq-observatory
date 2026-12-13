@@ -52,7 +52,8 @@ models/
     ├── dim_algorithm       un algorithme par détecteur, avec sa classification
     ├── fct_population      le dénominateur : (dump, détecteur, crate), scannée ou non
     ├── fct_detections      une détection par ligne, classée selon la base de son détecteur
-    └── fct_crate_status    le statut post-quantique de chaque crate, par niveau
+    ├── fct_crate_status    le statut post-quantique de chaque crate, par niveau
+    └── fct_status_transitions  l'historique : le statut d'un dump au suivant
 seeds/crate_statuses.csv    catalogue des statuts : code, ordre d'urgence, libellé
 macros/tests/in_range.sql   test générique : valeur dans un intervalle
 tests/                      tests singuliers : cohérence entre sources
@@ -66,9 +67,12 @@ Les tests de cohérence entre sources (`tests/`) vérifient que :
 - tout détecteur qui a produit des scans a exporté sa base (sinon : matérialiser l'asset
   `knowledge_base` dans Dagster) ;
 - un scan porte la somme de contrôle que crates.io publie pour sa version (l'archive
-  analysée est bien celle qui est comptée).
+  analysée est bien celle qui est comptée) ;
+- chaque statut d'un dump se retrouve une fois et une seule dans les transitions vers le
+  dump suivant et depuis le précédent (ni entrée ni sortie perdue, rien de dupliqué).
 
-Chacun a été vérifié sur une copie volontairement corrompue des données : il échoue bien, et
+Chacun a été vérifié sur une copie volontairement corrompue des données (le dernier, sur un
+modèle volontairement faussé par une jointure interne) : il échoue bien, et
 `dbt build` saute alors les modèles qui en dépendent, si bien que des faits faux ne sont
 jamais construits.
 
@@ -114,6 +118,36 @@ dans l'ordre d'urgence de la seed `crate_statuses` :
 
 Ces statuts décrivent des détections, pas l'écosystème : avant d'en publier une part, il
 faut la précision mesurée de chaque niveau (N1 surestime par construction).
+
+### L'historique (`fct_status_transitions`)
+
+Une ligne par paire de dumps consécutifs, détecteur, crate et niveau. Toutes les lignes sont
+gardées, même sans changement : elles sont le dénominateur d'une part. `change_kind` sépare
+trois questions qu'une simple comparaison de statuts confondrait :
+
+| `change_kind` | Sens |
+|---|---|
+| `entered`, `exited` | la crate entre dans la population suivie ou en sort : un mouvement du top, pas un changement de statut |
+| `not-comparable` | présente aux deux dumps, mais un côté n'est pas scanné : pas de constat à comparer |
+| `changed`, `unchanged` | les deux côtés sont scannés, et le statut change ou non |
+
+- **À détecteur constant** : la jointure porte le détecteur, un statut ne se compare qu'à
+  celui du même détecteur. Un nouveau détecteur n'a donc que des transitions
+  `not-comparable` tant qu'il n'a pas rescanné le dump précédent.
+- **Dumps consécutifs seulement** : une crate absente d'un dump intermédiaire donne une
+  sortie puis une entrée, jamais une comparaison qui sauterait ce dump et cacherait son absence.
+- **`is_version_changed`** dit si une nouvelle version a été publiée entre les deux dumps :
+  à détecteur constant, c'est elle qui explique un changement de statut.
+- Les tests unitaires (un cas par `change_kind`, dumps non consécutifs, détecteurs et
+  niveaux séparés) ont été éprouvés par mutation : comparer un côté non scanné, oublier le
+  détecteur dans la jointure, ou passer en jointure interne font chacun échouer au moins un
+  test.
+
+**Premier constat, du 11 au 12 décembre 2026** (détecteur `0.0.1-d42b62b2de08`, par
+niveau) : 1 998 crates présentes aux deux dumps, toutes de statut inchangé (dont 27 en
+nouvelle version), 2 entrées (`egui_glow`, `unicode-id`) et 2 sorties (`fuzzy-matcher`,
+`gloo-utils`). Une journée ne fait pas une tendance : la série prend son sens au fil des
+rafraîchissements hebdomadaires.
 
 ## Cadrage
 
