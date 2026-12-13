@@ -22,6 +22,10 @@ reproductibilité et la mesure de la précision priment sur l'étendue fonctionn
 - **Petits pas** : une phase à la fois (voir la feuille de route), ne pas anticiper les phases suivantes.
 - **Pas de secrets** dans le dépôt (tokens GitHub, clés API) : variables d'environnement uniquement.
 - Ne jamais mentionner dans ce dépôt de travaux de sécurité non encore divulgués publiquement.
+- **README traduits** : le `README.md` racine (français) fait référence ; `README-english.md` et
+  `README-deutsch.md` en sont les traductions. Toute modification du README français est
+  reportée dans la même passe dans les deux traductions (mêmes sections, mêmes chiffres), en
+  gardant le sélecteur de langue en tête des trois fichiers.
 - Jamais de commit ou de push (seul l'utilisateur s'en occupe), simplement donner des noms pour les commit à sa demande.
 
 ## Structure
