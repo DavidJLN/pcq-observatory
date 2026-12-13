@@ -91,7 +91,7 @@ python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -e "./detector[dev]"
 pip install -e ./detector -e "./pipeline[dev]"   # pipeline (phase 2) : Dagster
-pip install -r warehouse/requirements.txt         # entrepôt (phase 3) : dbt + DuckDB
+pip install -r warehouse/requirements.txt         # entrepôt (phase 3) : dbt seul, comme en CI
 ```
 
 ### Windows (PowerShell)
@@ -101,7 +101,7 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -e "./detector[dev]"
 pip install -e ./detector -e "./pipeline[dev]"   # pipeline (phase 2) : Dagster
-pip install -r warehouse/requirements.txt         # entrepôt (phase 3) : dbt + DuckDB
+pip install -r warehouse/requirements.txt         # entrepôt (phase 3) : dbt seul, comme en CI
 ```
 
 ### Commandes courantes (venv activé, depuis la racine du dépôt)
@@ -141,7 +141,7 @@ dbt se lance toujours depuis `warehouse/` : il y trouve `profiles.yml`, et les c
 | 0 | Cadrage : base de connaissances (~30 crates), schéma CBOM, corpus de test | terminé |
 | 1 | Détecteur N1 + N2 + sortie CBOM + CLI (TDD) | terminé (limites connues : README) |
 | 2 | Pipeline Dagster : dump crates.io, scan ~2 000 crates, incrémental | terminé |
-| 3 | Entrepôt dbt/DuckDB, tests de qualité, historique | **en cours** |
+| 3 | Entrepôt dbt/DuckDB, tests de qualité, historique | terminé |
 | 4 | Dashboard + GitHub Action + publication PyPI | à faire |
 | 5 | Premier rapport « État de crates.io » | à faire |
 

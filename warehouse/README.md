@@ -169,7 +169,7 @@ Les sorties brutes du pipeline (phase 2), lues directement par DuckDB, sans impo
 
 ### Modèle
 
-- **staging** : une vue par source, typée et nettoyée, sans règle métier ;
+- **staging** : une table par source, typée et nettoyée, sans règle métier ;
 - **dimensions** : crates, algorithmes (classification), versions du détecteur, dumps ;
 - **faits** : `fct_population` (une ligne par crate et par dump : le dénominateur, avec la
   présence ou non d'un scan), `fct_detections` (une ligne par détection), puis le statut de
