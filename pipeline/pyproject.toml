@@ -19,6 +19,18 @@ dependencies = [
     # Orchestrateur. Il raisonne en « assets » (les données produites) plutôt qu'en tâches :
     # il sait ce qui a été produit, quand, à partir de quoi, et ce qu'il faut refaire.
     "dagster>=1.13,<1.14",
+    # L'entrepôt (warehouse/, phase 3), branché au pipeline : chaque modèle dbt devient un
+    # asset Dagster, chaque test dbt un contrôle. dagster-dbt suit la numérotation de Dagster
+    # (0.29 ↔ 1.13). dbt Core et son adaptateur DuckDB : mêmes bornes que
+    # warehouse/requirements.txt, qui sert à lancer dbt seul.
+    "dagster-dbt>=0.29,<0.30",
+    "dbt-core~=1.12.8",
+    "dbt-duckdb~=1.11.1",
+    # Cohabitation de dbt et de Dagster : dbt exige protobuf < 7, alors que les versions
+    # récentes de grpcio-health-checking (serveur gRPC de Dagster) exigent protobuf ≥ 7.35.
+    # Sans cette borne, pip rétrograde protobuf et `dagster dev` ne démarre plus
+    # (VersionError). 1.81 est la dernière version compatible avec protobuf 6.
+    "grpcio-health-checking<1.82",
 ]
 
 [project.optional-dependencies]

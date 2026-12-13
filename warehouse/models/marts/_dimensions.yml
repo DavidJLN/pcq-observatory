@@ -14,11 +14,13 @@ models:
         description: Nombre de crates de la population de ce dump.
         data_tests:
           - not_null
-          # La population est le top 2 000 (POPULATION_SIZE du pipeline) : un autre nombre
-          # signale un dump tronqué ou un changement de périmètre à documenter.
+          # La population est le top 2 000 (POPULATION_SIZE du pipeline, transmis dans la
+          # variable population_size) : un autre nombre signale un dump tronqué ou un
+          # changement de périmètre à documenter. `quote: false` : on compare des nombres.
           - accepted_values:
               arguments:
-                values: [2000]
+                values: ["{{ var('population_size') }}"]
+                quote: false
 
   - name: dim_crate
     description: >

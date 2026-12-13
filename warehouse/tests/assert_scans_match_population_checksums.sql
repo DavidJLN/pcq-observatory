@@ -5,6 +5,10 @@
 -- n'est pas celle qui est comptée (cache de sources corrompu, registre différent), et le
 -- résultat ne vaudrait rien pour cette crate.
 
+-- Dagster (dagster-dbt) rattache ce test, qui lit plusieurs modèles, à celui qu'il
+-- protège : il s'affiche comme un contrôle (asset check) de stg_scans.
+{{ config(meta={'dagster': {'ref': {'name': 'stg_scans'}}}) }}
+
 select
     s.detector_version,
     s.crate_name,

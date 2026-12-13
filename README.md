@@ -250,9 +250,15 @@ est un graphe de quatre *assets* Dagster :
 4. **`knowledge_base`** : exporte la base de connaissances du détecteur en JSON Lines, pour
    l'entrepôt (DuckDB ne lit pas le YAML).
 
-Deux automatismes le font tourner seul : un *schedule* recalcule le dump, la population et l'export de la
-base chaque lundi, et un *sensor* lance le scan des crates qui n'en ont pas encore avec le
-détecteur courant (voir « Lancer le pipeline »).
+L'entrepôt (`warehouse/`, dbt) y est branché par `dagster-dbt` : chaque modèle dbt est un
+asset du même graphe, en aval des quatre premiers, et chaque test dbt un contrôle (*asset
+check*) de son modèle. On suit ainsi, dans l'interface, un indicateur jusqu'au dump et aux
+scans dont il vient.
+
+Trois automatismes le font tourner seul : un *schedule* recalcule le dump, la population et
+l'export de la base chaque lundi, un *sensor* lance le scan des crates qui n'en ont pas encore
+avec le détecteur courant, et un second *schedule* reconstruit l'entrepôt ensuite (voir
+« Lancer le pipeline »).
 
 ```
 pipeline/
@@ -263,7 +269,8 @@ pipeline/
 │   ├── scan.py             scan d'une crate, empreinte du détecteur, crates restant à scanner
 │   ├── automation.py       décision du sensor : quels scans lancer, garde-fous
 │   ├── knowledge_export.py export de la base de connaissances pour l'entrepôt
-│   └── definitions.py      assets, jobs, schedule, sensor et ressources (point d'entrée)
+│   ├── warehouse.py        fraîcheur du manifeste dbt (régénéré si le projet a changé)
+│   └── definitions.py      assets (dbt compris), jobs, schedules, sensor, ressources
 └── tests/
     └── support/fakes.py    faux crates.io (mini-dump, archives .crate) servis en file://
 ```
@@ -281,7 +288,7 @@ data/
 ├── scans/<détecteur>/<crate>@<version>/
 │                           cbom.json, detections.jsonl, scan.json
 ├── knowledge/<détecteur>/  algorithms.jsonl : la base de connaissances de ce détecteur
-├── warehouse.duckdb        l'entrepôt, reconstruit par `dbt build`
+├── warehouse.duckdb        l'entrepôt, reconstruit par `dbt build` (ou par Dagster)
 └── dagster/                instance Dagster (DAGSTER_HOME) : historique des exécutions
 ```
 
@@ -369,7 +376,7 @@ venir d'un transfert raté.
 
 ### Ce qui tourne tout seul
 
-Tant que `dagster dev` tourne, deux automatismes (onglet *Automation*, actifs d'office) :
+Tant que `dagster dev` tourne, trois automatismes (onglet *Automation*, actifs d'office) :
 
 - **`weekly_refresh`** (schedule) : chaque lundi à 04 h, heure de Paris, télécharge le dump
   (~2,5 Go) et recalcule la population. Ses métadonnées donnent le nombre de crates qui
@@ -378,6 +385,11 @@ Tant que `dagster dev` tourne, deux automatismes (onglet *Automation*, actifs d'
   population qui n'ont pas de résultat avec le détecteur courant. C'est l'incrémental : après
   un nouveau dump, les nouvelles versions ; après une modification du détecteur, toute la
   population. Les résultats sur disque font foi, pas l'historique de Dagster.
+- **`weekly_warehouse`** (schedule) : chaque lundi à 06 h, deux heures après le
+  rafraîchissement, reconstruit l'entrepôt (`dbt build` : modèles, historique et tests). Une
+  crate pas encore scannée y figure comme `not-scanned`, et tout est recalculé depuis les
+  fichiers à chaque build : le relancer à la main (job `build_warehouse`) ne coûte que
+  quelques secondes.
 
 Garde-fous du sensor (`automation.py`) :
 - **pas de doublon** : une crate déjà demandée pour le détecteur courant n'est pas redemandée,

@@ -13,6 +13,11 @@ dbt build                                   # construit les modèles et lance to
 dbt test --select test_type:unit            # tests unitaires seuls (sans données), comme en CI
 ```
 
+Ou depuis Dagster (`dagster dev`, voir le README général) : chaque modèle y est un asset, le
+job `build_warehouse` lance `dbt build`, et le schedule `weekly_warehouse` le fait chaque
+lundi à 06 h. Le pipeline passe alors à dbt son dossier de données (`PQCOBS_DATA_DIR`) et sa
+taille de population (variable `population_size`, vérifiée sur chaque dump).
+
 La base est un fichier, `data/warehouse.duckdb`, recréé par `dbt build`. dbt se lance depuis
 `warehouse/` : il y trouve `profiles.yml` (connexion, sans secret) et lit les données dans
 `../data`, ou dans le dossier donné par `PQCOBS_DATA_DIR`.
@@ -33,7 +38,8 @@ Choix techniques :
   vraiment vérifié ;
 - **statistiques d'usage de dbt désactivées** (`dbt_project.yml`) ;
 - **dbt et Dagster dans le même venv** : dbt exige protobuf < 7, d'où la borne sur
-  `grpcio-health-checking` dans `requirements.txt` (sans elle, `dagster dev` ne démarre plus).
+  `grpcio-health-checking` dans `pipeline/pyproject.toml` (sans elle, `dagster dev` ne
+  démarre plus).
 
 ## Modèles
 
@@ -204,7 +210,24 @@ affirmer au-delà de ce que le détecteur mesure :
 ### Orchestration
 
 dbt d'abord autonome (`dbt build`), branché à Dagster (`dagster-dbt`) au dernier pas, pour une
-traçabilité de bout en bout, du dump de crates.io à l'indicateur.
+traçabilité de bout en bout, du dump de crates.io à l'indicateur. Ce qu'il a fallu régler :
+
+- **les sources désignent leur producteur** : `meta.dagster.asset_key` relie chaque source
+  dbt à l'asset du pipeline qui écrit ses fichiers (`population`, `crate_scan`,
+  `knowledge_base`). Scans et détections venant tous deux de `crate_scan`, le traducteur
+  autorise deux sources à partager une clé (les modèles gardent chacun la leur) ;
+- **chaque test singulier désigne son modèle** (`meta.dagster.ref`) : un test qui lit
+  plusieurs modèles ne serait sinon qu'une observation, et son échec ne se verrait pas à
+  côté du modèle qu'il protège. Sur les données réelles : 118 contrôles, tous rattachés ;
+- **le manifeste suit le dépôt** : `dagster-dbt` lit `target/manifest.json`, pas les
+  fichiers. Il est régénéré (`dbt parse`) au chargement des définitions s'il manque ou s'il
+  est plus ancien qu'un fichier du projet ; sinon, un test renommé fait échouer l'exécution
+  et un modèle ajouté manque au graphe (vécu pendant ce pas) ;
+- **une seule source pour la taille de la population** : le pipeline passe sa constante
+  `POPULATION_SIZE` à dbt (`--vars`), que le test de `dim_dump` vérifie ;
+- **un test de bout en bout** (`pipeline/tests/test_warehouse.py`) va d'un faux dump à
+  `fct_crate_status` dans un dossier temporaire, et vérifie qu'un dump tronqué fait échouer
+  le build.
 
 ### Pas prévus
 

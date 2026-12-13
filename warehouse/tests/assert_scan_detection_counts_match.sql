@@ -4,6 +4,10 @@
 -- elle renvoie les lignes fautives, et passe si elle n'en renvoie aucune. Un écart voudrait
 -- dire un fichier tronqué ou mélangé : les chiffres de l'entrepôt seraient faux en silence.
 
+-- Dagster (dagster-dbt) rattache ce test, qui lit plusieurs modèles, à celui qu'il
+-- protège : il s'affiche comme un contrôle (asset check) de stg_detections.
+{{ config(meta={'dagster': {'ref': {'name': 'stg_detections'}}}) }}
+
 with counted as (
     select detector_version, crate_name, crate_version, count(*) as detection_rows
     from {{ ref('stg_detections') }}

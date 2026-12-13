@@ -4,10 +4,6 @@
 # encore toutes. La ligne 1.12 est maintenue jusqu'en juillet 2027.
 dbt-core~=1.12.8
 dbt-duckdb~=1.11.1
-
-# Cohabitation avec Dagster dans le même venv : dbt exige protobuf < 7, alors que les versions
-# récentes de grpcio-health-checking (utilisé par Dagster pour son serveur gRPC) exigent
-# protobuf ≥ 7.35. Sans cette borne, installer dbt rétrograde protobuf et `dagster dev` ne
-# démarre plus (VersionError). 1.81 est la dernière version compatible avec protobuf 6.
-# À déplacer dans pipeline/pyproject.toml quand dagster-dbt y entrera (pas 3.6).
-grpcio-health-checking<1.82
+# Pour lancer dbt seul (CI de l'entrepôt). Le pipeline installe aussi dbt, avec les mêmes
+# bornes (pipeline/pyproject.toml), et c'est lui qui borne grpcio-health-checking pour que
+# dbt et Dagster cohabitent dans le même venv.

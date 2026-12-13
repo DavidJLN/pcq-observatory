@@ -6,6 +6,10 @@
 # Les colonnes sont déclarées explicitement plutôt que devinées par DuckDB : si le pipeline
 # change de format, la lecture échoue bruyamment au lieu de changer de type en silence. Elles
 # sont lues telles quelles (texte pour la date) ; le typage est le travail du staging.
+#
+# `meta.dagster.asset_key` relie chaque source à l'asset Dagster du pipeline qui écrit ses
+# fichiers (`dagster-dbt`, pas 3.6) : dans le graphe de Dagster, les modèles dbt descendent
+# alors du dump, de la population et des scans, sans trou de lignage.
 sources:
   - name: pipeline
     description: Sorties brutes du pipeline Dagster (phase 2), en JSON Lines.
@@ -16,6 +20,9 @@ sources:
           crates les plus téléchargées sur 90 jours, à leur version par défaut. Les fichiers ne
           sont jamais réécrits.
         config:
+          meta:
+            dagster:
+              asset_key: [population]
           # `external_location` est un gabarit où `{name}` désigne le nom de la table : les
           # accolades y sont réservées, d'où `struct_pack(...)` plutôt que le littéral `{...}`
           # de DuckDB pour décrire les colonnes.
@@ -49,6 +56,9 @@ sources:
           quelle crate, quelle archive, quel détecteur, combien de détections. Un scan raté
           n'écrit rien : l'absence de fichier est l'absence de scan.
         config:
+          meta:
+            dagster:
+              asset_key: [crate_scan]
           # `format = 'auto'` : chaque fichier est un objet JSON indenté, pas une ligne.
           external_location: >-
             read_json('{{ env_var('PQCOBS_DATA_DIR', '../data') }}/scans/*/*/scan.json',
@@ -75,6 +85,9 @@ sources:
           detections.jsonl). Le détecteur n'est pas dans les lignes, seulement dans le chemin :
           `filename = true` ajoute le chemin de chaque fichier en colonne.
         config:
+          meta:
+            dagster:
+              asset_key: [crate_scan]
           external_location: >-
             read_json('{{ env_var('PQCOBS_DATA_DIR', '../data') }}/scans/*/*/detections.jsonl',
               format = 'newline_delimited',
@@ -114,6 +127,9 @@ sources:
           Le catalogue des algorithmes de chaque détecteur
           (data/knowledge/<détecteur>/algorithms.jsonl), exporté par l'asset `knowledge_base`.
         config:
+          meta:
+            dagster:
+              asset_key: [knowledge_base]
           external_location: >-
             read_json('{{ env_var('PQCOBS_DATA_DIR', '../data') }}/knowledge/*/algorithms.jsonl',
               format = 'newline_delimited',

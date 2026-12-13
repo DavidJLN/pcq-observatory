@@ -14,6 +14,10 @@ Fichiers produits, sous le dossier de données (`data/` à la racine du dépôt)
 - `knowledge/<détecteur>/algorithms.jsonl` : le catalogue des algorithmes de ce détecteur.
 """
 
+import json
+import os
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
@@ -41,6 +45,13 @@ from dagster import (
     define_asset_job,
     sensor,
 )
+from dagster_dbt import (
+    DagsterDbtTranslator,
+    DagsterDbtTranslatorSettings,
+    DbtCliResource,
+    DbtProject,
+    dbt_assets,
+)
 from pqcobs.fetch import CRATES_IO, SourceError
 from pqcobs.knowledge import KnowledgeBase, load_knowledge
 
@@ -63,6 +74,7 @@ from pqcobs_pipeline.scan import (
     pending_releases,
     scan_release,
 )
+from pqcobs_pipeline.warehouse import manifest_is_stale
 
 # pipeline/src/pqcobs_pipeline/ → src/ → pipeline/ → racine du dépôt. Le dossier `data/` est
 # ignoré par git (données téléchargées ou produites).
@@ -245,6 +257,78 @@ def knowledge_base(data_directory: DataDirectory) -> MaterializeResult:
     return MaterializeResult(metadata={"algorithms": len(kb.algorithms), "detector": DETECTOR})
 
 
+# --- Entrepôt ---------------------------------------------------------------------------------
+# Le projet dbt de warehouse/ (phase 3), branché par `dagster-dbt`. Celui-ci lit le *manifeste*
+# du projet (target/manifest.json, produit par `dbt parse`) et en tire un asset par modèle et
+# un asset check par test dbt. Les sources dbt déclarent, dans `meta.dagster.asset_key`,
+# l'asset du pipeline qui écrit leurs fichiers : le graphe va du dump jusqu'aux indicateurs.
+
+WAREHOUSE_DIR = Path(__file__).resolve().parents[3] / "warehouse"
+
+warehouse_project = DbtProject(project_dir=WAREHOUSE_DIR)
+# Le manifeste n'est pas versionné (target/ est ignoré par git). On le produit (`dbt parse`,
+# quelques secondes) s'il manque (dépôt fraîchement cloné, CI) ou s'il est plus ancien qu'un
+# fichier du projet dbt : Dagster exécute toujours le projet tel qu'il est dans le dépôt.
+# Pas à chaque chargement : chaque exécution de scan recharge ces définitions dans son
+# processus, et la comparaison des dates ne coûte presque rien.
+if manifest_is_stale(WAREHOUSE_DIR, warehouse_project.manifest_path):
+    warehouse_project.preparer.prepare(warehouse_project)
+
+# La ressource qui lance dbt dans un processus à part, depuis warehouse/ (où il trouve
+# profiles.yml).
+warehouse_resource = DbtCliResource(project_dir=warehouse_project)
+
+
+@contextmanager
+def _environment(**variables: str) -> Iterator[None]:
+    """Pose des variables d'environnement le temps du bloc, puis rétablit les anciennes."""
+    previous = {name: os.environ.get(name) for name in variables}
+    os.environ.update(variables)
+    try:
+        yield
+    finally:
+        for name, value in previous.items():
+            if value is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = value
+
+
+# Le *traducteur* dit comment un nœud dbt devient un asset Dagster. Un seul réglage change :
+# deux sources dbt (scans et détections) sont écrites par le même asset, `crate_scan`, et
+# portent donc la même clé, ce que dagster-dbt refuse par défaut. Les modèles, eux, gardent
+# chacun une clé unique.
+warehouse_translator = DagsterDbtTranslator(
+    settings=DagsterDbtTranslatorSettings(enable_duplicate_source_asset_keys=True)
+)
+
+
+@dbt_assets(
+    manifest=warehouse_project.manifest_path,
+    project=warehouse_project,
+    dagster_dbt_translator=warehouse_translator,
+)
+def warehouse_models(
+    context: AssetExecutionContext, dbt: DbtCliResource, data_directory: DataDirectory
+) -> Iterator:
+    """Les modèles de l'entrepôt, construits et testés par `dbt build`.
+
+    `build` enchaîne, dans l'ordre du graphe, modèles et tests : un test qui échoue arrête
+    les modèles qui en dépendent, et des faits faux ne sont jamais construits. Chaque test
+    est rapporté à Dagster comme un asset check de son modèle.
+    """
+    # dbt lit le dossier de données dans PQCOBS_DATA_DIR (profiles.yml, sources) : on lui
+    # passe celui de la ressource, pour que pipeline et entrepôt lisent et écrivent au même
+    # endroit (un dossier temporaire dans les tests). `dagster-dbt` transmet son propre
+    # environnement au processus dbt, qui est lancé dès l'appel de `cli`.
+    # `--vars` : la taille de population du pipeline, que l'entrepôt vérifie dump par dump.
+    variables = json.dumps({"population_size": POPULATION_SIZE})
+    with _environment(PQCOBS_DATA_DIR=str(data_directory.root)):
+        invocation = dbt.cli(["build", "--vars", variables], context=context)
+    # `stream` relaie les événements de dbt (modèle construit, test réussi…) au fil de l'eau.
+    yield from invocation.stream()
+
+
 # --- Automatisation --------------------------------------------------------------------------
 # Un *job* est un ensemble d'assets à produire ensemble ; un *schedule* le lance à heure fixe ;
 # un *sensor* est une fonction que le démon de `dagster dev` appelle à intervalle régulier et
@@ -267,6 +351,21 @@ weekly_refresh = ScheduleDefinition(
     name="weekly_refresh",
     job=refresh_population_job,
     cron_schedule="0 4 * * 1",
+    execution_timezone="Europe/Paris",
+    default_status=DefaultScheduleStatus.RUNNING,
+)
+
+# L'entrepôt, reconstruit en entier depuis les fichiers : modèles et tests dbt.
+warehouse_job = define_asset_job("build_warehouse", selection=[warehouse_models])
+
+# Le lundi à 06 h, deux heures après le rafraîchissement : les scans des nouvelles versions
+# (quelques dizaines par semaine) ont eu le temps de passer. Rien ne se perd à construire
+# trop tôt : une crate pas encore scannée a le statut not-scanned, et le build suivant (ou
+# un lancement à la main depuis l'interface) recalcule tout, l'historique compris.
+weekly_warehouse = ScheduleDefinition(
+    name="weekly_warehouse",
+    job=warehouse_job,
+    cron_schedule="0 6 * * 1",
     execution_timezone="Europe/Paris",
     default_status=DefaultScheduleStatus.RUNNING,
 )
@@ -328,12 +427,13 @@ def scan_sensor(
 
 
 defs = Definitions(
-    assets=[crates_io_dump, population, crate_scan, knowledge_base],
-    jobs=[refresh_population_job, crate_scan_job],
-    schedules=[weekly_refresh],
+    assets=[crates_io_dump, population, crate_scan, knowledge_base, warehouse_models],
+    jobs=[refresh_population_job, crate_scan_job, warehouse_job],
+    schedules=[weekly_refresh, weekly_warehouse],
     sensors=[scan_sensor],
     resources={
         "crates_io": CratesIo(),
         "data_directory": DataDirectory(path=str(DEFAULT_DATA_DIR)),
+        "dbt": warehouse_resource,
     },
 )

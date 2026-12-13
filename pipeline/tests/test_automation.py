@@ -180,4 +180,5 @@ def test_automation_is_on_by_default() -> None:
     assert weekly_refresh.cron_schedule == "0 4 * * 1"
     assert weekly_refresh.execution_timezone == "Europe/Paris"
     assert {s.name for s in defs.sensors} == {scan_sensor.name}
-    assert {s.name for s in defs.schedules} == {weekly_refresh.name}
+    # weekly_warehouse : l'entrepôt, reconstruit ensuite (voir test_warehouse).
+    assert {s.name for s in defs.schedules} == {weekly_refresh.name, "weekly_warehouse"}

@@ -30,6 +30,7 @@ from pqcobs_pipeline.definitions import (
     knowledge_base,
     population,
     refresh_population_job,
+    warehouse_models,
 )
 from pqcobs_pipeline.scan import ScanTimeoutError
 
@@ -54,7 +55,9 @@ def resources(tmp_path: Path) -> dict:
 def test_definitions_expose_the_assets() -> None:
     # `defs` est l'objet que lit `dagster dev` (voir `[tool.dagster]` dans pyproject.toml).
     # Si un asset n'y est pas déclaré, il n'apparaît pas dans l'interface et ne s'exécute pas.
-    assert defs.resolve_asset_graph().get_all_asset_keys() == {a.key for a in ASSETS}
+    # Les modèles de l'entrepôt s'y ajoutent, un asset par modèle dbt (voir test_warehouse).
+    expected = {a.key for a in ASSETS} | set(warehouse_models.keys)
+    assert defs.resolve_asset_graph().get_all_asset_keys() == expected
 
 
 def test_scan_is_versioned_by_the_detector_fingerprint() -> None:

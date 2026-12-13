@@ -31,6 +31,10 @@ vars:
   # Les niveaux de détection, chacun avec son propre statut (jamais fusionnés). N3 (transitif)
   # s'ajoutera ici quand le détecteur le produira.
   levels: [N1, N2]
+  # La taille de la population de chaque dump (le top 2 000). Le pipeline Dagster passe la
+  # sienne (POPULATION_SIZE) à chaque build (`--vars`) : la règle a une seule source, et un
+  # dump tronqué fait échouer le build. 2000 quand dbt est lancé seul.
+  population_size: 2000
 
 models:
   pqcobs_warehouse:

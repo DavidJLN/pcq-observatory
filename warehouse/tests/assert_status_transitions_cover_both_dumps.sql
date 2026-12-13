@@ -4,6 +4,10 @@
 -- disparaître entrées et sorties) ni dupliqué (une clé de jointure incomplète).
 -- Le premier dump n'a pas de côté « après », le dernier pas de côté « avant ».
 
+-- Dagster (dagster-dbt) rattache ce test, qui lit plusieurs modèles, à celui qu'il
+-- protège : il s'affiche comme un contrôle (asset check) de fct_status_transitions.
+{{ config(meta={'dagster': {'ref': {'name': 'fct_status_transitions'}}}) }}
+
 with status_rows as (
     select dump_date, detector_version, level, count(*) as status_count
     from {{ ref('fct_crate_status') }}
