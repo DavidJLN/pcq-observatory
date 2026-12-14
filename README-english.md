@@ -132,7 +132,7 @@ confidence, and precision is measured and published on a hand-labeled corpus.
 | 1 | N1 + N2 detector + CBOM output + CLI | done |
 | 2 | Pipeline: scanning ~2,000 crates from crates.io | done |
 | 3 | Data warehouse and history | done |
-| 4 | Dashboard, GitHub Action, PyPI release | **next step** |
+| 4 | Dashboard, GitHub Action, PyPI release | **in progress** (PyPI release done) |
 | 5 | First "State of crates.io" report | to do |
 
 What the detector can already do:
@@ -231,7 +231,8 @@ The "upcoming" folders currently contain only a README describing their role.
 
 ### `detector/` — the detector (`pqcobs`)
 
-Library and command-line tool, publishable on its own on PyPI. It only *reads* the sources:
+Library and command-line tool, published on its own on PyPI
+([`pqcobs`](https://pypi.org/project/pqcobs/)). It only *reads* the sources:
 nothing is compiled or executed.
 
 ```
@@ -362,8 +363,10 @@ pytest detector
 
 ## Producing a CBOM
 
-Once the package is installed (see above), the `pqcobs` command analyzes a crate's folder, the
-one that contains its `Cargo.toml`:
+The detector is published on PyPI: to use it without cloning the repository, `pip install pqcobs`
+(Python 3.12 or later) is enough. Once the package is installed, from PyPI or from the
+repository (see above), the `pqcobs` command analyzes a crate's folder, the one that contains
+its `Cargo.toml`:
 
 ```sh
 pqcobs scan detector/tests/fixtures/demo-signer                 # CBOM on standard output

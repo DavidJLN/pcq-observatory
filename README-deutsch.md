@@ -141,7 +141,7 @@ veröffentlicht.
 | 1 | Detektor N1 + N2 + CBOM-Ausgabe + CLI | fertig |
 | 2 | Pipeline: Scan von ~2.000 Crates von crates.io | fertig |
 | 3 | Data Warehouse und Historie | fertig |
-| 4 | Dashboard, GitHub Action, Veröffentlichung auf PyPI | **nächster Schritt** |
+| 4 | Dashboard, GitHub Action, Veröffentlichung auf PyPI | **in Arbeit** (PyPI-Veröffentlichung erledigt) |
 | 5 | Erster Bericht „Zustand von crates.io“ | offen |
 
 Was der Detektor bereits kann:
@@ -245,7 +245,8 @@ Die „geplanten“ Ordner enthalten vorerst nur eine README, die ihre Rolle bes
 
 ### `detector/` — der Detektor (`pqcobs`)
 
-Bibliothek und Kommandozeilenwerkzeug, eigenständig auf PyPI veröffentlichbar. Sie *liest* die
+Bibliothek und Kommandozeilenwerkzeug, eigenständig auf PyPI veröffentlicht
+([`pqcobs`](https://pypi.org/project/pqcobs/)). Sie *liest* die
 Quellen nur: Nichts wird kompiliert oder ausgeführt.
 
 ```
@@ -377,8 +378,10 @@ pytest detector
 
 ## Eine CBOM erzeugen
 
-Sobald das Paket installiert ist (siehe oben), analysiert der Befehl `pqcobs` den Ordner einer
-Crate, also den, der ihre `Cargo.toml` enthält:
+Der Detektor ist auf PyPI veröffentlicht: Um ihn ohne Klonen des Repositorys zu nutzen, genügt
+`pip install pqcobs` (Python 3.12 oder neuer). Sobald das Paket installiert ist, von PyPI oder
+aus dem Repository (siehe oben), analysiert der Befehl `pqcobs` den Ordner einer Crate, also
+den, der ihre `Cargo.toml` enthält:
 
 ```sh
 pqcobs scan detector/tests/fixtures/demo-signer                 # CBOM auf der Standardausgabe

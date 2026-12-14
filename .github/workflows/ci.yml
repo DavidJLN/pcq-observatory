@@ -33,7 +33,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      # Le détecteur n'est pas sur PyPI : on l'installe depuis le dépôt, dans la même commande.
+      # Le détecteur est installé depuis le dépôt (et non depuis PyPI) : le pipeline est testé
+      # avec le code du même commit, pas avec la dernière version publiée.
       - name: Installation
         run: pip install -e ./detector -e "./pipeline[dev]"
       - name: Lint
