@@ -58,7 +58,8 @@ Migrationszeitpläne mit Zielhorizont 2030–2035 fest und empfehlen für die Ü
 
 ### Warum das schon heute ein Thema der Cybersicherheit ist
 
-*Stand: Dezember 2026. Die Zeitpläne ändern sich, maßgeblich sind die genannten Texte.*
+*Stand: Dezember 2026. Die Zeitpläne ändern sich, maßgeblich sind die
+[zitierten Texte](#zitierte-texte).*
 
 - **Moscas Ungleichung.** Müssen Daten *x* Jahre vertraulich bleiben und dauert eine Migration
   *y* Jahre, dann ist es bereits zu spät, sobald *x + y* die Zeit *z* bis zum Eintreffen eines
@@ -70,10 +71,13 @@ Migrationszeitpläne mit Zielhorizont 2030–2035 fest und empfehlen für die Ü
   Root-Zertifikate signiert, ist oft jahrelang im Einsatz. Eine morgen fälschbare Signatur
   bedeutet ein bösartiges Update, das als echt akzeptiert wird: Auch die Migration der
   Signaturen muss also vorausgeplant werden.
-- **Die Behörden haben Fristen gesetzt.** In den USA planen die NSA (CNSA 2.0) und das NIST
-  (Entwurf NIST IR 8547), RSA und elliptische Kurven um 2030 abzukündigen und um 2035 für
-  Bundessysteme zu verbieten; Bundesbehörden müssen ihre Kryptographie bereits jährlich
-  inventarisieren (OMB-Memorandum M-23-02). Die Europäische Union hat 2025 einen koordinierten
+- **Die Behörden haben Fristen gesetzt.** In den USA kündigt das NIST (Bericht NIST IR 8547,
+  im Oktober 2026 finalisiert) RSA und elliptische Kurven nach 2030 ab und verbietet sie nach
+  2035 in seinen Standards. Bundesbehörden inventarisieren ihre Kryptographie seit 2023
+  jährlich (OMB-Memorandum M-23-02) und müssen seit Juni 2026 bis Ende 2030 für den
+  Schlüsselaustausch ihrer sensibelsten Systeme, dann 2031 für ihre Signaturen auf
+  Post-Quanten-Kryptographie umstellen (OMB-Memorandum M-26-15). Für Systeme der nationalen
+  Sicherheit gelten die eigenen Vorgaben der NSA (CNSA 2.0). Die Europäische Union hat 2025 einen koordinierten
   Fahrplan verabschiedet: erste Schritte bis Ende 2026, Migration der Hochrisikosysteme bis
   2030, so weit wie möglich bis 2035. In Frankreich empfiehlt die ANSSI einen schrittweisen
   Übergang mit hybriden Verfahren.
@@ -110,6 +114,24 @@ Das Hauptrisiko eines solchen Werkzeugs ist das **falsch Positive**: Kryptograph
 wo keine ist, verfälscht jede Statistik. Daher ein Grundsatz: Jede Erkennung trägt ihre Ebene
 und eine Konfidenz, und die Präzision wird auf einem von Hand annotierten Korpus gemessen und
 veröffentlicht.
+
+### Zitierte Texte
+
+- NIST, [Genehmigung von FIPS 203, 204 und 205](https://csrc.nist.gov/news/2024/postquantum-cryptography-fips-approved) (August 2024) und
+  [Auswahl von HQC](https://www.nist.gov/news-events/news/2025/03/nist-selects-hqc-fifth-algorithm-post-quantum-encryption) (März 2025).
+- NIST, [IR 8547, *Transition to Post-Quantum Cryptography Standards*](https://csrc.nist.gov/pubs/ir/8547/final)
+  (endgültige Fassung, Oktober 2026).
+- OMB, Memoranden [M-23-02, *Migrating to Post-Quantum Cryptography*](https://bidenwhitehouse.archives.gov/wp-content/uploads/2022/11/M-23-02-M-Memo-on-Migrating-to-Post-Quantum-Cryptography.pdf)
+  (November 2022) und [M-26-15, *Execution of the Migration to Post-Quantum
+  Cryptography*](https://www.whitehouse.gov/wp-content/uploads/2026/06/M-26-15-Execution-of-the-Migration-to-Post-Quantum-Cryptography.pdf) (Juni 2026).
+- NSA, [Ankündigung von CNSA 2.0](https://www.nsa.gov/Press-Room/News-Highlights/Article/Article/3148990/nsa-releases-future-quantum-resistant-qr-algorithm-requirements-for-national-se/) (September 2022).
+- Europäische Union, [*A Coordinated Implementation Roadmap for the Transition to Post-Quantum
+  Cryptography*](https://digital-strategy.ec.europa.eu/en/library/coordinated-implementation-roadmap-transition-post-quantum-cryptography) (Juni 2025).
+- ANSSI, [*ANSSI views on the Post-Quantum Cryptography transition (2023 follow up)*](https://messervices.cyber.gouv.fr/guides/en-follow-position-paper-post-quantum-cryptography)
+  (Dezember 2023, auf Englisch).
+- Europäische Union, [Verordnung (EU) 2024/2847, *Cyber Resilience Act*](https://eur-lex.europa.eu/eli/reg/2024/2847/oj).
+- M. Mosca, [*Cybersecurity in an era with quantum computers: will we be ready?*](https://ia.cr/2015/1075)
+  (2015), Ursprung von Moscas Ungleichung.
 
 ## Fortschritt
 

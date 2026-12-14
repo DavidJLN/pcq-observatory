@@ -53,7 +53,8 @@ classical algorithm with a post-quantum one (X25519MLKEM768 in TLS, for instance
 
 ### Why it is a cybersecurity issue today
 
-*State of affairs as of December 2026: timelines change, refer to the cited texts.*
+*State of affairs as of December 2026: timelines change, refer to the
+[cited texts](#cited-texts).*
 
 - **Mosca's inequality.** If data must stay confidential for *x* years, and a migration takes
   *y* years, then it is already too late as soon as *x + y* exceeds the time *z* before a
@@ -64,10 +65,13 @@ classical algorithm with a post-quantum one (X25519MLKEM768 in TLS, for instance
 - **Signatures live long too.** A key that signs firmware, updates or root certificates often
   stays in service for years. A signature that can be forged tomorrow means a malicious update
   accepted as genuine: migrating signatures also has to be planned ahead.
-- **Authorities have set deadlines.** In the United States, the NSA (CNSA 2.0) and NIST (draft
-  NIST IR 8547) plan to deprecate RSA and elliptic curves around 2030, then to disallow them
-  around 2035 for federal systems; federal agencies must already inventory their cryptography
-  every year (OMB memorandum M-23-02). The European Union adopted a coordinated roadmap in
+- **Authorities have set deadlines.** In the United States, NIST (report NIST IR 8547,
+  finalized in October 2026) deprecates RSA and elliptic curves after 2030 and disallows them
+  after 2035 in its standards. Federal agencies have inventoried their cryptography every year
+  since 2023 (OMB memorandum M-23-02) and, since June 2026, must move to post-quantum by the
+  end of 2030 for key establishment in their most sensitive systems, then in 2031 for their
+  signatures (OMB memorandum M-26-15). National security systems fall under the NSA's own
+  requirements (CNSA 2.0). The European Union adopted a coordinated roadmap in
   2025: first steps by the end of 2026, high-risk systems migrated by 2030, as much as possible
   by 2035. In France, ANSSI recommends a gradual transition, with hybrid schemes.
 - **Cryptography hides in the software supply chain.** A modern application ships hundreds of
@@ -101,6 +105,24 @@ how is that changing?**
 The main risk of such a tool is the **false positive**: reporting cryptography where there is
 none skews every statistic. Hence a principle: every detection carries its level and a
 confidence, and precision is measured and published on a hand-labeled corpus.
+
+### Cited texts
+
+- NIST, [approval of FIPS 203, 204 and 205](https://csrc.nist.gov/news/2024/postquantum-cryptography-fips-approved) (August 2024) and
+  [selection of HQC](https://www.nist.gov/news-events/news/2025/03/nist-selects-hqc-fifth-algorithm-post-quantum-encryption) (March 2025).
+- NIST, [IR 8547, *Transition to Post-Quantum Cryptography Standards*](https://csrc.nist.gov/pubs/ir/8547/final) (final
+  version, October 2026).
+- OMB, memoranda [M-23-02, *Migrating to Post-Quantum Cryptography*](https://bidenwhitehouse.archives.gov/wp-content/uploads/2022/11/M-23-02-M-Memo-on-Migrating-to-Post-Quantum-Cryptography.pdf)
+  (November 2022) and [M-26-15, *Execution of the Migration to Post-Quantum
+  Cryptography*](https://www.whitehouse.gov/wp-content/uploads/2026/06/M-26-15-Execution-of-the-Migration-to-Post-Quantum-Cryptography.pdf) (June 2026).
+- NSA, [announcement of CNSA 2.0](https://www.nsa.gov/Press-Room/News-Highlights/Article/Article/3148990/nsa-releases-future-quantum-resistant-qr-algorithm-requirements-for-national-se/) (September 2022).
+- European Union, [*A Coordinated Implementation Roadmap for the Transition to Post-Quantum
+  Cryptography*](https://digital-strategy.ec.europa.eu/en/library/coordinated-implementation-roadmap-transition-post-quantum-cryptography) (June 2025).
+- ANSSI, [*ANSSI views on the Post-Quantum Cryptography transition (2023 follow up)*](https://messervices.cyber.gouv.fr/guides/en-follow-position-paper-post-quantum-cryptography)
+  (December 2023).
+- European Union, [Regulation (EU) 2024/2847, *Cyber Resilience Act*](https://eur-lex.europa.eu/eli/reg/2024/2847/oj).
+- M. Mosca, [*Cybersecurity in an era with quantum computers: will we be ready?*](https://ia.cr/2015/1075)
+  (2015), origin of Mosca's inequality.
 
 ## Progress
 

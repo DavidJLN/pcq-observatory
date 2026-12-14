@@ -52,7 +52,8 @@ TLS, par exemple).
 
 ### Pourquoi c'est un enjeu de cybersécurité dès aujourd'hui
 
-*État des lieux à décembre 2026 : les calendriers évoluent, se reporter aux textes cités.*
+*État des lieux à décembre 2026 : les calendriers évoluent, se reporter aux
+[textes cités](#textes-cités).*
 
 - **Le calcul de Mosca.** Si des données doivent rester confidentielles pendant *x* années,
   et qu'une migration prend *y* années, alors il est déjà trop tard dès que *x + y* dépasse le
@@ -64,10 +65,13 @@ TLS, par exemple).
   des mises à jour ou des certificats racines est souvent en service pendant des années.
   Une signature falsifiable demain, c'est une mise à jour malveillante acceptée comme
   authentique : la migration des signatures demande donc, elle aussi, d'être anticipée.
-- **Les autorités ont fixé des échéances.** Aux États-Unis, la NSA (CNSA 2.0) et le NIST
-  (projet NIST IR 8547) prévoient de déprécier RSA et les courbes elliptiques vers 2030, puis
-  de les interdire vers 2035 pour les systèmes fédéraux ; les agences fédérales doivent déjà
-  inventorier leur cryptographie chaque année (mémorandum OMB M-23-02). L'Union européenne a
+- **Les autorités ont fixé des échéances.** Aux États-Unis, le NIST (rapport NIST IR 8547,
+  finalisé en octobre 2026) déconseille RSA et les courbes elliptiques après 2030 et les
+  interdit après 2035 dans ses standards. Les agences fédérales inventorient leur cryptographie
+  chaque année depuis 2023 (mémorandum OMB M-23-02) et doivent, depuis juin 2026, passer au
+  post-quantique d'ici fin 2030 pour l'échange de clé de leurs systèmes les plus sensibles,
+  puis en 2031 pour leurs signatures (mémorandum OMB M-26-15). Les systèmes de sécurité
+  nationale relèvent, eux, des exigences de la NSA (CNSA 2.0). L'Union européenne a
   adopté en 2025 une feuille de route coordonnée : premiers pas d'ici fin 2026, systèmes à haut
   risque migrés d'ici 2030, le plus possible d'ici 2035. En France, l'ANSSI recommande une
   transition progressive, avec des schémas hybrides.
@@ -104,6 +108,24 @@ Le risque principal d'un tel outil est le **faux positif** : annoncer de la cryp
 il n'y en a pas fausse toutes les statistiques. D'où un principe : chaque détection porte son
 niveau et une confiance, et la précision est mesurée et publiée sur un corpus étiqueté à la
 main.
+
+### Textes cités
+
+- NIST, [approbation de FIPS 203, 204 et 205](https://csrc.nist.gov/news/2024/postquantum-cryptography-fips-approved) (août 2024) et
+  [sélection de HQC](https://www.nist.gov/news-events/news/2025/03/nist-selects-hqc-fifth-algorithm-post-quantum-encryption) (mars 2025).
+- NIST, [IR 8547, *Transition to Post-Quantum Cryptography Standards*](https://csrc.nist.gov/pubs/ir/8547/final) (version
+  finale, octobre 2026).
+- OMB, mémorandums [M-23-02, *Migrating to Post-Quantum Cryptography*](https://bidenwhitehouse.archives.gov/wp-content/uploads/2022/11/M-23-02-M-Memo-on-Migrating-to-Post-Quantum-Cryptography.pdf)
+  (novembre 2022) et [M-26-15, *Execution of the Migration to Post-Quantum
+  Cryptography*](https://www.whitehouse.gov/wp-content/uploads/2026/06/M-26-15-Execution-of-the-Migration-to-Post-Quantum-Cryptography.pdf) (juin 2026).
+- NSA, [annonce de CNSA 2.0](https://www.nsa.gov/Press-Room/News-Highlights/Article/Article/3148990/nsa-releases-future-quantum-resistant-qr-algorithm-requirements-for-national-se/) (septembre 2022).
+- Union européenne, [*A Coordinated Implementation Roadmap for the Transition to Post-Quantum
+  Cryptography*](https://digital-strategy.ec.europa.eu/en/library/coordinated-implementation-roadmap-transition-post-quantum-cryptography) (juin 2025).
+- ANSSI, [avis sur la migration vers la cryptographie post-quantique, suivi 2023](https://messervices.cyber.gouv.fr/guides/avis-de-lanssi-sur-la-migration-vers-la-cryptographie-post-quantique-0)
+  (décembre 2023).
+- Union européenne, [règlement (UE) 2024/2847, *Cyber Resilience Act*](https://eur-lex.europa.eu/eli/reg/2024/2847/oj).
+- M. Mosca, [*Cybersecurity in an era with quantum computers: will we be ready?*](https://ia.cr/2015/1075)
+  (2015), origine du calcul de Mosca.
 
 ## Avancement
 
