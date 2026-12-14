@@ -548,4 +548,5 @@ Der erste Start muss nicht auf Montag warten: `population` in der Oberfläche ma
 
 ## Lizenz
 
-Noch festzulegen (MIT oder Apache-2.0, wie im Rust-Ökosystem üblich).
+[MIT](LICENSE). Das veröffentlichte Paket `pqcobs` enthält denselben Text (`detector/LICENSE`,
+identische Kopie, von den Tests geprüft).

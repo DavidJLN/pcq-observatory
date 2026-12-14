@@ -1,0 +1,100 @@
+# Publication du détecteur `pqcobs` sur PyPI (phase 4).
+#
+# Deux déclenchements :
+# - à la main (onglet Actions → « Publication » → Run workflow) : publie sur TestPyPI, le bac
+#   à sable de PyPI, pour vérifier la page et l'installation sans conséquence ;
+# - par une release GitHub (tag `vX.Y.Z`) : publie sur PyPI, après approbation manuelle si
+#   l'environnement `pypi` l'exige (réglage du dépôt : Settings → Environments).
+#
+# Aucun mot de passe ni jeton : c'est la « publication de confiance » (trusted publishing).
+# PyPI est configuré pour accepter ce workflow de ce dépôt dans cet environnement ; à
+# l'exécution, GitHub lui remet un jeton d'identité OIDC à durée de vie courte, que PyPI
+# échange contre un droit d'envoi valable quelques minutes. Rien à stocker, rien à faire fuiter.
+#
+# Une version publiée sur PyPI est définitive : un même numéro ne peut jamais être republié
+# avec un autre contenu. D'où l'essai sur TestPyPI, et la vérification du tag ci-dessous.
+name: Publication
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+# Par défaut, aucun droit : chaque job ne reçoit que ce dont il a besoin.
+permissions: {}
+
+jobs:
+  build:
+    name: Construction et vérification
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Installation
+        run: pip install -e "./detector[dev]"
+      # On ne publie que ce qui passe les tests (le corpus est vérifié par la CI à chaque push).
+      - name: Tests
+        run: pytest detector
+      # Lors d'une release, le tag doit dire la version du code : `v0.1.0` pour `0.1.0`. Un
+      # tag faux publierait sous un numéro définitif autre que celui annoncé.
+      - name: Concordance du tag et de la version
+        if: github.event_name == 'release'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          VERSION=$(python -c "import pqcobs; print(pqcobs.__version__)")
+          if [ "$TAG" != "v$VERSION" ]; then
+            echo "Le tag $TAG ne correspond pas à la version du code ($VERSION)." >&2
+            exit 1
+          fi
+      # Archive des sources (sdist) et paquet prêt à installer (wheel), dans detector/dist/.
+      - name: Construction
+        run: python -m build detector
+      # Métadonnées valides et page PyPI (README) correctement rendue.
+      - name: Vérification
+        run: twine check --strict detector/dist/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: detector/dist/
+
+  testpypi:
+    name: Publication sur TestPyPI
+    if: github.event_name == 'workflow_dispatch'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: testpypi
+      url: https://test.pypi.org/p/pqcobs
+    permissions:
+      # Seul droit nécessaire : demander à GitHub le jeton d'identité OIDC.
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+
+  pypi:
+    name: Publication sur PyPI
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/pqcobs
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1

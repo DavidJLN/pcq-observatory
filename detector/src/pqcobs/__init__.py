@@ -9,4 +9,6 @@ Modules (phase 1, voir CLAUDE.md) :
 - fetch     : téléchargement et vérification des sources d'une crate de crates.io.
 """
 
-__version__ = "0.0.1"
+# Seule source de la version (le pyproject la lit ici). Elle entre aussi dans le CBOM et dans
+# l'empreinte du détecteur : la changer fait rescanner toute la population.
+__version__ = "0.1.0"

@@ -528,4 +528,5 @@ The first launch does not wait for Monday: materialize `population` in the UI
 
 ## License
 
-To be decided (MIT or Apache-2.0, like the Rust ecosystem).
+[MIT](LICENSE). The published `pqcobs` package ships the same text (`detector/LICENSE`, an
+identical copy, checked by the tests).

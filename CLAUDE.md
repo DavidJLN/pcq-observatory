@@ -16,6 +16,8 @@ reproductibilité et la mesure de la précision priment sur l'étendue fonctionn
 
 - **Langue** : échanges, commentaires de code, docs et messages de commit **en français**.
   Les identifiants (noms de fonctions, variables, fichiers) restent en anglais.
+  Exception : ce qui s'affiche sur PyPI (`detector/README.md`, `description` du
+  `detector/pyproject.toml`) est en anglais, pour un public international.
 - **Code pédagogique** : l'utilisateur apprend. Commenter le *pourquoi* et les notions non évidentes
   (formats, standards, choix d'outils), pas paraphraser le code ligne par ligne.
 - **TDD** : écrire les tests **avant** le code. Un test rouge, puis le code minimal qui le fait passer.

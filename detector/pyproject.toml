@@ -3,16 +3,44 @@
 
 [build-system]
 # hatchling : outil de construction léger, qui sait gérer le layout `src/` sans configuration.
-requires = ["hatchling"]
+# 1.27 au moins : première version qui comprend `license` sous forme d'expression SPDX et
+# `license-files` (PEP 639), la façon actuelle de déclarer une licence.
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
 name = "pqcobs"
-version = "0.0.1"
-description = "Détecte la cryptographie d'un projet et produit son CBOM (CycloneDX) — préparation post-quantique."
-# Le README doit être dans le dossier du paquet (hatchling refuse un chemin `../`).
+# La version n'est écrite qu'à un endroit, `src/pqcobs/__init__.py` (`__version__`) : hatchling
+# l'y lit à la construction ([tool.hatch.version] plus bas). Une seule source, une seule vérité.
+dynamic = ["version"]
+# Description et README en anglais : ils s'affichent sur PyPI, pour un public international.
+description = "Detects the cryptography of a Rust crate and produces its CycloneDX CBOM, with post-quantum readiness classification."
+# Le README doit être dans le dossier du paquet (hatchling refuse un chemin `../`). C'est la
+# page d'accueil du paquet sur PyPI : liens absolus seulement.
 readme = "README.md"
 requires-python = ">=3.12"
+# Expression SPDX (PEP 639) : l'identifiant normalisé de la licence. Le texte complet doit
+# accompagner le paquet : `LICENSE` est une copie de celle de la racine (un paquet ne peut
+# inclure que des fichiers de son dossier) ; test_package.py vérifie qu'elles sont identiques.
+license = "MIT"
+license-files = ["LICENSE"]
+# Nom seul : aucune adresse électronique publiée.
+authors = [{ name = "David Jullien" }]
+keywords = ["cryptography", "post-quantum", "cbom", "cyclonedx", "rust", "crates.io", "sbom"]
+# Classifieurs : vocabulaire fixe de PyPI, qui sert à la recherche et aux filtres. Pas de
+# classifieur de licence : avec `license` en SPDX, PEP 639 les interdit (redondants).
+classifiers = [
+    # Alpha : première publication, l'interface (CLI, format des détections) peut changer.
+    "Development Status :: 3 - Alpha",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Information Technology",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Security :: Cryptography",
+    "Typing :: Typed",
+]
 # Dépendances d'exécution : ajoutées phase par phase, seulement quand on en a besoin.
 dependencies = [
     # Lecture de la base de connaissances (phase 0). La bibliothèque standard lit le TOML,
@@ -23,6 +51,13 @@ dependencies = [
     "tree-sitter>=0.25",
     "tree-sitter-rust>=0.24",
 ]
+
+# Liens affichés dans la colonne de gauche de la page PyPI.
+[project.urls]
+Homepage = "https://github.com/DavidJLN/pcq-observatory"
+Repository = "https://github.com/DavidJLN/pcq-observatory"
+Issues = "https://github.com/DavidJLN/pcq-observatory/issues"
+"Precision measurements" = "https://github.com/DavidJLN/pcq-observatory/blob/main/detector/tests/corpus/RESULTS.md"
 
 [project.scripts]
 # Crée la commande `pqcobs` à l'installation : elle appelle `main()` du module `pqcobs.cli`.
@@ -36,7 +71,22 @@ dev = [
     # Validation des CBOM contre le schéma officiel CycloneDX (copie locale dans tests/schemas/).
     # `referencing` (installé avec jsonschema) résout les `$ref` entre fichiers de schéma.
     "jsonschema>=4.18",
+    # Publication sur PyPI (phase 4) : `build` construit l'archive des sources et le wheel,
+    # `twine check` vérifie leurs métadonnées (page PyPI comprise) avant tout envoi.
+    "build>=1.2",
+    "twine>=6",
 ]
+
+[tool.hatch.version]
+# Où hatchling trouve la version : la variable `__version__` de ce fichier.
+path = "src/pqcobs/__init__.py"
+
+[tool.hatch.build.targets.sdist]
+# L'archive des sources publiée sur PyPI : le code, le README et la licence (pyproject.toml y
+# est toujours ajouté). Les tests restent dans le dépôt : ils ont besoin de son contexte
+# (corpus téléchargé, échantillons), et embarquent des schémas CycloneDX tiers (Apache-2.0)
+# qu'on ne redistribue pas sans le texte de leur licence.
+only-include = ["src", "README.md", "LICENSE"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

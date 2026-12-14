@@ -539,4 +539,5 @@ Le premier lancement n'attend pas le lundi : matérialiser `population` dans l'i
 
 ## Licence
 
-À définir (MIT ou Apache-2.0, comme l'écosystème Rust).
+[MIT](LICENSE). Le paquet `pqcobs` publié embarque le même texte (`detector/LICENSE`, copie
+identique, vérifiée par les tests).
