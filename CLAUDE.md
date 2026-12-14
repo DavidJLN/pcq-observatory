@@ -45,7 +45,12 @@ pipeline/    orchestration Dagster : dump crates.io, scan du top 2 000, incréme
 warehouse/   projet dbt sur DuckDB : staging → faits/dimensions, historique            [phase 3]
              (historique à détecteur constant ; statut par niveau, sans seuil ni verdict :
              voir le cadrage dans warehouse/README.md)
-dashboard/   site statique TypeScript (Evidence.dev ou Observable Framework)          [phase 4]
+dashboard/   application React + TypeScript (Vite), graphiques Observable Plot          [phase 4]
+             - tableau de bord : site statique en lecture seule, publiable (GitHub Pages),
+               construit à partir de données exportées par des requêtes versionnées ;
+             - console d'exploitation : en local seulement (construction locale), déclenche
+               et suit le pipeline via l'API GraphQL de Dagster. Jamais publiée : Dagster
+               open source n'a pas d'authentification.
 action/      GitHub Action (Docker) qui produit le CBOM d'un dépôt                    [phase 4]
 reports/     rapports publiés (« État de crates.io, <mois> <année> »)                 [phase 5]
 ```
@@ -146,7 +151,7 @@ dbt se lance toujours depuis `warehouse/` : il y trouve `profiles.yml`, et les c
 | 1 | Détecteur N1 + N2 + sortie CBOM + CLI (TDD) | terminé (limites connues : README) |
 | 2 | Pipeline Dagster : dump crates.io, scan ~2 000 crates, incrémental | terminé |
 | 3 | Entrepôt dbt/DuckDB, tests de qualité, historique | terminé |
-| 4 | Dashboard + GitHub Action + publication PyPI | à faire |
+| 4 | Dashboard (tableau de bord public + console locale) + GitHub Action + publication PyPI | à faire |
 | 5 | Premier rapport « État de crates.io » | à faire |
 
 Mettre à jour ce tableau à la fin de chaque phase.
