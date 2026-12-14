@@ -78,6 +78,28 @@ def test_scan_writes_cbom_flat_detections_and_summary(tmp_path: Path) -> None:
     assert summary.detections == len(rows)
 
 
+def test_summary_records_the_checksum_verified_at_download(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # `scan.json` publie le SHA-256 noté au téléchargement, pas celui de la population recopié :
+    # sinon le test dbt qui les compare (assert_scans_match_population_checksums) comparerait
+    # la population à elle-même et ne pourrait jamais échouer (constat F2 de l'audit).
+    release = serve_crate(tmp_path / "server")
+    monkeypatch.setattr(scan, "verified_checksum", lambda root: "f" * 64)
+
+    scan_release(
+        release,
+        sources_dir=tmp_path / "sources",
+        output_dir=tmp_path / "out",
+        kb=load_knowledge(),
+        detector="0.0.1-abc",
+        crates_url=(tmp_path / "server").as_uri(),
+    )
+
+    summary = json.loads((tmp_path / "out" / "scan.json").read_text(encoding="utf-8"))
+    assert summary["checksum"] == "f" * 64
+
+
 def test_scan_output_is_reproducible(tmp_path: Path) -> None:
     # Ni horodatage ni ordre aléatoire : deux scans du même code donnent les mêmes octets.
     # La date d'un scan est connue par ailleurs (Dagster la retient pour chaque exécution).

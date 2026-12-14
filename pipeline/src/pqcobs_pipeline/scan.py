@@ -36,7 +36,7 @@ from typing import Any
 import pqcobs
 from pqcobs.cbom import Analysis, analyze, render_cbom
 from pqcobs.detection import Detection
-from pqcobs.fetch import CRATES_IO, fetch_crate
+from pqcobs.fetch import CRATES_IO, fetch_crate, verified_checksum
 from pqcobs.knowledge import KnowledgeBase
 
 from pqcobs_pipeline.crates_io import CrateRelease
@@ -165,7 +165,9 @@ def scan_release(
     summary = {
         "crate": release.name,
         "version": release.version,
-        "checksum": release.checksum,
+        # Le SHA-256 calculé au téléchargement des sources analysées, pas `release.checksum`
+        # recopié : l'entrepôt les compare (assert_scans_match_population_checksums).
+        "checksum": verified_checksum(root),
         "detector": detector,
         "detections": len(rows),
     }

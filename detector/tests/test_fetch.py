@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from pqcobs.fetch import SourceError, fetch_crate
+from pqcobs.fetch import SourceError, fetch_crate, verified_checksum
 
 
 def make_crate(directory: Path, members: dict[str, bytes]) -> tuple[str, str]:
@@ -58,6 +58,44 @@ def test_uses_cache_on_second_call(tmp_path: Path) -> None:
     (tmp_path / "server" / "demo" / "1.0.0" / "download").unlink()
     root = fetch_crate("demo", "1.0.0", checksum, tmp_path / "cache", base_url=base_url)
 
+    assert (root / "Cargo.toml").is_file()
+
+
+def test_records_the_checksum_it_verified(tmp_path: Path) -> None:
+    # Le SHA-256 calculé au téléchargement est noté à côté des sources : c'est lui, et non le
+    # checksum attendu recopié, que le scan publie (constat F2 de l'audit).
+    base_url, checksum = make_crate(tmp_path, VALID_MEMBERS)
+
+    root = fetch_crate("demo", "1.0.0", checksum, tmp_path / "cache", base_url=base_url)
+
+    assert verified_checksum(root) == checksum
+
+
+def test_cache_of_another_archive_is_downloaded_again(tmp_path: Path) -> None:
+    # Même nom et même version, autres octets (autre registre, archive refaite) : le cache ne
+    # correspond plus au checksum attendu, il est remplacé au lieu d'être analysé tel quel.
+    base_url, old_checksum = make_crate(tmp_path / "old", VALID_MEMBERS)
+    fetch_crate("demo", "1.0.0", old_checksum, tmp_path / "cache", base_url=base_url)
+
+    members = {**VALID_MEMBERS, "demo-1.0.0/src/lib.rs": b"// nouvelle archive\n"}
+    base_url, checksum = make_crate(tmp_path / "new", members)
+    root = fetch_crate("demo", "1.0.0", checksum, tmp_path / "cache", base_url=base_url)
+
+    assert (root / "src" / "lib.rs").read_bytes() == b"// nouvelle archive\n"
+    assert verified_checksum(root) == checksum
+
+
+def test_cache_without_recorded_checksum_is_downloaded_again(tmp_path: Path) -> None:
+    # Un dossier de sources sans checksum noté (cache d'avant cette règle, ou écrit à la main)
+    # n'a rien de vérifiable : on le retélécharge.
+    base_url, checksum = make_crate(tmp_path, VALID_MEMBERS)
+    stale = tmp_path / "cache" / "demo-1.0.0"
+    (stale / "src").mkdir(parents=True)
+    (stale / "src" / "lib.rs").write_bytes(b"// modifie a la main\n")
+
+    root = fetch_crate("demo", "1.0.0", checksum, tmp_path / "cache", base_url=base_url)
+
+    assert (root / "src" / "lib.rs").read_bytes() == b""
     assert (root / "Cargo.toml").is_file()
 
 
