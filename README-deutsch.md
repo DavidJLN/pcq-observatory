@@ -209,7 +209,7 @@ Bewusst in Kauf genommen, um Phase 1 abzuschließen; jede ist in den Zahlen von
   ein falsch Negatives, nie ein falsch Positives (keine messbare Auswirkung auf den Korpus).
 - **Abdeckung der Wissensbasis**: 37 Crates. Verbreitete Crates fehlen (`curve25519-dalek`,
   `ssh-key`, `pkcs5`, `md5`…). Unter den Top 2.000 sind die meistgenutzten davon
-  `curve25519-dalek`, `keccak` und `sha1-smol` (je 3 bis 4 Crates; siehe den
+  `curve25519-dalek`, `keccak` und `sha1_smol` (je 1 bis 3 Crates; siehe den
   [ersten Durchlauf](pipeline/README.md#premier-passage-dump-du-2026-12-11), auf Französisch).
 - **Kleine Stichproben**: Die Erstkontakt-Stichproben umfassen je 10 Crates, daher breite
   Konfidenzintervalle (N2: Präzision zwischen 0,25 und 0,84 bei der geschichteten Stichprobe).
@@ -304,6 +304,7 @@ pipeline/
 │   ├── automation.py       Entscheidung des Sensors: welche Scans starten, Schutzmechanismen
 │   ├── knowledge_export.py Export der Wissensbasis für das Warehouse
 │   ├── warehouse.py        Aktualität des dbt-Manifests (neu erzeugt, wenn sich das Projekt geändert hat)
+│   ├── pass_report.py      Zahlen eines Durchlaufs außerhalb des Warehouse: Dauern, Abhängigkeiten außerhalb der Basis
 │   └── definitions.py      Assets (inklusive dbt), Jobs, Schedules, Sensor, Ressourcen
 └── tests/
     └── support/fakes.py    gefälschtes crates.io (Mini-Dump, .crate-Archive), über file:// bereitgestellt

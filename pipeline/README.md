@@ -41,7 +41,7 @@ relancée deux fois, à 30 s d'intervalle.
 - **Exécution** : 2 000 crates sur 2 000 scannées, aucun échec, en 44 min (4 exécutions en
   parallèle). Par exécution : 1,2 s en médiane, 1,6 s au 95ᵉ centile, 19,5 s au pire
   (k8s-openapi). La limite de 60 s n'a jamais été atteinte.
-- **Sous-population « crypto »** : 73 crates (3,7 %) ont au moins une détection N1, 44
+- **Sous-population « crypto »** : 73 crates (3,65 %) ont au moins une détection N1, 44
   (2,2 %) au moins une détection N2 ; aucune n'a de détection N2 sans détection N1.
 - **N2** voit surtout du symétrique et du hachage (SHA-256 dans 26 crates, HMAC dans 11),
   puis ECDSA (7), SHA-1 (5), MD5 (3).
@@ -62,12 +62,35 @@ relancée deux fois, à 30 s d'intervalle.
 - **La base couvre l'essentiel.** Les dépendances crypto absentes de la base sont surtout des
   briques qui ne désignent aucun algorithme (`digest`, `cipher`, `der`, `spki`, `signature`,
   `rustls-pki-types`) : les ajouter ne ferait qu'augmenter les faux positifs de N1. Restent
-  quelques candidates : `curve25519-dalek` (4 crates), `keccak` (3), `sha1-smol` (3).
+  quelques candidates, comptées avec les règles de N1 (dépendances compilées par défaut) :
+  `curve25519-dalek` (3 crates), `keccak` (2), `sha1_smol` (1).
 - **Le scan direct trouve peu de crypto, et c'est attendu.** Le top 2 000 est surtout fait
   d'infrastructure (`syn`, `serde`…), et la crypto y entre surtout de façon *transitive*
   (reqwest → rustls). Ces pourcentages ne sont donc pas « la part de l'écosystème qui fait
   de la crypto » : il faudra la propagation transitive (N3) et des chiffres de précision
   plus solides avant d'en publier.
+
+### Refaire ces chiffres
+
+Chaque chiffre de cette section sort d'une commande versionnée (constats S4 à S6 de l'audit).
+Les requêtes de l'entrepôt sont des analyses dbt, lancées depuis `warehouse/` ; elles prennent
+par défaut ce passage (dump du 2026-12-11, détecteur `0.0.1-d42b62b2de08`), un autre se
+choisit par `--vars '{dump_date: "AAAA-MM-JJ", detector_version: "…"}'`.
+
+| Chiffres | Commande |
+|---|---|
+| Sous-population « crypto » | `dbt show --select first_pass_crypto_subpopulation` |
+| Algorithmes vus par N2 | `dbt show --select first_pass_n2_algorithms --limit 30` |
+| Crates qui dépendent de `rustls` | `dbt show --select first_pass_rustls_dependents --limit 50` |
+| Écart N1/N2, crate par crate | `dbt show --select first_pass_n1_without_n2 --limit 50` |
+| Durées des scans (historique Dagster) | `python -m pqcobs_pipeline.pass_report durations --dump 2026-12-11 --detector 0.0.1-d42b62b2de08` |
+| Dépendances absentes de la base | `python -m pqcobs_pipeline.pass_report dependencies --dump 2026-12-11` |
+
+Les deux dernières se lancent depuis la racine du dépôt. Les durées ne sont connues que de
+l'historique de Dagster (`DAGSTER_HOME`, hors git) : les fichiers de scan n'en gardent pas,
+pour rester reproductibles octet pour octet. Dire quelles dépendances absentes de la base
+sont de la cryptographie reste un jugement humain : la commande les classe seulement par
+nombre de crates.
 
 ## Avis de sécurité
 

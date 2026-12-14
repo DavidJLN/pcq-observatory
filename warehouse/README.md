@@ -63,6 +63,7 @@ models/
 seeds/crate_statuses.csv    catalogue des statuts : code, ordre d'urgence, libellé
 macros/tests/in_range.sql   test générique : valeur dans un intervalle
 tests/                      tests singuliers : cohérence entre sources
+analyses/                   requêtes versionnées qui refont les chiffres publiés (`dbt show`)
 ```
 
 Les tests de cohérence entre sources (`tests/`) vérifient que :
@@ -153,7 +154,9 @@ trois questions qu'une simple comparaison de statuts confondrait :
 niveau) : 1 998 crates présentes aux deux dumps, toutes de statut inchangé (dont 27 en
 nouvelle version), 2 entrées (`egui_glow`, `unicode-id`) et 2 sorties (`fuzzy-matcher`,
 `gloo-utils`). Une journée ne fait pas une tendance : la série prend son sens au fil des
-rafraîchissements hebdomadaires.
+rafraîchissements hebdomadaires. Pour refaire ce bilan (analyse dbt versionnée) :
+`dbt show --select status_transitions_summary`, ou un autre dump avec
+`--vars '{to_dump_date: "AAAA-MM-JJ", detector_version: "…"}'`.
 
 ## Cadrage
 
@@ -218,7 +221,8 @@ traçabilité de bout en bout, du dump de crates.io à l'indicateur. Ce qu'il a 
   autorise deux sources à partager une clé (les modèles gardent chacun la leur) ;
 - **chaque test singulier désigne son modèle** (`meta.dagster.ref`) : un test qui lit
   plusieurs modèles ne serait sinon qu'une observation, et son échec ne se verrait pas à
-  côté du modèle qu'il protège. Sur les données réelles : 118 contrôles, tous rattachés ;
+  côté du modèle qu'il protège. Sur les données réelles : 118 contrôles, tous rattachés
+  (un par test de données : `dbt ls --resource-type test`) ;
 - **le manifeste suit le dépôt** : `dagster-dbt` lit `target/manifest.json`, pas les
   fichiers. Il est régénéré (`dbt parse`) au chargement des définitions s'il manque ou s'il
   est plus ancien qu'un fichier du projet ; sinon, un test renommé fait échouer l'exécution

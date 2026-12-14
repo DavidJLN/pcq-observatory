@@ -197,7 +197,7 @@ Chosen deliberately to close phase 1; each one is visible in the figures of
   at worst a false negative, never a false positive (no measured effect on the corpus).
 - **Knowledge base coverage**: 37 crates. Widespread crates are missing (`curve25519-dalek`,
   `ssh-key`, `pkcs5`, `md5`…). In the top 2,000, the most used are `curve25519-dalek`,
-  `keccak` and `sha1-smol` (3 to 4 crates each; see the
+  `keccak` and `sha1_smol` (1 to 3 crates each; see the
   [first run](pipeline/README.md#premier-passage-dump-du-2026-12-11), in French).
 - **Small samples**: first-contact batches have 10 crates each, hence wide confidence
   intervals (N2: precision between 0.25 and 0.84 on the stratified batch). Even so, both
@@ -290,6 +290,7 @@ pipeline/
 │   ├── automation.py       sensor decision: which scans to launch, safeguards
 │   ├── knowledge_export.py knowledge base export for the warehouse
 │   ├── warehouse.py        freshness of the dbt manifest (regenerated if the project changed)
+│   ├── pass_report.py      run figures outside the warehouse: durations, dependencies not in the base
 │   └── definitions.py      assets (dbt included), jobs, schedules, sensor, resources
 └── tests/
     └── support/fakes.py    fake crates.io (mini dump, .crate archives) served over file://

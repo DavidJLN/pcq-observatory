@@ -204,7 +204,7 @@ chiffres de [`RESULTS.md`](detector/tests/corpus/RESULTS.md).
   négatif, jamais un faux positif (aucun effet mesuré sur le corpus).
 - **Couverture de la base** : 37 crates. Des crates répandues manquent (`curve25519-dalek`,
   `ssh-key`, `pkcs5`, `md5`…). Dans le top 2 000, les plus utilisées sont `curve25519-dalek`,
-  `keccak` et `sha1-smol` (3 à 4 crates chacune ; voir le
+  `keccak` et `sha1_smol` (1 à 3 crates chacune ; voir le
   [premier passage](pipeline/README.md#premier-passage-dump-du-2026-12-11)).
 - **Petits échantillons** : les lots de première rencontre comptent 10 crates chacun, d'où
   des intervalles de confiance larges (N2 : précision entre 0,25 et 0,84 sur le lot
@@ -299,6 +299,7 @@ pipeline/
 │   ├── automation.py       décision du sensor : quels scans lancer, garde-fous
 │   ├── knowledge_export.py export de la base de connaissances pour l'entrepôt
 │   ├── warehouse.py        fraîcheur du manifeste dbt (régénéré si le projet a changé)
+│   ├── pass_report.py      chiffres d'un passage hors entrepôt : durées, dépendances hors base
 │   └── definitions.py      assets (dbt compris), jobs, schedules, sensor, ressources
 └── tests/
     └── support/fakes.py    faux crates.io (mini-dump, archives .crate) servis en file://
