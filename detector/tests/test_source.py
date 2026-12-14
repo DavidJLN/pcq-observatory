@@ -12,6 +12,8 @@ import time
 from pathlib import Path
 from textwrap import dedent
 
+import pytest
+
 from pqcobs.detection import Detection, Level
 from pqcobs.knowledge import Crate, CrateKind, KnowledgeBase, Symbol
 from pqcobs.source import (
@@ -197,6 +199,45 @@ def test_skips_test_functions() -> None:
         """
 
     assert active_uses(code, set()) == []
+
+
+@pytest.mark.parametrize(
+    "attribute",
+    [
+        "#[tokio::test]",
+        '#[tokio::test(flavor = "multi_thread")]',
+        "#[async_std::test]",
+        "#[test_log::test]",
+        "#[rstest]",
+        "#[test_case(1, 2)]",
+        "#[wasm_bindgen_test]",
+    ],
+)
+def test_skips_functions_of_test_frameworks(attribute: str) -> None:
+    # Les cadres de test (tokio, rstest, test-case…) définissent leur propre attribut, qui se
+    # déplie en `#[test]` : la fonction n'est compilée que pour les tests, même hors de
+    # `#[cfg(test)]` (constat J6 de l'audit : `md5::Md5::new()` y était détecté).
+    code = f"""\
+        {attribute}
+        fn roundtrip() {{
+            use rsa::RsaPrivateKey;
+        }}
+        """
+
+    assert active_uses(code, set()) == []
+
+
+def test_attributes_merely_named_like_tests_keep_their_item() -> None:
+    # Seul le dernier segment compte, et seulement s'il vaut exactement `test` : un attribut
+    # qui se contente de contenir le mot (`#[testing]`, `#[test_helper]`) ne dit rien.
+    code = """\
+        #[testing]
+        fn a() { use rsa::Oaep; }
+        #[my_crate::test_helper]
+        fn b() { use rsa::Pss; }
+        """
+
+    assert [path for path, _ in active_uses(code, set())] == ["rsa::Oaep", "rsa::Pss"]
 
 
 def test_inner_attribute_disables_enclosing_module() -> None:

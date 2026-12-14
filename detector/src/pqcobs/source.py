@@ -436,6 +436,22 @@ def _attribute_name(attribute: Node) -> str:
     return _text(attribute.named_children[0]) if attribute.named_children else ""
 
 
+# Attributs de cadres de test qui ne se terminent pas par `test` : chacun se déplie en
+# `#[test]` (ou l'équivalent wasm), donc en une fonction compilée seulement pour les tests.
+_TEST_FRAMEWORK_ATTRIBUTES = {"rstest", "test_case", "wasm_bindgen_test"}
+
+
+def _is_test_attribute(name: str) -> bool:
+    """Vrai si l'attribut `name` réserve son élément aux tests.
+
+    `#[test]`, et les variantes des cadres de test asynchrones qui se déplient en `#[test]` :
+    `#[tokio::test]`, `#[async_std::test]`, `#[test_log::test]`… On les reconnaît à leur
+    dernier segment, exactement `test` : `#[my_crate::test_helper]` ne compte pas. Leurs
+    arguments (`flavor = "multi_thread"`) ne changent rien.
+    """
+    return name.rsplit("::", 1)[-1] == "test" or name in _TEST_FRAMEWORK_ATTRIBUTES
+
+
 def _attribute_allows(item: Node, features: Set[str]) -> bool:
     """Faux si l'attribut désactive sûrement son élément dans une installation par défaut."""
     attribute = next((c for c in item.named_children if c.type == "attribute"), None)
@@ -443,8 +459,8 @@ def _attribute_allows(item: Node, features: Set[str]) -> bool:
         return True
     name = _attribute_name(attribute)
     arguments = attribute.child_by_field_name("arguments")
-    if name == "test" and arguments is None:
-        return False  # `#[test]` : fonction compilée seulement pour les tests
+    if _is_test_attribute(name):
+        return False  # fonction compilée seulement pour les tests
     if name == "cfg" and arguments is not None and arguments.text is not None:
         # `arguments` est le groupe `(…)` entier : on retire les parenthèses extérieures.
         predicate = arguments.text.decode("utf-8").strip()[1:-1]
