@@ -107,23 +107,24 @@ def test_stratum_keeps_crates_depending_on_the_knowledge_base() -> None:
     index = {
         "uses-sha2": [version("1.0.0", [dep("sha2"), dep("serde")])],
         "optional-ring": [version("1.0.0", [{**dep("ring"), "optional": True}])],
-        "build-only": [version("1.0.0", [dep("aes", kind="build")])],
         "no-crypto": [version("1.0.0", [dep("serde")])],
     }
 
-    stratum = crypto_stratum(
-        ["no-crypto", "uses-sha2", "optional-ring", "build-only"], index, {"sha2", "ring", "aes"}
-    )
+    stratum = crypto_stratum(["no-crypto", "uses-sha2", "optional-ring"], index, {"sha2", "ring"})
 
     # Ordre de la population conservé ; une dépendance optionnelle compte aussi.
-    assert stratum == ["uses-sha2", "optional-ring", "build-only"]
+    assert stratum == ["uses-sha2", "optional-ring"]
 
 
-def test_stratum_ignores_dev_dependencies() -> None:
-    # Les dépendances de développement (tests, exemples) ne sont pas compilées chez l'utilisateur.
-    index = {"tests-only": [version("1.0.0", [dep("sha2", kind="dev")])]}
+def test_stratum_ignores_dev_and_build_dependencies() -> None:
+    # Ni les dépendances de développement (tests, exemples) ni celles du script de construction
+    # (`build.rs`, exécuté à la compilation) ne sont livrées : même règle que N1 et N2 (J3).
+    index = {
+        "tests-only": [version("1.0.0", [dep("sha2", kind="dev")])],
+        "build-only": [version("1.0.0", [dep("aes", kind="build")])],
+    }
 
-    assert crypto_stratum(["tests-only"], index, {"sha2"}) == []
+    assert crypto_stratum(["tests-only", "build-only"], index, {"sha2", "aes"}) == []
 
 
 def test_stratum_follows_renamed_dependencies() -> None:

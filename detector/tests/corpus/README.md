@@ -58,8 +58,11 @@ Ces règles définissent ce que « utiliser un algorithme » veut dire. Elles s'
    Un algorithme derrière une feature optionnelle n'est pas « utilisé » (on peut le mentionner
    dans `notes`). Le code propre à une plateforme (`#[cfg(unix)]`, dépendance
    `[target.'cfg(…)'.dependencies]`) compte : il est compilé sur au moins une plateforme.
-3. **Code livré seulement.** On lit `src/` et le `build.rs` éventuel. Les dossiers `tests/`,
-   `examples/` et `benches/` ne comptent pas : ils ne sont pas compilés chez l'utilisateur.
+3. **Code livré seulement.** On lit `src/`. Les dossiers `tests/`, `examples/` et `benches/`
+   ne comptent pas : ils ne sont pas compilés chez l'utilisateur. Le script de construction
+   (`build.rs`) non plus : il s'exécute à la compilation, sur la machine de qui compile, et
+   n'est pas livré dans le programme. Même règle pour les dépendances : `dev-dependencies`
+   et `build-dependencies` ne comptent pas.
 4. **Usage direct.** Un algorithme compte s'il est implémenté par la crate, ou **choisi par son
    code** : appelé, ou nommé comme paramètre d'une API générique (`SigningKey::<Sha256>`,
    `type Kem = hpke::kem::XWing`), même si une autre crate l'implémente. Ne comptent pas :

@@ -551,8 +551,10 @@ def test_sorted_by_algorithm_then_source() -> None:
 
 # --- Étape 2 : analyse d'une crate entière ---------------------------------------------------
 # `detect_from_source` lit le code livré d'une crate, comme l'étiquetage du corpus (règle 3), et
-# comme le compilateur : il part des racines (`src/lib.rs`, `src/main.rs`, `build.rs`…) et suit
-# les déclarations `mod x;` actives. Un fichier qu'aucun module actif ne déclare n'est pas
+# comme le compilateur : il part des racines (`src/lib.rs`, `src/main.rs`…) et suit
+# les déclarations `mod x;` actives. Le script de construction (`build.rs`) n'en est pas : il
+# s'exécute à la compilation, sur la machine de qui compile, et n'est pas livré (constat J3).
+# Un fichier qu'aucun module actif ne déclare n'est pas
 # compilé : `tests/`, `examples/`, `benches/`, mais aussi `src/ssh.rs` derrière
 # `#[cfg(feature = "ssh")] mod ssh;` quand `ssh` n'est pas une feature par défaut. Chaque
 # détection garde le fichier et la ligne : ce sont les « occurrences » du CBOM.
@@ -602,7 +604,6 @@ def test_reads_only_shipped_code(tmp_path: Path) -> None:
     # Chemins relatifs à la racine, séparés par `/` quel que soit le système (Windows compris).
     assert found == [
         ("aes-256-gcm", "src/crypto/aead.rs", 2),
-        ("rsa-signature", "build.rs", 1),
         ("rsa-signature", "src/lib.rs", 1),
     ]
 
@@ -693,9 +694,10 @@ def test_skips_module_behind_inactive_feature(tmp_path: Path) -> None:
 
 
 def test_crate_roots(tmp_path: Path) -> None:
-    # Racines par convention : bibliothèque, programme principal, programmes de `src/bin/`,
-    # script de construction. crates.io réécrit le Cargo.toml avec des chemins explicites
-    # (`[lib] path = …`, `[[bin]] path = …`) : ils sont lus aussi.
+    # Racines par convention : bibliothèque, programme principal, programmes de `src/bin/`.
+    # crates.io réécrit le Cargo.toml avec des chemins explicites (`[lib] path = …`,
+    # `[[bin]] path = …`) : ils sont lus aussi. Le script de construction, même déclaré
+    # (`build = "tools/gen.rs"`), n'est pas une racine : il n'est pas livré.
     root = write_crate(
         tmp_path,
         {
@@ -718,7 +720,6 @@ def test_crate_roots(tmp_path: Path) -> None:
         "src/main.rs",
         "src/bin/tool.rs",
         "src/bin/other/main.rs",
-        "tools/gen.rs",
     }
 
 

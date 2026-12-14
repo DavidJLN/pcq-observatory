@@ -134,8 +134,8 @@ Was der Detektor bereits kann:
 - **N2, Quellcode**: analysiert Rust-Code mit tree-sitter (`use`-Deklarationen und direkt
   geschriebene Pfade wie `md5::Md5::new()`) und ordnet Symbole Algorithmen zu, mit Datei und
   Zeile. Wie der Compiler liest er nur den Code eines Standard-Builds (von `src/lib.rs` aus
-  erreichte Module; Testcode und optionale `#[cfg(…)]`-Features ausgeschlossen;
-  `include!("…")` wird verfolgt) und löst Pfade über die Importe und Re-Exporte der Crate auf
+  erreichte Module; Testcode, optionale `#[cfg(…)]`-Features und das nicht ausgelieferte
+  Build-Skript `build.rs` ausgeschlossen; `include!("…")` wird verfolgt) und löst Pfade über die Importe und Re-Exporte der Crate auf
   (`use crate::backend::signature;`, wenn `backend` `ring` re-exportiert);
 - **CBOM**: setzt die Erkennungen zu einem gültigen und reproduzierbaren CycloneDX-1.7-Dokument
   zusammen (gleicher analysierter Code, gleiches Dokument, Byte für Byte);

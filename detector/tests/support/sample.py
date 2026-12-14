@@ -84,8 +84,9 @@ def crypto_stratum(
     """Les crates de `population` concernées par la crypto, dans l'ordre de la population.
 
     Concernée : la crate est dans la base, ou sa dernière version stable dépend directement
-    d'une crate de la base (hors dépendances de développement, jamais compilées chez
-    l'utilisateur). Une dépendance renommée compte sous son vrai nom (`package`).
+    d'une crate de la base (hors dépendances de développement et de construction, jamais
+    livrées : tests, exemples, `build.rs`).
+    Une dépendance renommée compte sous son vrai nom (`package`).
     """
     kept = []
     for crate in population:
@@ -95,7 +96,7 @@ def crypto_stratum(
         dependencies = {
             dependency.get("package") or dependency["name"]
             for dependency in record["deps"]
-            if dependency.get("kind") != "dev"
+            if dependency.get("kind") not in ("dev", "build")
         }
         if crate in kb_crates or dependencies & set(kb_crates):
             kept.append(crate)

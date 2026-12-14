@@ -79,8 +79,9 @@ _N2_INTRO = """\
 Algorithmes désignés par les chemins du code (importés par `use` ou écrits directement,
 comme `md5::Md5::new()`), via les symboles de la base de connaissances, dans le code compilé
 par une installation par défaut : fichiers atteints depuis les racines (`src/lib.rs`,
-`build.rs`…) par les `mod` actifs, code sous `#[cfg(test)]` ou sous une feature non activée
-exclu. Les chemins sont résolus à travers les imports et les réexports de la crate
+`src/main.rs`…) par les `mod` actifs, code sous `#[cfg(test)]` ou sous une feature non
+activée exclu, script de construction (`build.rs`, non livré) exclu.
+Les chemins sont résolus à travers les imports et les réexports de la crate
 (`pub(crate) use ring::*;` dans un module). Limites actuelles, qui expliquent l'essentiel des
 erreurs : ce que la crate implémente elle-même, avec ou sans bibliothèque, n'est pas vu (faux
 négatifs) ; un symbole ambigu de la base désigne plusieurs algorithmes (faux positifs).

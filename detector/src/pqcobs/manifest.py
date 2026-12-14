@@ -158,9 +158,11 @@ def read_enabled_features(manifest: Path) -> set[str]:
 def read_target_paths(manifest: Path) -> list[str]:
     """Fichiers racines déclarés explicitement dans le manifeste, relatifs à son dossier.
 
-    Une crate compile une bibliothèque (`[lib]`), des programmes (`[[bin]]`) et un script de
-    construction (`package.build`). Leur emplacement suit des conventions (`src/lib.rs`…), que
-    le manifeste peut remplacer par un `path`. crates.io écrit ces chemins explicitement.
+    Une crate livre une bibliothèque (`[lib]`) et des programmes (`[[bin]]`). Leur
+    emplacement suit des conventions (`src/lib.rs`…), que le manifeste peut remplacer par un
+    `path`. crates.io écrit ces chemins explicitement. Le script de construction
+    (`package.build`) n'en fait pas partie : il s'exécute à la compilation, sur la machine de
+    qui compile, et n'est pas livré (même règle que pour les `build-dependencies`).
     """
     data = _read_toml(manifest)
     paths = []
@@ -170,9 +172,6 @@ def read_target_paths(manifest: Path) -> list[str]:
     for binary in data.get("bin", []):
         if isinstance(binary.get("path"), str):
             paths.append(binary["path"])
-    build = data.get("package", {}).get("build")
-    if isinstance(build, str):  # `build = false` désactive le script : rien à ajouter
-        paths.append(build)
     return paths
 
 

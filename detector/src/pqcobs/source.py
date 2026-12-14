@@ -729,11 +729,13 @@ def _crate_roots(root: Path) -> list[Path]:
 
     Simplification : les conventions s'ajoutent toujours aux chemins déclarés, même quand le
     manifeste les désactive (`autobins = false`). `tests/`, `examples/` et `benches/` ne sont
-    jamais des racines : ils ne sont pas compilés chez l'utilisateur de la crate.
+    jamais des racines : ils ne sont pas compilés chez l'utilisateur de la crate. Le script de
+    construction (`build.rs`) non plus : il s'exécute à la compilation, sur la machine de qui
+    compile, et n'est pas livré dans le programme.
     """
     manifest = root / "Cargo.toml"
     declared = [root / path for path in read_target_paths(manifest)] if manifest.is_file() else []
-    conventional = [root / "src" / "lib.rs", root / "src" / "main.rs", root / "build.rs"]
+    conventional = [root / "src" / "lib.rs", root / "src" / "main.rs"]
     conventional += sorted((root / "src" / "bin").glob("*.rs"))
     conventional += sorted((root / "src" / "bin").glob("*/main.rs"))
 

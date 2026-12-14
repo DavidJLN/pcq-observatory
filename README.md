@@ -127,10 +127,10 @@ Ce que le détecteur sait déjà faire :
 - **N2, code source** : analyse le code Rust avec tree-sitter (`use` et chemins écrits
   directement, comme `md5::Md5::new()`) et relie les symboles aux algorithmes, avec fichier
   et ligne. Comme le compilateur, il ne lit que le code d'une installation par défaut
-  (modules atteints depuis `src/lib.rs`, code de test et features optionnelles `#[cfg(…)]`
-  exclus, `include!("…")` suivi) et résout les chemins à travers les imports et les
-  réexports de la crate (`use crate::backend::signature;` quand `backend` réexporte
-  `ring`) ;
+  (modules atteints depuis `src/lib.rs`, code de test, features optionnelles `#[cfg(…)]`
+  et script de construction `build.rs`, non livré, exclus ; `include!("…")` suivi) et
+  résout les chemins à travers les imports et les réexports de la crate
+  (`use crate::backend::signature;` quand `backend` réexporte `ring`) ;
 - **CBOM** : assemble les détections en un document CycloneDX 1.7 valide et reproductible
   (même code analysé, même document, octet pour octet) ;
 - **CLI** : `pqcobs scan <dossier>` écrit le CBOM d'une crate ;
