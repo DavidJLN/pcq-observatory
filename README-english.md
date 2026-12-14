@@ -305,7 +305,8 @@ data/
 └── dagster/                Dagster instance (DAGSTER_HOME): run history
 ```
 
-`<detector>` is the detector version followed by a fingerprint of its code and knowledge base
+`<detector>` is the detector version followed by a fingerprint of its code, its knowledge base
+and the installed versions of its dependencies (tree-sitter, Rust grammar, PyYAML)
 (e.g. `0.0.1-8c4a5a1e9ab0`): a modified detector writes to a new folder, without erasing
 previous results, which remain comparable.
 

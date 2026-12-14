@@ -320,8 +320,9 @@ data/
 └── dagster/                Dagster-Instanz (DAGSTER_HOME): Ausführungshistorie
 ```
 
-`<detektor>` ist die Version des Detektors, gefolgt von einem Fingerabdruck seines Codes und
-seiner Wissensbasis (z. B. `0.0.1-8c4a5a1e9ab0`): Ein geänderter Detektor schreibt in einen
+`<detektor>` ist die Version des Detektors, gefolgt von einem Fingerabdruck seines Codes, seiner
+Wissensbasis und der installierten Versionen seiner Abhängigkeiten (tree-sitter,
+Rust-Grammatik, PyYAML) (z. B. `0.0.1-8c4a5a1e9ab0`): Ein geänderter Detektor schreibt in einen
 neuen Ordner, ohne frühere Ergebnisse zu löschen, die so vergleichbar bleiben.
 
 ## Schnellstart

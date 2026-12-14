@@ -315,7 +315,8 @@ data/
 └── dagster/                instance Dagster (DAGSTER_HOME) : historique des exécutions
 ```
 
-`<détecteur>` est la version du détecteur suivie d'une empreinte de son code et de sa base
+`<détecteur>` est la version du détecteur suivie d'une empreinte de son code, de sa base
+et des versions installées de ses dépendances (tree-sitter, grammaire Rust, PyYAML)
 (ex. `0.0.1-8c4a5a1e9ab0`) : un détecteur modifié écrit dans un nouveau dossier, sans effacer
 les résultats précédents, qui restent comparables.
 

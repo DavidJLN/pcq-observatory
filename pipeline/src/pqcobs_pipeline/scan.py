@@ -24,10 +24,12 @@ mémoire d'un processus tué revient entièrement au système.
 import hashlib
 import json
 import multiprocessing
+import re
 import shutil
 import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
+from importlib import metadata
 from pathlib import Path
 from typing import Any
 
@@ -79,13 +81,40 @@ def fingerprint(package: Path) -> str:
     return digest.hexdigest()
 
 
+def runtime_dependencies() -> list[str]:
+    """Dépendances d'exécution du détecteur, avec leur version installée (`nom==version`), triées.
+
+    La liste vient des métadonnées du paquet installé (ses `dependencies` du pyproject) : une
+    dépendance ajoutée plus tard y entre d'elle-même. Les extras (`dev` : pytest, ruff) en sont
+    exclus, car ils n'analysent rien.
+    """
+    dependencies = []
+    for requirement in metadata.requires("pqcobs") or []:
+        if "extra ==" in requirement:  # marqueur d'environnement d'un extra : `; extra == "dev"`
+            continue
+        # Une exigence s'écrit « nom[extras] contraintes ; marqueurs » (PEP 508) : le nom est
+        # le premier mot. On le normalise (PEP 503) pour un ordre stable : `PyYAML` → `pyyaml`.
+        name = re.split(r"[\s\[<>=!~;]", requirement, maxsplit=1)[0]
+        normalized = re.sub(r"[-_.]+", "-", name).lower()
+        dependencies.append(f"{normalized}=={metadata.version(name)}")
+    return sorted(dependencies)
+
+
 def detector_fingerprint() -> str:
-    """Identité du détecteur installé : sa version et l'empreinte de ses fichiers.
+    """Identité du détecteur installé : sa version, l'empreinte de ses fichiers et de ses
+    dépendances d'exécution.
 
     La version seule ne suffit pas : elle ne change qu'à la publication, alors que le code et
-    la base de connaissances évoluent entre deux publications.
+    la base de connaissances évoluent entre deux publications. Les fichiers seuls non plus : N2
+    délègue l'analyse syntaxique à tree-sitter et à la grammaire Rust, dont une nouvelle
+    version peut lire autrement le même code. Leurs versions installées entrent donc dans
+    l'empreinte : mettre à jour le venv fait rescanner, au lieu de mêler deux grammaires dans
+    l'historique sous une même identité.
     """
-    return f"{pqcobs.__version__}-{fingerprint(Path(pqcobs.__file__).parent)[:12]}"
+    digest = hashlib.sha256()
+    digest.update(fingerprint(Path(pqcobs.__file__).parent).encode() + b"\0")
+    digest.update("\n".join(runtime_dependencies()).encode())
+    return f"{pqcobs.__version__}-{digest.hexdigest()[:12]}"
 
 
 def pending_releases(

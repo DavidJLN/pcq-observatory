@@ -7,6 +7,7 @@ par des URL `file://`, sans réseau.
 
 import json
 import time
+from importlib.metadata import version
 from pathlib import Path
 
 import pytest
@@ -14,12 +15,15 @@ from pqcobs.fetch import SourceError
 from pqcobs.knowledge import load_knowledge
 
 from fakes import serve_crate, slow_analysis
+from pqcobs_pipeline import scan
 from pqcobs_pipeline.crates_io import CrateRelease
 from pqcobs_pipeline.scan import (
     ScanTimeoutError,
+    detector_fingerprint,
     fingerprint,
     partition_key,
     pending_releases,
+    runtime_dependencies,
     scan_release,
 )
 
@@ -151,6 +155,35 @@ def test_fingerprint_follows_code_and_knowledge_files(tmp_path: Path) -> None:
 
     (package / "knowledge" / "crates.yaml").write_text("- name: rsa\n- name: p256\n")
     assert fingerprint(package) != before
+
+
+def test_runtime_dependencies_are_the_installed_versions_of_the_detector_dependencies() -> None:
+    # Le résultat de N2 dépend aussi de tree-sitter et de la grammaire Rust (constats J11/F3 de
+    # l'audit) : une nouvelle grammaire peut analyser autrement le même code. Leurs versions
+    # *installées* font donc partie de l'identité du détecteur. Les outils de développement
+    # (extra `dev` : pytest, ruff) n'analysent rien et n'en font pas partie.
+    dependencies = runtime_dependencies()
+
+    assert f"tree-sitter=={version('tree-sitter')}" in dependencies
+    assert f"tree-sitter-rust=={version('tree-sitter-rust')}" in dependencies
+    assert not any(dependency.startswith("pytest==") for dependency in dependencies)
+    assert dependencies == sorted(dependencies)
+
+
+def test_detector_fingerprint_follows_dependency_versions(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Mettre à jour le venv change l'empreinte, donc fait rescanner : l'historique ne mêle
+    # jamais deux grammaires sous la même identité de détecteur.
+    before = detector_fingerprint()
+    monkeypatch.setattr(
+        scan, "runtime_dependencies", lambda: ["pyyaml==6.0.2", "tree-sitter-rust==9.9.9"]
+    )
+
+    after = detector_fingerprint()
+
+    assert after != before
+    assert after.split("-")[0] == before.split("-")[0]  # même version publiée du détecteur
 
 
 # --- Incrémental : ce qui reste à scanner -----------------------------------------------------
