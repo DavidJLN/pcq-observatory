@@ -144,7 +144,7 @@ Was der Detektor bereits kann:
   [`detector/tests/corpus/RESULTS.md`](detector/tests/corpus/RESULTS.md) veröffentlichten
   Zahlen.
 
-Aktuelle Messung auf dem Korpus (51 Crates): Präzision 0,36 und Recall 0,97 für N1,
+Aktuelle Messung auf dem Korpus (51 Crates): Präzision 0,37 und Recall 0,97 für N1,
 Präzision 0,96 und Recall 0,73 für N2, mit ihren Konfidenzintervallen in
 [`RESULTS.md`](detector/tests/corpus/RESULTS.md). Diese Zahlen sind optimistisch: Der Detektor
 wurde anhand eines Teils dieser Crates korrigiert. Für eine ehrliche Schätzung werden

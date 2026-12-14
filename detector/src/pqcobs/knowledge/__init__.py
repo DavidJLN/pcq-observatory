@@ -122,6 +122,15 @@ class Crate:
     # Nom de la bibliothèque quand le paquet en déclare un autre (`[lib] name`) : le paquet
     # `md-5` s'importe sous le nom `md5`. `None` : nom par défaut (voir `rust_name`).
     lib: str | None = None
+    # Algorithmes que la crate ne compile qu'avec une de ses features : paires (algorithme,
+    # feature), dans l'ordre du fichier (`p256` : ECDH exige la feature `ecdh`). Un algorithme
+    # absent est toujours compilé. Paires plutôt que dictionnaire, pour la même raison que
+    # `symbols`.
+    features: tuple[tuple[str, str], ...] = ()
+
+    def feature_of(self, algorithm: str) -> str | None:
+        """La feature de la crate qui compile `algorithm`, ou `None` s'il est toujours compilé."""
+        return dict(self.features).get(algorithm)
 
     @property
     def rust_name(self) -> str:
@@ -255,7 +264,25 @@ def _parse_crate(entry: dict[str, Any]) -> Crate:
         algorithms=algorithm_ids,
         symbols=_parse_symbols(entry.get("symbols", {}), algorithm_ids, context=context),
         lib=_optional_str(entry, "lib", context=context),
+        features=_parse_features(entry.get("features", {}), algorithm_ids, context=context),
     )
+
+
+def _parse_features(
+    raw: Any, crate_algorithms: tuple[str, ...], *, context: str
+) -> tuple[tuple[str, str], ...]:
+    """algorithme → feature, chaque algorithme devant être fourni par la crate."""
+    if not isinstance(raw, dict) or not all(
+        isinstance(feature, str) and feature for feature in raw.values()
+    ):
+        raise KnowledgeError(f"{context} : `features` doit associer des algorithmes à une feature")
+    for algorithm_id in raw:
+        if algorithm_id not in crate_algorithms:
+            raise KnowledgeError(
+                f"{context}, `features` : algorithme {algorithm_id!r} absent des `algorithms` "
+                "de la crate"
+            )
+    return tuple((str(algorithm_id), feature) for algorithm_id, feature in raw.items())
 
 
 def _parse_symbols(

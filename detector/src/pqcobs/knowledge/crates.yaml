@@ -41,6 +41,10 @@
 - name: p256                     # 0.14.0 — courbe NIST P-256
   kind: dedicated
   algorithms: [ecdsa, ecdh]
+  # ECDSA est dans les features par défaut, ECDH non (src/lib.rs:21, `#[cfg(feature = "ecdh")]`).
+  features:
+    ecdsa: ecdsa
+    ecdh: ecdh
   symbols:
     ecdsa: [ecdsa]
     ecdh: [ecdh]
@@ -51,6 +55,9 @@
 - name: p384                     # 0.14.0 — courbe NIST P-384
   kind: dedicated
   algorithms: [ecdsa, ecdh]
+  features:                      # ECDH hors des features par défaut, comme p256
+    ecdsa: ecdsa
+    ecdh: ecdh
   symbols:
     ecdsa: [ecdsa]
     ecdh: [ecdh]
@@ -60,6 +67,10 @@
 - name: k256                     # 0.14.0 — secp256k1 (Bitcoin, Ethereum)
   kind: dedicated
   algorithms: [ecdsa, ecdh, schnorr-bip340]
+  features:                      # par défaut : ecdsa et schnorr, pas ecdh
+    ecdsa: ecdsa
+    ecdh: ecdh
+    schnorr-bip340: schnorr
   symbols:
     ecdsa: [ecdsa]
     ecdh: [ecdh]

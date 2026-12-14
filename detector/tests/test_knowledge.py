@@ -293,6 +293,44 @@ def test_rejects_non_textual_lib(tmp_path: Path) -> None:
         load_knowledge(write_knowledge(tmp_path, crates=crates))
 
 
+# --- Features qui compilent un algorithme (`features`) ---------------------------------------
+# Une crate peut ne compiler un algorithme que si une de ses features est activée : `p256`
+# n'implémente ECDH qu'avec la feature `ecdh`, absente des features par défaut. Le champ
+# `features` le note (algorithme → feature) ; un algorithme absent est toujours compilé.
+
+CRATES_WITH_FEATURES = VALID_CRATES.replace(
+    "  algorithms: [rsa-signature, rsa-encryption]\n",
+    "  algorithms: [rsa-signature, rsa-encryption]\n  features:\n    rsa-encryption: encrypt\n",
+)
+
+
+def test_features_are_optional(tmp_path: Path) -> None:
+    kb = load_knowledge(write_knowledge(tmp_path))
+
+    assert kb.crates["rsa"].feature_of("rsa-encryption") is None
+
+
+def test_loads_the_feature_that_compiles_an_algorithm(tmp_path: Path) -> None:
+    kb = load_knowledge(write_knowledge(tmp_path, crates=CRATES_WITH_FEATURES))
+
+    assert kb.crates["rsa"].feature_of("rsa-encryption") == "encrypt"
+    assert kb.crates["rsa"].feature_of("rsa-signature") is None
+
+
+def test_rejects_feature_of_an_algorithm_not_provided_by_the_crate(tmp_path: Path) -> None:
+    crates = CRATES_WITH_FEATURES.replace("rsa-encryption: encrypt", "ml-kem-768: encrypt")
+
+    with pytest.raises(KnowledgeError, match="ml-kem-768"):
+        load_knowledge(write_knowledge(tmp_path, crates=crates))
+
+
+def test_rejects_non_textual_feature(tmp_path: Path) -> None:
+    crates = CRATES_WITH_FEATURES.replace("rsa-encryption: encrypt", "rsa-encryption: [encrypt]")
+
+    with pytest.raises(KnowledgeError, match="features"):
+        load_knowledge(write_knowledge(tmp_path, crates=crates))
+
+
 # --- Composantes des hybrides ----------------------------------------------------------------
 # Un hybride garde son identifiant propre (sa construction, son standard), mais déclare les
 # échanges de clé qu'il combine. L'entrepôt pourra ainsi regrouper TLS et SSH par composantes.

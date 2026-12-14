@@ -547,6 +547,59 @@ def test_crate_of_the_knowledge_base_implements_its_algorithms(
     ]
 
 
+def write_own_manifest(directory: Path, name: str, features: str) -> Path:
+    """Écrit le `Cargo.toml` d'une crate de la base, avec sa section [features]."""
+    path = directory / "Cargo.toml"
+    path.write_text(
+        f'[package]\nname = "{name}"\nversion = "0.14.0"\n\n[features]\n' + dedent(features),
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_crate_of_the_knowledge_base_skips_algorithms_behind_non_default_features(
+    tmp_path: Path, kb: KnowledgeBase
+) -> None:
+    # `p256` n'implémente ECDH qu'avec sa feature optionnelle `ecdh` (constat J1 de l'audit) :
+    # installée par défaut, elle ne compile que ECDSA. Même règle que pour les dépendances
+    # (features par défaut seulement), appliquée cette fois au code de la crate elle-même.
+    manifest = write_own_manifest(
+        tmp_path,
+        "p256",
+        """
+        default = ["arithmetic", "ecdsa"]
+        arithmetic = []
+        ecdsa = ["arithmetic"]
+        ecdh = ["arithmetic"]
+        """,
+    )
+
+    assert [d for d in detect_from_manifest(manifest, kb) if d.source == "p256"] == [
+        Detection("ecdsa", Level.N1, 1.0, "p256")
+    ]
+
+
+def test_crate_of_the_knowledge_base_keeps_algorithms_of_default_features(
+    tmp_path: Path, kb: KnowledgeBase
+) -> None:
+    # Une feature activée par une chaîne de features par défaut compte aussi.
+    manifest = write_own_manifest(
+        tmp_path,
+        "p256",
+        """
+        default = ["full"]
+        full = ["ecdsa", "ecdh"]
+        ecdsa = []
+        ecdh = []
+        """,
+    )
+
+    assert [d.algorithm for d in detect_from_manifest(manifest, kb) if d.source == "p256"] == [
+        "ecdh",
+        "ecdsa",
+    ]
+
+
 def test_confidence_is_one_over_number_of_algorithms(tmp_path: Path, kb: KnowledgeBase) -> None:
     # Arrondie à deux décimales : au-delà, la précision serait illusoire.
     manifest = write_manifest(tmp_path, '[dependencies]\nsha2 = "0.11"\nring = "0.17"\n')

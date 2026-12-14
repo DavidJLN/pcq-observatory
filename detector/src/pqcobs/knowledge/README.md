@@ -35,6 +35,9 @@ sans toucher au détecteur.
   #                          # (`md-5` déclare `[lib] name = "md5"`) ; par défaut, le nom du
   #                          # paquet avec des soulignés à la place des tirets
   algorithms: [rsa-signature, rsa-encryption]
+  # features:                # facultatif : algorithme → feature de la crate sans laquelle
+  #   ecdh: ecdh             # il n'est pas compilé (`p256`). N1 ne l'annonce pour la crate
+  #                          # elle-même que si cette feature est activée par défaut
   symbols:                   # facultatif : détection N2 dans le code source
     pkcs1v15::SigningKey: [rsa-signature]
     pss: [rsa-signature]     # un module couvre tout ce qui est rangé dessous

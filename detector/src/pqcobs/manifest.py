@@ -80,7 +80,8 @@ def detect_from_manifest(manifest: Path, kb: KnowledgeBase) -> list[Detection]:
 
     Deux sources :
     - **l'identité de la crate** : si elle figure elle-même dans la base (`ml-kem`), elle
-      implémente ses algorithmes. Confiance 1,0 pour chacun : ils sont tous dans son code.
+      implémente ses algorithmes. Confiance 1,0 pour chacun : ils sont tous dans son code,
+      sauf ceux que seule une feature optionnelle compile (champ `features` de la base).
       La source est le nom du paquet ; une crate ne dépendant pas d'elle-même, ce nom ne se
       confond pas avec une dépendance ;
     - **ses dépendances**, avec une confiance de 1/n (ci-dessous).
@@ -94,11 +95,18 @@ def detect_from_manifest(manifest: Path, kb: KnowledgeBase) -> list[Detection]:
     la mesure sur le corpus sera automatisée.
     """
     detections = []
-    package = _read_toml(manifest).get("package", {})
+    data = _read_toml(manifest)
+    package = data.get("package", {})
     own = kb.crates.get(package.get("name", "")) if isinstance(package, dict) else None
     if own is not None:
+        # Comme pour les dépendances, features par défaut seulement : un algorithme que la
+        # crate ne compile qu'avec une feature optionnelle (`p256` sans `ecdh`) n'est pas dans
+        # le code installé.
+        enabled, _ = _resolve_default_features(data, _declared_dependencies(data))
         detections += [
-            Detection(algorithm, Level.N1, 1.0, own.name) for algorithm in own.algorithms
+            Detection(algorithm, Level.N1, 1.0, own.name)
+            for algorithm in own.algorithms
+            if own.feature_of(algorithm) in (None, *enabled)
         ]
 
     for dependency in read_dependencies(manifest):

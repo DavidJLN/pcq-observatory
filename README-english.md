@@ -133,7 +133,7 @@ What the detector can already do:
 - **precision measurement**: on a corpus of hand-labeled crates, with the figures published in
   [`detector/tests/corpus/RESULTS.md`](detector/tests/corpus/RESULTS.md).
 
-Current measurement on the corpus (51 crates): precision 0.36 and recall 0.97 for N1,
+Current measurement on the corpus (51 crates): precision 0.37 and recall 0.97 for N1,
 precision 0.96 and recall 0.73 for N2, with their confidence intervals in
 [`RESULTS.md`](detector/tests/corpus/RESULTS.md). These figures are optimistic: the detector
 was fixed based on some of these crates. For an honest estimate, batches are drawn at random

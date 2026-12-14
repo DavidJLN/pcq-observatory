@@ -137,7 +137,7 @@ Ce que le détecteur sait déjà faire :
 - **mesure de la précision** : sur un corpus de crates étiquetées à la main, avec les chiffres
   publiés dans [`detector/tests/corpus/RESULTS.md`](detector/tests/corpus/RESULTS.md).
 
-Mesure actuelle sur le corpus (51 crates) : précision 0,36 et rappel 0,97 pour N1,
+Mesure actuelle sur le corpus (51 crates) : précision 0,37 et rappel 0,97 pour N1,
 précision 0,96 et rappel 0,73 pour N2, avec leurs intervalles de confiance dans
 [`RESULTS.md`](detector/tests/corpus/RESULTS.md). Ces chiffres sont optimistes : le
 détecteur a été corrigé à partir d'une partie de ces crates. Pour une estimation honnête,

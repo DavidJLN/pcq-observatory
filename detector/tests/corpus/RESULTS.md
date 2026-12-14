@@ -34,11 +34,11 @@ absente de la base qui recode un algorithme à la main n'est pas vue.
 
 | Catégorie | Crates | Sans FP | VP | FP | FN | Précision (IC 95 %) | Rappel (IC 95 %) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| crypto-library | 10 | 5 | 30 | 16 | 0 | 0.65 (0.51–0.77) | 1.00 (0.89–1.00) |
+| crypto-library | 10 | 5 | 30 | 15 | 0 | 0.67 (0.52–0.79) | 1.00 (0.89–1.00) |
 | crypto-user | 11 | 1 | 75 | 89 | 3 | 0.46 (0.38–0.53) | 0.96 (0.89–0.99) |
 | false-positive-trap | 15 | 11 | 1 | 80 | 0 | 0.01 (0.00–0.07) | 1.00 (0.21–1.00) |
 | no-crypto | 15 | 15 | 0 | 0 | 0 | — | — |
-| **total** | 51 | 32 | 106 | 185 | 3 | 0.36 (0.31–0.42) | 0.97 (0.92–0.99) |
+| **total** | 51 | 32 | 106 | 184 | 3 | 0.37 (0.31–0.42) | 0.97 (0.92–0.99) |
 
 ## N2 — code source
 
