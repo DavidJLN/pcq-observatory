@@ -177,7 +177,10 @@ Chosen deliberately to close phase 1; each one is visible in the figures of
   `keccak` and `sha1-smol` (3 to 4 crates each; see the
   [first run](pipeline/README.md#premier-passage-dump-du-2026-12-11), in French).
 - **Small samples**: first-contact batches have 10 crates each, hence wide confidence
-  intervals (N2: precision between 0.25 and 0.84 on the stratified batch).
+  intervals (N2: precision between 0.25 and 0.84 on the stratified batch). Even so, both
+  batches were frozen before per-crate details were kept: their interval (Wilson) assumes
+  independent detections, so it is too narrow. On the corpus, where these details exist,
+  the per-crate bootstrap widens the N1 precision interval from 0.31–0.42 to 0.23–0.50.
 - **No N3 yet**: transitive propagation through the dependency graph will come later.
 
 ## Repository layout

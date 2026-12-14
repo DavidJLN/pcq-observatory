@@ -8,10 +8,14 @@ VP : vrais positifs, FP : faux positifs, FN : faux négatifs (définitions dans
 inventé, seul chiffre qui juge les crates sans crypto. Un « — » signale un ratio indéfini
 (division par zéro).
 
-Entre parenthèses, l'intervalle de confiance à 95 % (Wilson) : la plage où se trouve
-probablement la vraie valeur, compte tenu du petit nombre d'observations. Il suppose les
-détections indépendantes ; celles d'une même crate ne le sont pas tout à fait, il est donc
-un peu trop étroit.
+Entre parenthèses, l'intervalle de confiance à 95 % : la plage où se trouve probablement la
+vraie valeur. C'est le plus large de deux intervalles. Celui de Wilson tient compte du petit
+nombre d'observations, mais suppose les détections indépendantes. Le bootstrap par crate
+(10 000 tirages de crates avec remise, graine fixe) tient compte de ce qu'elles ne le sont
+pas : les faux positifs de N1 viennent par paquets d'une même crate (dépendre de `rustls` en
+fait annoncer une quinzaine d'un coup). Les lots de première rencontre figés avant le
+2026-12-14 n'ont gardé que leurs totaux : leur intervalle est celui de Wilson seul, donc
+trop étroit.
 
 ## Première rencontre (estimation honnête)
 
@@ -34,11 +38,11 @@ absente de la base qui recode un algorithme à la main n'est pas vue.
 
 | Catégorie | Crates | Sans FP | VP | FP | FN | Précision (IC 95 %) | Rappel (IC 95 %) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| crypto-library | 10 | 5 | 30 | 15 | 0 | 0.67 (0.52–0.79) | 1.00 (0.89–1.00) |
-| crypto-user | 11 | 1 | 75 | 89 | 3 | 0.46 (0.38–0.53) | 0.96 (0.89–0.99) |
+| crypto-library | 10 | 5 | 30 | 15 | 0 | 0.67 (0.49–0.89) | 1.00 (0.89–1.00) |
+| crypto-user | 11 | 1 | 75 | 89 | 3 | 0.46 (0.34–0.53) | 0.96 (0.86–1.00) |
 | false-positive-trap | 15 | 11 | 1 | 80 | 0 | 0.01 (0.00–0.07) | 1.00 (0.21–1.00) |
 | no-crypto | 15 | 15 | 0 | 0 | 0 | — | — |
-| **total** | 51 | 32 | 106 | 184 | 3 | 0.37 (0.31–0.42) | 0.97 (0.92–0.99) |
+| **total** | 51 | 32 | 106 | 184 | 3 | 0.37 (0.23–0.50) | 0.97 (0.92–1.00) |
 
 ## N2 — code source
 
@@ -53,8 +57,8 @@ négatifs) ; un symbole ambigu de la base désigne plusieurs algorithmes (faux p
 
 | Catégorie | Crates | Sans FP | VP | FP | FN | Précision (IC 95 %) | Rappel (IC 95 %) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| crypto-library | 10 | 10 | 15 | 0 | 15 | 1.00 (0.80–1.00) | 0.50 (0.33–0.67) |
-| crypto-user | 11 | 8 | 64 | 3 | 14 | 0.96 (0.88–0.98) | 0.82 (0.72–0.89) |
+| crypto-library | 10 | 10 | 15 | 0 | 15 | 1.00 (0.80–1.00) | 0.50 (0.29–0.70) |
+| crypto-user | 11 | 8 | 64 | 3 | 14 | 0.96 (0.88–1.00) | 0.82 (0.72–0.96) |
 | false-positive-trap | 15 | 15 | 1 | 0 | 0 | 1.00 (0.21–1.00) | 1.00 (0.21–1.00) |
 | no-crypto | 15 | 15 | 0 | 0 | 0 | — | — |
-| **total** | 51 | 48 | 80 | 3 | 29 | 0.96 (0.90–0.99) | 0.73 (0.64–0.81) |
+| **total** | 51 | 48 | 80 | 3 | 29 | 0.96 (0.90–1.00) | 0.73 (0.60–0.85) |

@@ -46,6 +46,17 @@ def test_recorded_batch_is_read_back(tmp_path: Path) -> None:
     assert load_first_contacts(path) == [CONTACT]
 
 
+def test_recorded_batch_keeps_the_counts_of_each_crate(tmp_path: Path) -> None:
+    # Le détail par crate est figé avec le lot : son intervalle pourra tenir compte des
+    # paquets de faux positifs (bootstrap par crate), comme celui du corpus.
+    path = tmp_path / "first_contact.yaml"
+    n1 = Score(crates=2, true_positives=3, false_positives=1, per_crate=((3, 0, 0), (0, 1, 0)))
+
+    record_first_contact(path, FirstContact(**{**CONTACT.__dict__, "n1": n1}))
+
+    assert load_first_contacts(path)[0].n1.per_crate == ((3, 0, 0), (0, 1, 0))
+
+
 def test_batches_accumulate_in_order(tmp_path: Path) -> None:
     path = tmp_path / "first_contact.yaml"
     later = FirstContact(

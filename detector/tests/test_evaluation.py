@@ -19,7 +19,15 @@ from datetime import date
 import pytest
 
 from corpus_labels import Category, Label, Uncertain, Usage
-from evaluation import Score, render_markdown, score, score_corpus, wilson_interval
+from evaluation import (
+    Score,
+    bootstrap_interval,
+    confidence_interval,
+    render_markdown,
+    score,
+    score_corpus,
+    wilson_interval,
+)
 
 
 def make_label(
@@ -161,3 +169,78 @@ def test_wilson_interval(successes: int, total: int, expected: tuple[float, floa
 
 def test_wilson_interval_is_undefined_without_observation() -> None:
     assert wilson_interval(0, 0) is None
+
+
+# --- Intervalle par crate (bootstrap) --------------------------------------------------------
+# Wilson suppose les détections indépendantes. Elles ne le sont pas : les faux positifs de N1
+# viennent par paquets d'une même crate (dépendre de `rustls` en fait annoncer une quinzaine
+# d'un coup). Le bootstrap par crate tire des crates au hasard, avec remise, et recalcule le
+# ratio à chaque tirage : la dispersion de ces ratios mesure l'incertitude réelle, paquets
+# compris (constat J8 de l'audit).
+
+
+def test_bootstrap_is_reproducible() -> None:
+    # Graine fixe : RESULTS.md, vérifié par `pytest -m corpus`, doit rester stable.
+    clusters = [(3, 4), (0, 6), (5, 5), (1, 3)]
+
+    assert bootstrap_interval(clusters) == bootstrap_interval(clusters)
+
+
+def test_bootstrap_widens_the_interval_when_errors_come_in_packets() -> None:
+    # 9 crates entièrement justes, 1 crate avec 50 faux positifs d'un coup : selon que le
+    # tirage la prend ou non, la précision va du simple au double. Wilson n'en voit rien.
+    clusters = [(5, 5)] * 9 + [(0, 50)]
+
+    low, high = bootstrap_interval(clusters)
+    wilson_low, wilson_high = wilson_interval(45, 95)
+
+    assert high - low > 2 * (wilson_high - wilson_low)
+
+
+def test_bootstrap_agrees_with_wilson_for_independent_observations() -> None:
+    # Une observation par crate : rien n'est groupé, les deux méthodes se rejoignent.
+    clusters = [(1, 1)] * 50 + [(0, 1)] * 50
+
+    low, high = bootstrap_interval(clusters)
+
+    assert low == pytest.approx(wilson_interval(50, 100)[0], abs=0.03)
+    assert high == pytest.approx(wilson_interval(50, 100)[1], abs=0.03)
+
+
+def test_bootstrap_is_undefined_without_observation() -> None:
+    assert bootstrap_interval([(0, 0), (0, 0)]) is None
+
+
+def test_published_interval_is_the_widest_of_both() -> None:
+    # Avec une seule crate, le bootstrap retire toujours la même : il s'effondre en un point
+    # (5 sur 5 → [1, 1]). Wilson couvre alors le petit nombre d'observations.
+    assert confidence_interval([(5, 5)]) == wilson_interval(5, 5)
+    # Avec des paquets, c'est le bootstrap qui l'emporte.
+    clusters = [(5, 5)] * 9 + [(0, 50)]
+    assert confidence_interval(clusters) == bootstrap_interval(clusters)
+
+
+def test_score_keeps_the_counts_of_each_crate() -> None:
+    # Le détail par crate (VP, FP, FN) suit les additions : c'est ce que le bootstrap tire.
+    # Il n'entre pas dans l'égalité de deux scores, qui reste celle des compteurs.
+    a = score(make_label("a", used=("hmac",)), {"hmac", "sha-1"})
+    b = score(make_label("b", used=("sha-256",)), set())
+
+    assert (a + b).per_crate == ((1, 1, 0), (0, 0, 1))
+    assert a + b == Score(
+        crates=2, clean_crates=1, true_positives=1, false_positives=1, false_negatives=1
+    )
+
+
+def test_table_uses_the_per_crate_interval() -> None:
+    results = [(make_label(f"ok{i}", used=("hmac",)), {"hmac"}) for i in range(9)]
+    noisy = {f"x{i}" for i in range(20)}
+    results.append((make_label("noisy", used=("hmac",)), {"hmac", *noisy}))
+
+    total = render_markdown(score_corpus(results)).splitlines()[-1]
+
+    tp, detected = 10, 30
+    clusters = [(1, 1)] * 9 + [(1, 21)]
+    low, high = confidence_interval(clusters)
+    assert total.endswith(f"| {tp / detected:.2f} ({low:.2f}–{high:.2f}) | 1.00 (0.72–1.00) |")
+    assert (low, high) != pytest.approx(wilson_interval(tp, detected))

@@ -191,6 +191,10 @@ Bewusst in Kauf genommen, um Phase 1 abzuschließen; jede ist in den Zahlen von
   [ersten Durchlauf](pipeline/README.md#premier-passage-dump-du-2026-12-11), auf Französisch).
 - **Kleine Stichproben**: Die Erstkontakt-Stichproben umfassen je 10 Crates, daher breite
   Konfidenzintervalle (N2: Präzision zwischen 0,25 und 0,84 bei der geschichteten Stichprobe).
+  Und selbst diese sind zu eng: Beide Stichproben wurden festgeschrieben, bevor die Details
+  pro Crate gespeichert wurden, und ihr Intervall (Wilson) setzt unabhängige Erkennungen
+  voraus. Auf dem Korpus, wo diese Details vorliegen, verbreitert der Bootstrap pro Crate das
+  Intervall der N1-Präzision von 0,31–0,42 auf 0,23–0,50.
 - **Noch kein N3**: Die transitive Weitergabe über den Abhängigkeitsgraphen kommt später.
 
 ## Aufbau des Repositorys

@@ -186,7 +186,10 @@ chiffres de [`RESULTS.md`](detector/tests/corpus/RESULTS.md).
   [premier passage](pipeline/README.md#premier-passage-dump-du-2026-12-11)).
 - **Petits échantillons** : les lots de première rencontre comptent 10 crates chacun, d'où
   des intervalles de confiance larges (N2 : précision entre 0,25 et 0,84 sur le lot
-  stratifié).
+  stratifié). Et encore, ces deux lots ont été figés avant qu'on garde le détail par crate :
+  leur intervalle (Wilson) suppose les détections indépendantes, et il est donc trop étroit.
+  Sur le corpus, où ce détail existe, le bootstrap par crate élargit l'intervalle de la
+  précision N1 de 0,31–0,42 à 0,23–0,50.
 - **Pas encore de N3** : la propagation transitive par le graphe de dépendances viendra plus
   tard.
 

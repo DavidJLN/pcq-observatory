@@ -45,10 +45,14 @@ VP : vrais positifs, FP : faux positifs, FN : faux négatifs (définitions dans
 inventé, seul chiffre qui juge les crates sans crypto. Un « — » signale un ratio indéfini
 (division par zéro).
 
-Entre parenthèses, l'intervalle de confiance à 95 % (Wilson) : la plage où se trouve
-probablement la vraie valeur, compte tenu du petit nombre d'observations. Il suppose les
-détections indépendantes ; celles d'une même crate ne le sont pas tout à fait, il est donc
-un peu trop étroit.
+Entre parenthèses, l'intervalle de confiance à 95 % : la plage où se trouve probablement la
+vraie valeur. C'est le plus large de deux intervalles. Celui de Wilson tient compte du petit
+nombre d'observations, mais suppose les détections indépendantes. Le bootstrap par crate
+(10 000 tirages de crates avec remise, graine fixe) tient compte de ce qu'elles ne le sont
+pas : les faux positifs de N1 viennent par paquets d'une même crate (dépendre de `rustls` en
+fait annoncer une quinzaine d'un coup). Les lots de première rencontre figés avant le
+2026-12-14 n'ont gardé que leurs totaux : leur intervalle est celui de Wilson seul, donc
+trop étroit.
 """
 
 _FIRST_CONTACT_INTRO = """## Première rencontre (estimation honnête)

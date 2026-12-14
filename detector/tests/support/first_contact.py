@@ -80,14 +80,17 @@ def render_first_contacts(contacts: Sequence[FirstContact]) -> str:
 
 
 def _cells(s: Score) -> str:
-    precision = format_ratio(s.true_positives, s.true_positives + s.false_positives)
-    recall = format_ratio(s.true_positives, s.true_positives + s.false_negatives)
+    precision = format_ratio(s.precision, s.precision_interval())
+    recall = format_ratio(s.recall, s.recall_interval())
     return f"{precision} | {recall} | {s.clean_crates}"
 
 
 def _serialize(contact: FirstContact) -> dict[str, Any]:
     entry = asdict(contact)
     entry["crates"] = list(contact.crates)
+    # YAML « sûr » ne sait pas écrire de tuples : le détail par crate passe en listes.
+    for level in ("n1", "n2"):
+        entry[level]["per_crate"] = [list(counts) for counts in entry[level]["per_crate"]]
     return entry
 
 
@@ -98,8 +101,14 @@ def _parse(entry: dict[str, Any]) -> FirstContact:
             measured_on=entry["measured_on"],
             detector_version=entry["detector_version"],
             crates=tuple(entry["crates"]),
-            n1=Score(**entry["n1"]),
-            n2=Score(**entry["n2"]),
+            n1=_parse_score(entry["n1"]),
+            n2=_parse_score(entry["n2"]),
         )
     except (KeyError, TypeError) as error:
         raise FirstContactError(f"entrée invalide dans first_contact.yaml : {error}") from None
+
+
+def _parse_score(entry: dict[str, Any]) -> Score:
+    # Les lots figés avant qu'on garde le détail par crate n'ont pas de `per_crate`.
+    per_crate = tuple(tuple(counts) for counts in entry.get("per_crate", []))
+    return Score(**{**entry, "per_crate": per_crate})
