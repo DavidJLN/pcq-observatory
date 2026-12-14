@@ -45,17 +45,20 @@ relancée deux fois, à 30 s d'intervalle.
   (2,2 %) au moins une détection N2 ; aucune n'a de détection N2 sans détection N1.
 - **N2** voit surtout du symétrique et du hachage (SHA-256 dans 26 crates, HMAC dans 11),
   puis ECDSA (7), SHA-1 (5), MD5 (3).
-- **Post-quantique** : les annonces viennent presque toutes de N1, par `rustls` (une
-  quinzaine de crates en dépendent : reqwest, quinn, tokio-rustls…) et des crates qui
+- **Post-quantique** : les annonces viennent presque toutes de N1, par `rustls` (11
+  crates en dépendent : reqwest, quinn, tokio-rustls…) et des crates qui
   implémentent ces algorithmes (aws-lc-rs, ml-kem, hpke). N2 ne le confirme que pour
   `rustls` lui-même.
 
 ### Ce que le passage dit, et ne dit pas
 
 - **L'écart N1/N2 s'explique surtout par des limites connues.** Sur les 29 crates vues par
-  N1 et pas par N2, 18 sont des crates de la base (`sha2`, `ring`, `rsa`…) qui implémentent
+  N1 et pas par N2, 16 sont des crates de la base (`sha2`, `ring`, `rsa`…) qui implémentent
   leurs algorithmes, ce que N2 ne voit pas ; 8 dépendent de `rustls`, dont les algorithmes
-  sont négociés à l'exécution.
+  sont négociés à l'exécution. Les 5 dernières (`aws-smithy-checksums`, `proptest`, `rand`,
+  `sha1-checked`, `sqlx-macros-core`) dépendent de `sha2`, `sha1`, `md-5` ou `chacha20`
+  sans que N2 en voie l'usage : aucune des deux explications ne vaut pour elles, et elles
+  restent à examiner (faux négatifs de N2 ou faux positifs de N1).
 - **La base couvre l'essentiel.** Les dépendances crypto absentes de la base sont surtout des
   briques qui ne désignent aucun algorithme (`digest`, `cipher`, `der`, `spki`, `signature`,
   `rustls-pki-types`) : les ajouter ne ferait qu'augmenter les faux positifs de N1. Restent

@@ -139,7 +139,7 @@ precision 0.96 and recall 0.73 for N2, with their confidence intervals in
 was fixed based on some of these crates. For an honest estimate, batches are drawn at random
 and measured **before** any fix: among the 2,000 most downloaded crates (10 out of 10 crates
 without a false positive), and among those that depend on a crate from the knowledge base
-(N2: precision 0.57, recall 0.80, on 10 crates).
+(on 10 crates: N1, precision 0.11, interval 0.05–0.24; N2, precision 0.57 and recall 0.80).
 
 In practice, **N2 is the reliable level** (few false positives); N1 serves as a wide net
 (almost nothing escapes it, but it reports far too much).

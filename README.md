@@ -143,7 +143,8 @@ précision 0,96 et rappel 0,73 pour N2, avec leurs intervalles de confiance dans
 détecteur a été corrigé à partir d'une partie de ces crates. Pour une estimation honnête,
 des lots sont tirés au hasard et mesurés **avant** toute correction : parmi les 2 000 crates
 les plus téléchargées (10 crates sur 10 sans faux positif), et parmi celles qui dépendent
-d'une crate de la base (N2 : précision 0,57, rappel 0,80, sur 10 crates).
+d'une crate de la base (sur 10 crates : N1, précision 0,11, intervalle 0,05–0,24 ; N2,
+précision 0,57 et rappel 0,80).
 
 En pratique, **N2 est le niveau fiable** (peu de faux positifs) ; N1 sert de filet large
 (presque rien ne lui échappe, mais il annonce beaucoup trop).

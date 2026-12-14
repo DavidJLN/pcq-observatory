@@ -150,7 +150,8 @@ Präzision 0,96 und Recall 0,73 für N2, mit ihren Konfidenzintervallen in
 wurde anhand eines Teils dieser Crates korrigiert. Für eine ehrliche Schätzung werden
 Stichproben zufällig gezogen und **vor** jeder Korrektur gemessen: unter den 2.000
 meistheruntergeladenen Crates (10 von 10 Crates ohne falsch Positives) und unter denen, die von
-einer Crate der Wissensbasis abhängen (N2: Präzision 0,57, Recall 0,80, bei 10 Crates).
+einer Crate der Wissensbasis abhängen (bei 10 Crates: N1, Präzision 0,11, Intervall
+0,05–0,24; N2, Präzision 0,57 und Recall 0,80).
 
 In der Praxis ist **N2 die verlässliche Ebene** (wenige falsch Positive); N1 dient als weites
 Netz (fast nichts entgeht ihm, aber es meldet viel zu viel).

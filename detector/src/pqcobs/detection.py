@@ -22,7 +22,8 @@ class Detection:
     algorithm: str  # identifiant de la base de connaissances
     level: Level
     # Entre 0 et 1 : probabilité estimée que l'algorithme soit réellement utilisé. C'est une
-    # hypothèse, vérifiée sur le corpus (une détection à 0,5 devrait être juste une fois sur deux).
+    # hypothèse non calibrée : aucune mesure ne vérifie encore qu'une détection à 0,5 est juste
+    # une fois sur deux (voir « Limites connues » dans le README).
     confidence: float
     source: str  # ce qui a déclenché la détection : nom de la dépendance (N1), symbole (N2)…
     # Où, dans le code, pour N2 : fichier relatif à la racine de la crate (séparateur `/`) et
