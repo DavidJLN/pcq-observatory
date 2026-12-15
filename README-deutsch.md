@@ -141,7 +141,7 @@ veröffentlicht.
 | 1 | Detektor N1 + N2 + CBOM-Ausgabe + CLI | fertig |
 | 2 | Pipeline: Scan von ~2.000 Crates von crates.io | fertig |
 | 3 | Data Warehouse und Historie | fertig |
-| 4 | Dashboard, GitHub Action, Veröffentlichung auf PyPI | **in Arbeit** (PyPI-Veröffentlichung erledigt) |
+| 4 | Dashboard, GitHub Action, Veröffentlichung auf PyPI | **in Arbeit** (PyPI-Veröffentlichung erledigt: 0.2.0) |
 | 5 | Erster Bericht „Zustand von crates.io“ | offen |
 
 Was der Detektor bereits kann:

@@ -132,7 +132,7 @@ confidence, and precision is measured and published on a hand-labeled corpus.
 | 1 | N1 + N2 detector + CBOM output + CLI | done |
 | 2 | Pipeline: scanning ~2,000 crates from crates.io | done |
 | 3 | Data warehouse and history | done |
-| 4 | Dashboard, GitHub Action, PyPI release | **in progress** (PyPI release done) |
+| 4 | Dashboard, GitHub Action, PyPI release | **in progress** (PyPI release done: 0.2.0) |
 | 5 | First "State of crates.io" report | to do |
 
 What the detector can already do:

@@ -135,7 +135,7 @@ main.
 | 1 | Détecteur N1 + N2 + sortie CBOM + CLI | terminé |
 | 2 | Pipeline : scan de ~2 000 crates de crates.io | terminé |
 | 3 | Entrepôt de données et historique | terminé |
-| 4 | Tableau de bord, GitHub Action, publication PyPI | **en cours** (publication PyPI faite) |
+| 4 | Tableau de bord, GitHub Action, publication PyPI | **en cours** (publication PyPI faite : 0.2.0) |
 | 5 | Premier rapport « État de crates.io » | à faire |
 
 Ce que le détecteur sait déjà faire :

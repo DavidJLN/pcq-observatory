@@ -158,7 +158,7 @@ dbt se lance toujours depuis `warehouse/` : il y trouve `profiles.yml`, et les c
 | 1 | Détecteur N1 + N2 + sortie CBOM + CLI (TDD) | terminé (limites connues : README) |
 | 2 | Pipeline Dagster : dump crates.io, scan ~2 000 crates, incrémental | terminé |
 | 3 | Entrepôt dbt/DuckDB, tests de qualité, historique | terminé |
-| 4 | Dashboard (tableau de bord public + console locale) + GitHub Action + publication PyPI | en cours (PyPI : 0.1.0 publiée le 2026-12-14) |
+| 4 | Dashboard (tableau de bord public + console locale) + GitHub Action + publication PyPI | en cours (PyPI : 0.1.0 publiée le 2026-12-14, 0.2.0 avec `pqcobs summary` le 2026-12-15) |
 | 5 | Premier rapport « État de crates.io » | à faire |
 
 Mettre à jour ce tableau à la fin de chaque phase.
