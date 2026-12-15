@@ -19,7 +19,8 @@ Choix de conception, fixés par ces tests :
 
 La cible complète est écrite à la main, comme le CBOM cible :
 `fixtures/demo-signer/expected.summary.md`. Elle reprend la version de pqcobs inscrite dans
-`expected.cbom.json` : les deux fichiers changent ensemble à chaque nouvelle version.
+`expected.cbom.json` (pas celle du code installé) : les deux cibles doivent s'accorder entre
+elles. Les aligner sur la version publiée n'est qu'une question de lisibilité.
 """
 
 import json
