@@ -1,0 +1,13 @@
+# Versions figées des dépendances de pqcobs, pour l'action (fichier de contraintes de pip).
+#
+# `pqcobs==X` fige le détecteur, mais pas ses dépendances : sans ce fichier, pip prendrait à
+# chaque exécution leur dernière version. Or tree-sitter et la grammaire Rust font partie de
+# l'analyse N2 : une nouvelle version peut lire autrement le même code. On fige donc les
+# versions avec lesquelles les tests du détecteur passent.
+#
+# Une contrainte (`-c`) n'installe rien par elle-même : elle dit seulement « si ce paquet est
+# installé, ce sera dans cette version ». À mettre à jour avec la version de pqcobs de
+# action.yml.
+pyyaml==6.0.4
+tree-sitter==0.27.0
+tree-sitter-rust==0.24.2

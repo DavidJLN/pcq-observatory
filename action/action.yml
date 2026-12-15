@@ -1,0 +1,104 @@
+# GitHub Action composite : le CBOM d'une crate Rust, à chaque exécution d'un workflow.
+#
+# Une action *composite* est une suite d'étapes exécutées directement sur le runner de
+# l'utilisateur, comme si elles étaient écrites dans son workflow. Pas de conteneur Docker :
+# elle tourne sous Linux, macOS et Windows, sans image à construire ni à publier.
+#
+# Utilisation, depuis un autre dépôt :
+#
+#   - uses: actions/checkout@v4
+#   - uses: DavidJLN/pcq-observatory/action@action-v1
+#     with:
+#       path: .            # dossier de la crate (celui de son Cargo.toml)
+#
+# Les textes vus par l'utilisateur de l'action (descriptions ci-dessous, résumé) sont en
+# anglais, comme le README PyPI ; les commentaires restent en français.
+name: pqcobs — post-quantum CBOM
+description: >-
+  Inventory the cryptography of a Rust crate as a CycloneDX CBOM, with the post-quantum
+  classification of each algorithm. Uploads the CBOM as an artifact and writes a summary.
+author: David Jullien
+
+inputs:
+  path:
+    description: Folder of the Rust crate to analyse, the one that contains its Cargo.toml.
+    required: false
+    default: "."
+  pqcobs-version:
+    description: >-
+      Version of pqcobs to install from PyPI. The dependency versions pinned by the action
+      are tested with the default one.
+    required: false
+    default: "0.2.0"
+  artifact-name:
+    description: >-
+      Name of the uploaded artifact. Must be unique within a workflow run: set it when the
+      action runs more than once (several crates, a matrix).
+    required: false
+    default: cbom
+
+outputs:
+  cbom:
+    description: Path of the CBOM file (JSON), for later steps.
+    value: ${{ steps.scan.outputs.cbom }}
+
+runs:
+  using: composite
+  steps:
+    # Python 3.12, sans toucher à l'environnement du job : avec `update-environment: false`,
+    # setup-python installe l'interpréteur mais ne le met pas dans le PATH. Les étapes
+    # suivantes de l'utilisateur gardent leur propre Python.
+    - name: Python for pqcobs
+      id: python
+      uses: actions/setup-python@v5
+      with:
+        python-version: "3.12"
+        update-environment: false
+
+    # Un venv dédié, dans le dossier temporaire du runner : pqcobs et ses dépendances ne se
+    # mêlent pas à ce que le job installe par ailleurs, et rien n'est écrit dans le dépôt.
+    #
+    # Les entrées passent par des variables d'environnement, jamais par `${{ inputs.x }}`
+    # écrit directement dans le script : GitHub remplacerait l'expression par son texte avant
+    # l'exécution, et une valeur piégée (`"; curl … | sh`) deviendrait du code (injection de
+    # script, voir le guide de sécurité de GitHub Actions).
+    - name: Install pqcobs
+      id: install
+      shell: bash
+      env:
+        PYTHON: ${{ steps.python.outputs.python-path }}
+        PQCOBS_VERSION: ${{ inputs.pqcobs-version }}
+        CONSTRAINTS: ${{ github.action_path }}/constraints.txt
+      run: |
+        venv="$RUNNER_TEMP/pqcobs-venv"
+        "$PYTHON" -m venv "$venv"
+        # Les exécutables d'un venv sont dans Scripts/ sous Windows, dans bin/ ailleurs.
+        if [ "$RUNNER_OS" = "Windows" ]; then bin="$venv/Scripts"; else bin="$venv/bin"; fi
+        "$bin/python" -m pip install --quiet --disable-pip-version-check \
+          "pqcobs==$PQCOBS_VERSION" --constraint "$CONSTRAINTS"
+        "$bin/pqcobs" --version
+        echo "pqcobs=$bin/pqcobs" >> "$GITHUB_OUTPUT"
+
+    # Le CBOM, puis son résumé ajouté (`>>`, pas `>`) au job summary : d'autres étapes du job
+    # peuvent y écrire aussi. Le shell bash de GitHub s'arrête à la première erreur : un
+    # dossier sans Cargo.toml fait échouer l'action, avec le message de pqcobs.
+    - name: Scan
+      id: scan
+      shell: bash
+      env:
+        PQCOBS: ${{ steps.install.outputs.pqcobs }}
+        CRATE: ${{ inputs.path }}
+        ARTIFACT_NAME: ${{ inputs.artifact-name }}
+      run: |
+        cbom="$RUNNER_TEMP/pqcobs-cbom/$ARTIFACT_NAME.cbom.json"
+        mkdir -p "$(dirname "$cbom")"
+        "$PQCOBS" scan "$CRATE" --output "$cbom"
+        "$PQCOBS" summary "$cbom" >> "$GITHUB_STEP_SUMMARY"
+        echo "cbom=$cbom" >> "$GITHUB_OUTPUT"
+
+    - name: Upload CBOM
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ steps.scan.outputs.cbom }}
+        if-no-files-found: error

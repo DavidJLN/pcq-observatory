@@ -1,5 +1,5 @@
 # Intégration continue : à chaque push ou pull request, on vérifie lint + tests du détecteur,
-# du pipeline et de l'entrepôt.
+# de la GitHub Action, du pipeline et de l'entrepôt.
 name: CI
 
 on:
@@ -25,6 +25,48 @@ jobs:
       # et vérifie que les chiffres publiés dans detector/tests/corpus/RESULTS.md sont à jour.
       - name: Mesure sur le corpus
         run: pytest detector -m corpus
+
+  # La GitHub Action (dossier action/), utilisée comme le ferait un dépôt tiers, sur les trois
+  # systèmes des runners GitHub. Elle installe pqcobs depuis PyPI (version figée dans
+  # action.yml) : c'est l'action qu'on teste ici, pas le code du détecteur de ce commit.
+  action:
+    strategy:
+      # On veut le verdict des trois systèmes, même si l'un échoue.
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Action sur demo-signer
+        id: demo
+        uses: ./action
+        with:
+          path: detector/tests/fixtures/demo-signer
+          # Un nom d'artefact par système : deux artefacts d'un même run ne peuvent pas porter
+          # le même nom.
+          artifact-name: cbom-demo-signer-${{ matrix.os }}
+      # Le CBOM est reproductible : il doit être identique au CBOM cible. `--strip-trailing-cr`
+      # ignore les fins de ligne Windows (CRLF), que Python écrit en mode texte sous Windows et
+      # que git peut produire à l'extraction.
+      - name: Le CBOM produit est le CBOM cible
+        shell: bash
+        env:
+          CBOM: ${{ steps.demo.outputs.cbom }}
+        run: diff --strip-trailing-cr detector/tests/fixtures/demo-signer/expected.cbom.json "$CBOM"
+      # Un dossier sans Cargo.toml doit faire échouer l'action, pas produire un CBOM vide.
+      - name: Action sur un dossier sans Cargo.toml
+        id: no-crate
+        uses: ./action
+        continue-on-error: true
+        with:
+          path: detector
+          artifact-name: cbom-no-crate-${{ matrix.os }}
+      - name: L'action a bien échoué
+        shell: bash
+        env:
+          OUTCOME: ${{ steps.no-crate.outcome }}
+        run: test "$OUTCOME" = failure
 
   pipeline:
     runs-on: ubuntu-latest
