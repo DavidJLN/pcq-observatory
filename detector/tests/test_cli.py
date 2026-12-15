@@ -1,9 +1,12 @@
-"""Tests de l'interface en ligne de commande (phase 1).
+"""Tests de l'interface en ligne de commande (phases 1 et 4).
 
 `pqcobs scan <dossier>` analyse la crate du dossier et écrit son CBOM en JSON, sur la sortie
-standard ou dans un fichier (`-o`). Les tests appellent `main(argv)` directement, sans lancer
-de processus : c'est plus rapide, et `capsys` (fixture de pytest) capture ce que la commande
-écrit sur la sortie standard et la sortie d'erreur.
+standard ou dans un fichier (`-o`). `pqcobs summary <cbom.json>` (phase 4) écrit le résumé
+markdown d'un CBOM sur la sortie standard, pour le *job summary* de GitHub Actions.
+
+Les tests appellent `main(argv)` directement, sans lancer de processus : c'est plus rapide, et
+`capsys` (fixture de pytest) capture ce que la commande écrit sur la sortie standard et la
+sortie d'erreur.
 
 Codes de sortie, selon la convention Unix : 0 succès, 1 échec de l'analyse, 2 commande mal
 écrite (c'est le code qu'utilise `argparse`).
@@ -21,6 +24,7 @@ from pqcobs.cli import main
 from pqcobs.knowledge import load_knowledge
 
 FIXTURE = Path(__file__).parent / "fixtures" / "demo-signer"
+EXPECTED_CBOM = FIXTURE / "expected.cbom.json"
 
 
 def test_scan_prints_cbom_on_stdout(capsys: pytest.CaptureFixture[str]) -> None:
@@ -76,6 +80,46 @@ def test_unwritable_output_fails_with_message(
     err = capsys.readouterr().err
     assert "dossier-absent" in err
     assert "Traceback" not in err
+
+
+def test_summary_prints_markdown_on_stdout(capsys: pytest.CaptureFixture[str]) -> None:
+    # Sortie standard seulement, pas d'option `-o` : l'action *ajoute* le résumé au fichier
+    # du job summary (`>> "$GITHUB_STEP_SUMMARY"`), que d'autres étapes remplissent aussi.
+    # Une option qui écrase le fichier serait un piège.
+    from pqcobs.summary import render_summary
+
+    assert main(["summary", str(EXPECTED_CBOM)]) == 0
+
+    out = capsys.readouterr().out
+    cbom = json.loads(EXPECTED_CBOM.read_text(encoding="utf-8"))
+    assert out == render_summary(cbom)
+
+
+def test_summary_of_missing_file_fails_with_message(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    missing = tmp_path / "absent.cbom.json"
+
+    assert main(["summary", str(missing)]) == 1
+
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "absent.cbom.json" in captured.err
+    assert "Traceback" not in captured.err
+
+
+def test_summary_of_invalid_json_fails_with_message(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    broken = tmp_path / "broken.cbom.json"
+    broken.write_text("{ pas du JSON", encoding="utf-8")
+
+    assert main(["summary", str(broken)]) == 1
+
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "broken.cbom.json" in captured.err
+    assert "Traceback" not in captured.err
 
 
 def test_version(capsys: pytest.CaptureFixture[str]) -> None:

@@ -1,4 +1,4 @@
-"""Interface en ligne de commande : `pqcobs scan <dossier>`.
+"""Interface en ligne de commande : `pqcobs scan <dossier>`, `pqcobs summary <cbom.json>`.
 
 La commande `pqcobs` est créée par `pip install`, à partir de `[project.scripts]` dans
 `pyproject.toml` : pip écrit un petit lanceur qui appelle `main()` et transmet son code de
@@ -18,16 +18,50 @@ from pqcobs import __version__
 from pqcobs.cbom import build_cbom
 from pqcobs.knowledge import load_knowledge
 from pqcobs.manifest import ManifestError
+from pqcobs.summary import render_summary
 
 
 def main(argv: list[str] | None = None) -> int:
     """Point d'entrée. `argv` sans le nom du programme ; `None` : les arguments du processus.
 
-    Renvoie le code de sortie : 0 succès, 1 échec de l'analyse. Une commande mal écrite est
-    traitée par argparse, qui affiche l'usage et termine avec le code 2.
+    Renvoie le code de sortie : 0 succès, 1 échec. Une commande mal écrite est traitée par
+    argparse, qui affiche l'usage et termine avec le code 2.
     """
     args = _parser().parse_args(argv)
+    if args.command == "summary":
+        return _summary(args.cbom)
+    return _scan(args)
 
+
+def _summary(path: Path) -> int:
+    """`pqcobs summary` : écrit le résumé markdown du CBOM `path` sur la sortie standard.
+
+    Pas d'option `-o` : la GitHub Action *ajoute* le résumé au fichier du job summary
+    (`>> "$GITHUB_STEP_SUMMARY"`), que d'autres étapes remplissent aussi.
+    """
+    try:
+        cbom = json.loads(path.read_text(encoding="utf-8"))
+    except OSError as error:
+        print(f"pqcobs : {path} : lecture impossible ({error.strerror})", file=sys.stderr)
+        return 1
+    except json.JSONDecodeError as error:
+        print(f"pqcobs : {path} : JSON invalide ({error})", file=sys.stderr)
+        return 1
+
+    _write_stdout(render_summary(cbom))
+    return 0
+
+
+def _write_stdout(text: str) -> None:
+    # Sous Windows, la console n'est pas forcément en UTF-8 : sans cela, écrire « é » ou « — »
+    # pourrait échouer. JSON et markdown s'écrivent ici en UTF-8.
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8")
+    sys.stdout.write(text)
+
+
+def _scan(args: argparse.Namespace) -> int:
+    """`pqcobs scan` : analyse la crate et écrit son CBOM."""
     try:
         cbom = build_cbom(args.path, load_knowledge())
     except ManifestError as error:
@@ -40,11 +74,7 @@ def main(argv: list[str] | None = None) -> int:
     # `ensure_ascii=False` : les accents sont écrits tels quels, pas en `é`.
     text = json.dumps(cbom, indent=2, ensure_ascii=False) + "\n"
     if args.output is None:
-        # Sous Windows, la console n'est pas forcément en UTF-8 : sans cela, écrire « é »
-        # pourrait échouer. Le CBOM est du JSON, que la norme impose en UTF-8.
-        if hasattr(sys.stdout, "reconfigure"):
-            sys.stdout.reconfigure(encoding="utf-8")
-        sys.stdout.write(text)
+        _write_stdout(text)
     else:
         try:
             args.output.write_text(text, encoding="utf-8")
@@ -74,4 +104,9 @@ def _parser() -> argparse.ArgumentParser:
         type=Path,
         help="fichier où écrire le CBOM (par défaut : la sortie standard)",
     )
+
+    summary = commands.add_parser(
+        "summary", help="écrit le résumé markdown d'un CBOM (sur la sortie standard)"
+    )
+    summary.add_argument("cbom", type=Path, help="fichier CBOM (JSON) produit par `pqcobs scan`")
     return parser
