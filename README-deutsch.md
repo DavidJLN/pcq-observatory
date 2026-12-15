@@ -11,8 +11,8 @@ Französisch verfasst.*
 **Status: im Aufbau. Der Detektor (Phase 1), die Scan-Pipeline für crates.io (Phase 2) und das
 Data Warehouse (Phase 3) sind fertig: Die 2.000 meistheruntergeladenen Crates werden gescannt,
 danach bei jeder wöchentlichen Aktualisierung nur noch ihre neuen Versionen, und das Warehouse
-speichert die Historie ihres Post-Quanten-Status, Dump für Dump. Nächster Schritt: das Dashboard
-und die GitHub Action (Phase 4).**
+speichert die Historie ihres Post-Quanten-Status, Dump für Dump. Phase 4 läuft: Der Detektor ist
+auf PyPI veröffentlicht und die GitHub Action ist verfügbar; nächster Schritt: das Dashboard.**
 
 Die Migration zur Post-Quanten-Kryptographie beginnt mit einer **Bestandsaufnahme**: Welche
 Algorithmen werden wo verwendet, und welche davon wird ein Quantencomputer brechen (RSA, ECDSA,
@@ -141,7 +141,7 @@ veröffentlicht.
 | 1 | Detektor N1 + N2 + CBOM-Ausgabe + CLI | fertig |
 | 2 | Pipeline: Scan von ~2.000 Crates von crates.io | fertig |
 | 3 | Data Warehouse und Historie | fertig |
-| 4 | Dashboard, GitHub Action, Veröffentlichung auf PyPI | **in Arbeit** (PyPI-Veröffentlichung erledigt: 0.2.0) |
+| 4 | Dashboard, GitHub Action, Veröffentlichung auf PyPI | **in Arbeit** (PyPI: 0.2.0; GitHub Action verfügbar) |
 | 5 | Erster Bericht „Zustand von crates.io“ | offen |
 
 Was der Detektor bereits kann:
@@ -238,7 +238,7 @@ crates.io ──► pipeline/ ──ruft auf──► detector/ ──► data/ 
 | `pipeline/` | Python-Paket `pqcobs_pipeline`: inkrementeller Scan von crates.io, orchestriert mit Dagster | 2 | fertig |
 | `warehouse/` | Modellierung der Ergebnisse (dbt + DuckDB), Historie | 3 | fertig |
 | `dashboard/` | Öffentliches Dashboard (statische Website) | 4 | geplant |
-| `action/` | GitHub Action: die CBOM eines Repositorys bei jedem Push | 4 | geplant |
+| `action/` | GitHub Action: die CBOM einer Crate bei jedem Workflow-Lauf | 4 | fertig |
 | `reports/` | Veröffentlichte Berichte („Zustand von crates.io“) | 5 | geplant |
 | `data/` | Heruntergeladene und erzeugte Daten, **von git ignoriert** | — | — |
 
@@ -394,6 +394,21 @@ pqcobs --help
 
 Jeder gefundene Algorithmus erscheint darin mit seiner Post-Quanten-Klassifizierung, der Art
 seiner Erkennung (Abhängigkeit, Quellcode) und einer Konfidenz zwischen 0 und 1.
+
+### In einer GitHub-CI
+
+Die GitHub Action im Ordner [`action/`](action/README.md) tut dasselbe bei jedem Workflow-Lauf,
+unter Linux, macOS oder Windows: Sie installiert pqcobs von PyPI, fügt die Zusammenfassung der
+Seite des Laufs hinzu und lädt die CBOM als Artefakt hoch. Sie informiert, ohne zu urteilen:
+Sie lässt den Job nie wegen ihrer Funde fehlschlagen.
+
+```yaml
+steps:
+  - uses: actions/checkout@v4
+  - uses: DavidJLN/pcq-observatory/action@action-v1
+    with:
+      path: .            # Ordner der Crate, der mit ihrer Cargo.toml
+```
 
 ## Die Pipeline starten
 

@@ -8,7 +8,8 @@
 (phase 2) et l'entrepôt de données (phase 3) sont terminés : les 2 000 crates les plus
 téléchargées sont scannées, puis seules leurs nouvelles versions le sont à chaque
 rafraîchissement hebdomadaire, et l'entrepôt historise leur statut post-quantique, dump après
-dump. Prochaine étape : le tableau de bord et la GitHub Action (phase 4).**
+dump. Phase 4 en cours : le détecteur est publié sur PyPI et la GitHub Action est disponible ;
+prochaine étape, le tableau de bord.**
 
 La migration vers la cryptographie post-quantique commence par un **inventaire** : savoir quels
 algorithmes sont utilisés, où, et lesquels seront cassés par un ordinateur quantique (RSA, ECDSA,
@@ -135,7 +136,7 @@ main.
 | 1 | Détecteur N1 + N2 + sortie CBOM + CLI | terminé |
 | 2 | Pipeline : scan de ~2 000 crates de crates.io | terminé |
 | 3 | Entrepôt de données et historique | terminé |
-| 4 | Tableau de bord, GitHub Action, publication PyPI | **en cours** (publication PyPI faite : 0.2.0) |
+| 4 | Tableau de bord, GitHub Action, publication PyPI | **en cours** (PyPI : 0.2.0 ; GitHub Action disponible) |
 | 5 | Premier rapport « État de crates.io » | à faire |
 
 Ce que le détecteur sait déjà faire :
@@ -233,7 +234,7 @@ crates.io ──► pipeline/ ──appelle──► detector/ ──► data/ �
 | `pipeline/` | Paquet Python `pqcobs_pipeline` : scan incrémental de crates.io, orchestré par Dagster | 2 | terminé |
 | `warehouse/` | Modélisation des résultats (dbt + DuckDB), historique | 3 | terminé |
 | `dashboard/` | Tableau de bord public (site statique) | 4 | à venir |
-| `action/` | GitHub Action : le CBOM d'un dépôt à chaque push | 4 | à venir |
+| `action/` | GitHub Action : le CBOM d'une crate à chaque exécution d'un workflow | 4 | terminé |
 | `reports/` | Rapports publiés (« État de crates.io ») | 5 | à venir |
 | `data/` | Données téléchargées et produites, **ignorées par git** | — | — |
 
@@ -388,6 +389,21 @@ pqcobs --help
 
 Chaque algorithme trouvé y apparaît avec sa classification post-quantique, la façon dont il a
 été détecté (dépendance, code source) et une confiance entre 0 et 1.
+
+### Dans une CI GitHub
+
+La GitHub Action du dossier [`action/`](action/README.md) fait la même chose à chaque exécution
+d'un workflow, sous Linux, macOS ou Windows : elle installe pqcobs depuis PyPI, ajoute le
+résumé à la page du run et dépose le CBOM comme artefact. Elle informe sans juger : elle ne
+fait jamais échouer le job à cause de ce qu'elle trouve.
+
+```yaml
+steps:
+  - uses: actions/checkout@v4
+  - uses: DavidJLN/pcq-observatory/action@action-v1
+    with:
+      path: .            # dossier de la crate, celui de son Cargo.toml
+```
 
 ## Lancer le pipeline
 

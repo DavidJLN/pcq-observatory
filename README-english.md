@@ -11,8 +11,8 @@ in French.*
 **Status: under construction. The detector (phase 1), the crates.io scanning pipeline
 (phase 2) and the data warehouse (phase 3) are done: the 2,000 most downloaded crates are
 scanned, then only their new versions are scanned at each weekly refresh, and the warehouse
-keeps the history of their post-quantum status, dump after dump. Next step: the dashboard and
-the GitHub Action (phase 4).**
+keeps the history of their post-quantum status, dump after dump. Phase 4 in progress: the
+detector is published on PyPI and the GitHub Action is available; next step, the dashboard.**
 
 Migrating to post-quantum cryptography starts with an **inventory**: knowing which algorithms
 are used, where, and which ones a quantum computer will break (RSA, ECDSA, ECDH…). This project
@@ -132,7 +132,7 @@ confidence, and precision is measured and published on a hand-labeled corpus.
 | 1 | N1 + N2 detector + CBOM output + CLI | done |
 | 2 | Pipeline: scanning ~2,000 crates from crates.io | done |
 | 3 | Data warehouse and history | done |
-| 4 | Dashboard, GitHub Action, PyPI release | **in progress** (PyPI release done: 0.2.0) |
+| 4 | Dashboard, GitHub Action, PyPI release | **in progress** (PyPI: 0.2.0; GitHub Action available) |
 | 5 | First "State of crates.io" report | to do |
 
 What the detector can already do:
@@ -224,7 +224,7 @@ crates.io ──► pipeline/ ──calls──► detector/ ──► data/ ─
 | `pipeline/` | Python package `pqcobs_pipeline`: incremental scan of crates.io, orchestrated by Dagster | 2 | done |
 | `warehouse/` | Modeling of the results (dbt + DuckDB), history | 3 | done |
 | `dashboard/` | Public dashboard (static site) | 4 | upcoming |
-| `action/` | GitHub Action: a repository's CBOM on every push | 4 | upcoming |
+| `action/` | GitHub Action: a crate's CBOM on every workflow run | 4 | done |
 | `reports/` | Published reports ("State of crates.io") | 5 | upcoming |
 | `data/` | Downloaded and produced data, **ignored by git** | — | — |
 
@@ -379,6 +379,21 @@ pqcobs --help
 
 Each algorithm found appears with its post-quantum classification, the way it was detected
 (dependency, source code) and a confidence between 0 and 1.
+
+### In a GitHub CI
+
+The GitHub Action in the [`action/`](action/README.md) folder does the same on every workflow
+run, on Linux, macOS or Windows: it installs pqcobs from PyPI, adds the summary to the run
+page and uploads the CBOM as an artifact. It reports without judging: it never fails the job
+because of what it finds.
+
+```yaml
+steps:
+  - uses: actions/checkout@v4
+  - uses: DavidJLN/pcq-observatory/action@action-v1
+    with:
+      path: .            # the crate's folder, the one with its Cargo.toml
+```
 
 ## Running the pipeline
 
