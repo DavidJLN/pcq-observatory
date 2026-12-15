@@ -155,7 +155,8 @@ Ce que le détecteur sait déjà faire :
   (`use crate::backend::signature;` quand `backend` réexporte `ring`) ;
 - **CBOM** : assemble les détections en un document CycloneDX 1.7 valide et reproductible
   (même code analysé, même document, octet pour octet) ;
-- **CLI** : `pqcobs scan <dossier>` écrit le CBOM d'une crate ;
+- **CLI** : `pqcobs scan <dossier>` écrit le CBOM d'une crate ; `pqcobs summary <cbom.json>`
+  (phase 4) en tire un tableau markdown lisible, une ligne par algorithme ;
 - **mesure de la précision** : sur un corpus de crates étiquetées à la main, avec les chiffres
   publiés dans [`detector/tests/corpus/RESULTS.md`](detector/tests/corpus/RESULTS.md).
 
@@ -257,10 +258,11 @@ detector/
 │   ├── detection.py        modèle commun : une détection (algorithme, niveau, confiance…)
 │   ├── cbom.py             analyse complète d'une crate et assemblage du CBOM CycloneDX
 │   ├── fetch.py            téléchargement et vérification des sources depuis crates.io
-│   └── cli.py              commande `pqcobs scan`
+│   ├── summary.py          résumé markdown d'un CBOM
+│   └── cli.py              commandes `pqcobs scan` et `pqcobs summary`
 └── tests/
     ├── corpus/             crates étiquetées à la main, lots tirés au hasard, RESULTS.md
-    ├── fixtures/           crate de démonstration et son CBOM attendu
+    ├── fixtures/           crate de démonstration, son CBOM et son résumé attendus
     ├── schemas/            schéma officiel CycloneDX 1.7, pour valider les CBOM
     └── support/            outillage de mesure (étiquettes, scores, tirages, RESULTS.md)
 ```
@@ -380,6 +382,7 @@ Le détecteur est publié sur PyPI : pour s'en servir sans cloner le dépôt, `p
 ```sh
 pqcobs scan detector/tests/fixtures/demo-signer                 # CBOM sur la sortie standard
 pqcobs scan chemin/vers/ma-crate -o ma-crate.cbom.json          # CBOM dans un fichier
+pqcobs summary ma-crate.cbom.json                               # résumé markdown du CBOM
 pqcobs --help
 ```
 

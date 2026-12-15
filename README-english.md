@@ -152,7 +152,8 @@ What the detector can already do:
   `ring`);
 - **CBOM**: assembles detections into a valid and reproducible CycloneDX 1.7 document (same
   code analyzed, same document, byte for byte);
-- **CLI**: `pqcobs scan <folder>` writes a crate's CBOM;
+- **CLI**: `pqcobs scan <folder>` writes a crate's CBOM; `pqcobs summary <cbom.json>`
+  (phase 4) turns it into a readable Markdown table, one row per algorithm;
 - **precision measurement**: on a corpus of hand-labeled crates, with the figures published in
   [`detector/tests/corpus/RESULTS.md`](detector/tests/corpus/RESULTS.md).
 
@@ -248,10 +249,11 @@ detector/
 │   ├── detection.py        shared model: a detection (algorithm, level, confidence…)
 │   ├── cbom.py             full analysis of a crate and assembly of the CycloneDX CBOM
 │   ├── fetch.py            downloading and verifying sources from crates.io
-│   └── cli.py              `pqcobs scan` command
+│   ├── summary.py          Markdown summary of a CBOM
+│   └── cli.py              `pqcobs scan` and `pqcobs summary` commands
 └── tests/
     ├── corpus/             hand-labeled crates, random batches, RESULTS.md
-    ├── fixtures/           demo crate and its expected CBOM
+    ├── fixtures/           demo crate, its expected CBOM and summary
     ├── schemas/            official CycloneDX 1.7 schema, to validate CBOMs
     └── support/            measurement tooling (labels, scores, draws, RESULTS.md)
 ```
@@ -371,6 +373,7 @@ its `Cargo.toml`:
 ```sh
 pqcobs scan detector/tests/fixtures/demo-signer                 # CBOM on standard output
 pqcobs scan path/to/my-crate -o my-crate.cbom.json              # CBOM in a file
+pqcobs summary my-crate.cbom.json                               # Markdown summary of the CBOM
 pqcobs --help
 ```
 

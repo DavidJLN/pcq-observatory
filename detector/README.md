@@ -60,6 +60,29 @@ currently written in French):
 
 The CBOM is reproducible: the same analysed code gives the same document, byte for byte.
 
+### Human-readable summary
+
+Since 0.2.0, `pqcobs summary` turns a CBOM into a Markdown table, one row per algorithm, with
+its classification and the confidence of each detection level. Rows are sorted by urgency
+(already broken first, then quantum-vulnerable, and so on). It reports, it does not judge:
+no threshold, no pass/fail.
+
+```sh
+pqcobs summary my-crate.cbom.json                    # Markdown on standard output
+pqcobs summary my-crate.cbom.json >> "$GITHUB_STEP_SUMMARY"   # GitHub Actions job summary
+```
+
+```markdown
+| Algorithm | Classification | N1 (manifest) | N2 (source code) |
+|---|---|---|---|
+| rsa-signature | quantum-vulnerable | 0.5 | 1.0 |
+| ml-kem | quantum-resistant | 1.0 | — |
+| sha-256 | quantum-safe-symmetric | 0.17 | 1.0 |
+```
+
+The summary reads the CBOM, not the code: it works on any CBOM written by `pqcobs scan`, and
+falls back to the algorithm name and an `unknown` classification for CBOMs from other tools.
+
 ## Two detection levels
 
 - **N1, manifest**: the declared dependencies (`Cargo.toml`, `Cargo.lock`), linked to

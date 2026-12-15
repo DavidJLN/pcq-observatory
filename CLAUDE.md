@@ -17,7 +17,8 @@ reproductibilité et la mesure de la précision priment sur l'étendue fonctionn
 - **Langue** : échanges, commentaires de code, docs et messages de commit **en français**.
   Les identifiants (noms de fonctions, variables, fichiers) restent en anglais.
   Exception : ce qui s'affiche sur PyPI (`detector/README.md`, `description` du
-  `detector/pyproject.toml`) est en anglais, pour un public international.
+  `detector/pyproject.toml`) ou dans la CI des utilisateurs (le résumé de `pqcobs summary`)
+  est en anglais, pour un public international.
 - **Code pédagogique** : l'utilisateur apprend. Commenter le *pourquoi* et les notions non évidentes
   (formats, standards, choix d'outils), pas paraphraser le code ligne par ligne.
 - **TDD** : écrire les tests **avant** le code. Un test rouge, puis le code minimal qui le fait passer.
@@ -41,6 +42,7 @@ detector/    paquet Python `pqcobs` (publiable sur PyPI) : analyse un projet →
     graph.py     N3 : propagation transitive                       [plus tard]
     cbom.py      sortie CycloneDX CBOM                             [phase 1]
     cli.py       interface en ligne de commande                    [phase 1]
+    summary.py   résumé markdown d'un CBOM (`pqcobs summary`)      [phase 4]
   tests/       tests pytest + corpus de crates étiquetées à la main
 pipeline/    orchestration Dagster : dump crates.io, scan du top 2 000, incrémental    [phase 2]
              (enrichissement RustSec/OSV reporté : à reprendre si un rapport en a besoin)
@@ -53,7 +55,10 @@ dashboard/   application React + TypeScript (Vite), graphiques Observable Plot  
              - console d'exploitation : en local seulement (construction locale), déclenche
                et suit le pipeline via l'API GraphQL de Dagster. Jamais publiée : Dagster
                open source n'a pas d'authentification.
-action/      GitHub Action (Docker) qui produit le CBOM d'un dépôt                    [phase 4]
+action/      GitHub Action composite qui produit le CBOM d'un dépôt                    [phase 4]
+             (installe pqcobs depuis PyPI dans un venv dédié ; CBOM en artefact, résumé
+             dans le job summary ; pas de `fail-on` en v1 ; tags `action-vX`, distincts des
+             tags `vX.Y.Z` de PyPI ; pas de Marketplace)
 reports/     rapports publiés (« État de crates.io, <mois> <année> »)                 [phase 5]
 ```
 

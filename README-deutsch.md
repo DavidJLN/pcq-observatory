@@ -161,7 +161,8 @@ Was der Detektor bereits kann:
   (`use crate::backend::signature;`, wenn `backend` `ring` re-exportiert);
 - **CBOM**: setzt die Erkennungen zu einem gültigen und reproduzierbaren CycloneDX-1.7-Dokument
   zusammen (gleicher analysierter Code, gleiches Dokument, Byte für Byte);
-- **CLI**: `pqcobs scan <Ordner>` schreibt die CBOM einer Crate;
+- **CLI**: `pqcobs scan <Ordner>` schreibt die CBOM einer Crate; `pqcobs summary <cbom.json>`
+  (Phase 4) macht daraus eine lesbare Markdown-Tabelle, eine Zeile pro Algorithmus;
 - **Messung der Präzision**: auf einem Korpus von Hand annotierter Crates, mit den in
   [`detector/tests/corpus/RESULTS.md`](detector/tests/corpus/RESULTS.md) veröffentlichten
   Zahlen.
@@ -262,10 +263,11 @@ detector/
 │   ├── detection.py        gemeinsames Modell: eine Erkennung (Algorithmus, Ebene, Konfidenz…)
 │   ├── cbom.py             vollständige Analyse einer Crate und Zusammenbau der CycloneDX-CBOM
 │   ├── fetch.py            Herunterladen und Prüfen der Quellen von crates.io
-│   └── cli.py              Befehl `pqcobs scan`
+│   ├── summary.py          Markdown-Zusammenfassung einer CBOM
+│   └── cli.py              Befehle `pqcobs scan` und `pqcobs summary`
 └── tests/
     ├── corpus/             von Hand annotierte Crates, Zufallsstichproben, RESULTS.md
-    ├── fixtures/           Demo-Crate und ihre erwartete CBOM
+    ├── fixtures/           Demo-Crate, ihre erwartete CBOM und Zusammenfassung
     ├── schemas/            offizielles CycloneDX-1.7-Schema zur Validierung der CBOMs
     └── support/            Messwerkzeuge (Annotationen, Scores, Ziehungen, RESULTS.md)
 ```
@@ -386,6 +388,7 @@ den, der ihre `Cargo.toml` enthält:
 ```sh
 pqcobs scan detector/tests/fixtures/demo-signer                 # CBOM auf der Standardausgabe
 pqcobs scan pfad/zu/meiner-crate -o meine-crate.cbom.json       # CBOM in einer Datei
+pqcobs summary meine-crate.cbom.json                            # Markdown-Zusammenfassung der CBOM
 pqcobs --help
 ```
 
