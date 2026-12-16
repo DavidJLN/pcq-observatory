@@ -14,7 +14,8 @@ dbt test --select test_type:unit            # tests unitaires seuls (sans donné
 ```
 
 Ou depuis Dagster (`dagster dev`, voir le README général) : chaque modèle y est un asset, le
-job `build_warehouse` lance `dbt build`, et le schedule `weekly_warehouse` le fait chaque
+job `build_warehouse` lance `dbt build` puis, si les tests passent, l'export du tableau de
+bord (voir `dashboard/README.md`), et le schedule `weekly_warehouse` le fait chaque
 lundi à 06 h. Le pipeline passe alors à dbt son dossier de données (`PQCOBS_DATA_DIR`) et sa
 taille de population (variable `population_size`, vérifiée sur chaque dump).
 

@@ -12,7 +12,14 @@ from pathlib import Path
 import duckdb
 import pytest
 
-from pqcobs_pipeline.dashboard_export import COPIES, CORPUS_RESULTS, export
+from pqcobs_pipeline.dashboard_export import (
+    COPIES,
+    CORPUS_RESULTS,
+    DEFAULT_OUT_DIR,
+    DEFAULT_WAREHOUSE,
+    export,
+    main,
+)
 
 
 def read(path: Path) -> list[dict]:
@@ -240,3 +247,22 @@ def test_status_counts_are_ordered_by_urgency(warehouse: Path, tmp_path: Path) -
         "no-crypto-detected",
         "not-scanned",
     ]
+
+
+# --- En ligne de commande ----------------------------------------------------------------------
+# Sans Dagster : après un `dbt build` lancé à la main, par exemple.
+
+
+def test_the_command_line_exports_a_warehouse(warehouse: Path, tmp_path: Path) -> None:
+    main(["--warehouse", str(warehouse), "--out", str(tmp_path / "out")])
+
+    assert (tmp_path / "out" / "status_counts.json").is_file()
+    assert (tmp_path / "out" / "corpus_measures.json").is_file()
+
+
+def test_the_command_line_defaults_to_the_repository_folders() -> None:
+    # La base construite par dbt (data/, ignoré par git) et le dossier publié du tableau de
+    # bord (commité).
+    root = CORPUS_RESULTS.parents[3]
+    assert DEFAULT_WAREHOUSE == root / "data" / "warehouse.duckdb"
+    assert DEFAULT_OUT_DIR == root / "dashboard" / "public" / "data"

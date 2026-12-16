@@ -8,8 +8,10 @@ build/
 .pytest_cache/
 .ruff_cache/
 
-# Données téléchargées / générées (le dump crates.io pèse plusieurs Go)
-data/
+# Données téléchargées / générées (le dump crates.io pèse plusieurs Go). Le `/` initial
+# limite la règle au data/ de la racine : sans lui, elle ignorerait aussi
+# dashboard/public/data/, les données publiées du tableau de bord, qui sont commitées.
+/data/
 *.duckdb
 *.duckdb.wal
 

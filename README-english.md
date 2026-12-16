@@ -449,7 +449,9 @@ As long as `dagster dev` is running, three automations (*Automation* tab, enable
 - **`weekly_warehouse`** (schedule): every Monday at 06:00, two hours after the refresh,
   rebuilds the warehouse (`dbt build`: models, history and tests). A crate not yet scanned
   appears there as `not-scanned`, and everything is recomputed from the files at each build:
-  rerunning it by hand (`build_warehouse` job) only takes a few seconds.
+  rerunning it by hand (`build_warehouse` job) only takes a few seconds. If the tests pass,
+  the same job then exports the dashboard data (`dashboard_data` asset, into
+  `dashboard/public/data/`), to be reviewed and then committed.
 
 Sensor safeguards (`automation.py`):
 - **no duplicates**: a crate already requested for the current detector is not requested

@@ -461,7 +461,9 @@ Tant que `dagster dev` tourne, trois automatismes (onglet *Automation*, actifs d
   rafraîchissement, reconstruit l'entrepôt (`dbt build` : modèles, historique et tests). Une
   crate pas encore scannée y figure comme `not-scanned`, et tout est recalculé depuis les
   fichiers à chaque build : le relancer à la main (job `build_warehouse`) ne coûte que
-  quelques secondes.
+  quelques secondes. Si les tests passent, le même job exporte ensuite les données du
+  tableau de bord (asset `dashboard_data`, dans `dashboard/public/data/`), à relire puis
+  commiter.
 
 Garde-fous du sensor (`automation.py`) :
 - **pas de doublon** : une crate déjà demandée pour le détecteur courant n'est pas redemandée,

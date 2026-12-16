@@ -7,6 +7,7 @@ sources dbt, elles, sont reliées aux assets du pipeline qui écrivent les fichi
 graphe Dagster va ainsi, sans trou, du dump de crates.io à l'indicateur.
 """
 
+import json
 import os
 from pathlib import Path
 
@@ -18,9 +19,11 @@ import pqcobs_pipeline.definitions as definitions
 from fakes import serve_crate, single_crate_dump
 from pqcobs_pipeline.definitions import (
     CratesIo,
+    DashboardDirectory,
     DataDirectory,
     crate_scan,
     crates_io_dump,
+    dashboard_data,
     defs,
     knowledge_base,
     population,
@@ -138,14 +141,26 @@ def test_warehouse_is_rebuilt_weekly_after_the_population() -> None:
     assert weekly_warehouse.execution_timezone == weekly_refresh.execution_timezone
     assert weekly_refresh.job_name == refresh_population_job.name
     selected = warehouse_job.selection.resolve(defs.resolve_asset_graph())
-    assert selected == set(warehouse_models.keys)
+    # Le build exporte aussi les données du tableau de bord : la semaine suivante, il n'y a
+    # plus qu'à les relire et les commiter.
+    assert selected == set(warehouse_models.keys) | {dashboard_data.key}
+
+
+def test_the_dashboard_export_follows_the_models_it_reads() -> None:
+    # Ses parents sont les tables que lisent les requêtes (dashboard_queries/) : un échec de
+    # leurs tests dbt arrête le build avant l'export, et Dagster sait de quoi dépend chaque
+    # fichier publié.
+    graph = defs.resolve_asset_graph()
+    parents = set(graph.get(dashboard_data.key).parent_keys)
+    assert parents == {AssetKey("fct_crate_status"), AssetKey("crate_statuses")}
 
 
 def build_from_a_fake_dump(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> bool:
     """De bout en bout, dans un dossier de données temporaire : faux dump d'une crate,
-    population, scan, base de connaissances, puis `dbt build` (modèles et tests). La base
-    DuckDB est écrite dans ce dossier : l'entrepôt suit la ressource `data_directory`, comme
-    le pipeline. Renvoie le succès du build.
+    population, scan, base de connaissances, puis `dbt build` (modèles et tests) et l'export
+    du tableau de bord (dans `tmp_path / "dashboard"`). La base DuckDB est écrite dans ce
+    dossier : l'entrepôt suit la ressource `data_directory`, comme le pipeline. Renvoie le
+    succès du build.
     """
     # Les artefacts de chaque exécution de dbt (journal, résultats) vont, eux aussi, dans le
     # dossier temporaire plutôt que dans warehouse/target/.
@@ -161,8 +176,9 @@ def build_from_a_fake_dump(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> b
         "data_directory": DataDirectory(path=str(tmp_path / "data")),
         "io_manager": FilesystemIOManager(base_dir=str(tmp_path / "storage")),
         "dbt": warehouse_resource,
+        "dashboard_directory": DashboardDirectory(path=str(tmp_path / "dashboard")),
     }
-    assets = [*PIPELINE, warehouse_models]
+    assets = [*PIPELINE, warehouse_models, dashboard_data]
     for selection, partition in [
         ([crates_io_dump, population, knowledge_base], None),
         ([crate_scan], "demo@1.0.0"),
@@ -178,7 +194,7 @@ def build_from_a_fake_dump(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> b
 
     built = materialize(
         assets,
-        selection=[warehouse_models],
+        selection=[warehouse_models, dashboard_data],
         instance=instance,
         resources=resources,
         raise_on_error=False,
@@ -199,6 +215,15 @@ def test_from_the_dump_to_the_indicator(tmp_path: Path, monkeypatch: pytest.Monk
     # SHA-256. Les deux niveaux restent séparés jusqu'à l'indicateur.
     assert statuses == [("N1", "weakened-symmetric"), ("N2", "safe-symmetric-only")]
 
+    # Jusqu'au tableau de bord : les mêmes statuts, comptés sur une population d'une crate,
+    # et la précision du corpus à côté.
+    exported = tmp_path / "dashboard"
+    counts = json.loads((exported / "status_counts.json").read_text(encoding="utf-8"))
+    observed = {(r["level"], r["status"]) for r in counts if r["crate_count"] == 1}
+    assert observed == {("N1", "weakened-symmetric"), ("N2", "safe-symmetric-only")}
+    assert {r["population_count"] for r in counts} == {1}
+    assert (exported / "corpus_measures.json").is_file()
+
 
 def test_the_warehouse_refuses_a_truncated_population(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -207,3 +232,6 @@ def test_the_warehouse_refuses_a_truncated_population(
     # un dump d'une seule crate fait échouer `dbt build`, au lieu de produire des parts
     # calculées sur un dénominateur faux.
     assert not build_from_a_fake_dump(tmp_path, monkeypatch)
+    # Et rien n'est exporté : un entrepôt dont les tests échouent n'atteint pas le tableau
+    # de bord.
+    assert not (tmp_path / "dashboard").exists()

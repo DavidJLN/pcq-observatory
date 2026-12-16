@@ -137,6 +137,7 @@ cp pipeline/dagster.yaml "$DAGSTER_HOME/"   # config versionnée de l'instance (
 (cd pipeline && dagster dev)   # interface Dagster locale sur http://localhost:3000
 (cd warehouse && dbt build)    # entrepôt : construit les modèles et lance tous les tests
 (cd warehouse && dbt test --select test_type:unit)   # tests unitaires seuls, comme en CI
+python -m pqcobs_pipeline.dashboard_export   # entrepôt → dashboard/public/data/ (à commiter)
 ```
 
 dbt se lance toujours depuis `warehouse/` : il y trouve `profiles.yml`, et les chemins vers

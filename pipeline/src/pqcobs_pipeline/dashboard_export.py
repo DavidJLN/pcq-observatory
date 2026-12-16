@@ -15,11 +15,18 @@ Les fichiers produits sont commités (`dashboard/public/data/`) : la CI, où `da
 construit le site avec eux, et une mise à jour des chiffres publiés se relit comme un diff.
 D'où un format choisi pour la relecture : indentation, accents tels quels, ordre stable
 (chaque requête finit par un `order by` complet).
+
+Dans Dagster, l'export est l'asset `dashboard_data`, en aval des modèles dbt (job
+`build_warehouse`). Sans Dagster, après un `dbt build` lancé à la main, depuis la racine du
+dépôt (venv activé) :
+
+    python -m pqcobs_pipeline.dashboard_export
 """
 
+import argparse
 import json
 import shutil
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import date, datetime
 from pathlib import Path
 
@@ -27,9 +34,17 @@ import duckdb
 
 QUERIES_DIR = Path(__file__).parent / "dashboard_queries"
 
-# Les mesures du corpus, écrites par detector/tests/support/measure.py. Le pipeline tourne
-# depuis le dépôt (comme pass_report) : src/pqcobs_pipeline/ → src/ → pipeline/ → racine.
-CORPUS_RESULTS = Path(__file__).resolve().parents[3] / "detector/tests/corpus/RESULTS.json"
+# Le pipeline tourne depuis le dépôt (comme pass_report) :
+# src/pqcobs_pipeline/ → src/ → pipeline/ → racine du dépôt.
+_ROOT = Path(__file__).resolve().parents[3]
+
+# La base construite par dbt (data/, ignoré par git), et le dossier publié du tableau de bord
+# (commité : Vite copie tel quel le contenu de public/ dans le site construit).
+DEFAULT_WAREHOUSE = _ROOT / "data" / "warehouse.duckdb"
+DEFAULT_OUT_DIR = _ROOT / "dashboard" / "public" / "data"
+
+# Les mesures du corpus, écrites par detector/tests/support/measure.py.
+CORPUS_RESULTS = _ROOT / "detector" / "tests" / "corpus" / "RESULTS.json"
 
 # Fichiers recopiés tels quels : nom publié → fichier source.
 COPIES: Mapping[str, Path] = {"corpus_measures.json": CORPUS_RESULTS}
@@ -81,3 +96,20 @@ def _iso_date(value: object) -> str:
     if isinstance(value, date | datetime):
         return value.isoformat()
     raise TypeError(f"type non exportable en JSON : {type(value).__name__}")
+
+
+def main(argv: Sequence[str] | None = None) -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--warehouse", type=Path, default=DEFAULT_WAREHOUSE, help="base DuckDB de l'entrepôt"
+    )
+    parser.add_argument(
+        "--out", type=Path, default=DEFAULT_OUT_DIR, help="dossier des données publiées"
+    )
+    arguments = parser.parse_args(argv)
+    for path in export(arguments.warehouse, arguments.out):
+        print(f"Écrit : {path}")
+
+
+if __name__ == "__main__":
+    main()

@@ -26,6 +26,7 @@ from pqcobs_pipeline.definitions import (
     crate_releases,
     crate_scan,
     crates_io_dump,
+    dashboard_data,
     defs,
     knowledge_base,
     population,
@@ -56,7 +57,8 @@ def test_definitions_expose_the_assets() -> None:
     # `defs` est l'objet que lit `dagster dev` (voir `[tool.dagster]` dans pyproject.toml).
     # Si un asset n'y est pas déclaré, il n'apparaît pas dans l'interface et ne s'exécute pas.
     # Les modèles de l'entrepôt s'y ajoutent, un asset par modèle dbt (voir test_warehouse).
-    expected = {a.key for a in ASSETS} | set(warehouse_models.keys)
+    # L'export du tableau de bord suit l'entrepôt (voir test_warehouse).
+    expected = {a.key for a in ASSETS} | set(warehouse_models.keys) | {dashboard_data.key}
     assert defs.resolve_asset_graph().get_all_asset_keys() == expected
 
 

@@ -4,7 +4,8 @@
 dans pyproject.toml).
 
 Le graphe : `crates_io_dump` → `population` → `crate_scan` (une partition par crate), et à
-part `knowledge_base`, l'export de la base de connaissances pour l'entrepôt.
+part `knowledge_base`, l'export de la base de connaissances pour l'entrepôt. Puis les modèles
+dbt de l'entrepôt, et `dashboard_data`, l'export des données du tableau de bord.
 
 Fichiers produits, sous le dossier de données (`data/` à la racine du dépôt) :
 - `crates-io-dump/` : l'archive du dump et ses tables allégées (écrasées à chaque dump) ;
@@ -12,6 +13,8 @@ Fichiers produits, sous le dossier de données (`data/` à la racine du dépôt)
 - `sources/<crate>-<version>/` : les sources téléchargées et vérifiées (cache) ;
 - `scans/<détecteur>/<crate>@<version>/` : les résultats, un dossier par détecteur ;
 - `knowledge/<détecteur>/algorithms.jsonl` : le catalogue des algorithmes de ce détecteur.
+
+Hors du dossier de données, `dashboard_data` écrit dans `dashboard/public/data/` (commité).
 """
 
 import json
@@ -24,6 +27,7 @@ from pathlib import Path
 
 from dagster import (
     AssetExecutionContext,
+    AssetKey,
     ConfigurableResource,
     DagsterRunStatus,
     DefaultScheduleStatus,
@@ -67,6 +71,7 @@ from pqcobs_pipeline.crates_io import (
     read_population,
     write_population,
 )
+from pqcobs_pipeline.dashboard_export import DEFAULT_OUT_DIR, export
 from pqcobs_pipeline.knowledge_export import write_algorithms
 from pqcobs_pipeline.scan import (
     detector_fingerprint,
@@ -110,6 +115,16 @@ class CratesIo(ConfigurableResource):
 
 class DataDirectory(ConfigurableResource):
     """Le dossier où le pipeline range ce qu'il télécharge et produit."""
+
+    path: str
+
+    @property
+    def root(self) -> Path:
+        return Path(self.path)
+
+
+class DashboardDirectory(ConfigurableResource):
+    """Le dossier des données publiées du tableau de bord (commité, hors de `data/`)."""
 
     path: str
 
@@ -329,6 +344,29 @@ def warehouse_models(
     yield from invocation.stream()
 
 
+# --- Tableau de bord --------------------------------------------------------------------------
+
+
+# `deps` déclare les assets dont celui-ci dépend sans recevoir leur valeur : les modèles dbt
+# sont des tables de la base, que l'export relit lui-même. Ce sont les tables que lisent les
+# requêtes de dashboard_queries/ : en aval de leurs tests dbt, l'export n'a jamais lieu sur
+# un entrepôt invalide.
+@asset(deps=[AssetKey("fct_crate_status"), AssetKey("crate_statuses")])
+def dashboard_data(
+    data_directory: DataDirectory, dashboard_directory: DashboardDirectory
+) -> MaterializeResult:
+    """Les données du tableau de bord public : un JSON par requête versionnée, et les
+    mesures du corpus. À relire puis commiter (`dashboard/public/data/`).
+    """
+    written = export(data_directory.root / "warehouse.duckdb", dashboard_directory.root)
+    return MaterializeResult(
+        metadata={
+            "files": MetadataValue.md("\n".join(f"- {path.name}" for path in written)),
+            "folder": str(dashboard_directory.root),
+        }
+    )
+
+
 # --- Automatisation --------------------------------------------------------------------------
 # Un *job* est un ensemble d'assets à produire ensemble ; un *schedule* le lance à heure fixe ;
 # un *sensor* est une fonction que le démon de `dagster dev` appelle à intervalle régulier et
@@ -355,8 +393,9 @@ weekly_refresh = ScheduleDefinition(
     default_status=DefaultScheduleStatus.RUNNING,
 )
 
-# L'entrepôt, reconstruit en entier depuis les fichiers : modèles et tests dbt.
-warehouse_job = define_asset_job("build_warehouse", selection=[warehouse_models])
+# L'entrepôt, reconstruit en entier depuis les fichiers (modèles et tests dbt), puis l'export
+# du tableau de bord, qui n'a lieu que si les tests de ses tables passent.
+warehouse_job = define_asset_job("build_warehouse", selection=[warehouse_models, dashboard_data])
 
 # Le lundi à 06 h, deux heures après le rafraîchissement : les scans des nouvelles versions
 # (quelques dizaines par semaine) ont eu le temps de passer. Rien ne se perd à construire
@@ -427,7 +466,14 @@ def scan_sensor(
 
 
 defs = Definitions(
-    assets=[crates_io_dump, population, crate_scan, knowledge_base, warehouse_models],
+    assets=[
+        crates_io_dump,
+        population,
+        crate_scan,
+        knowledge_base,
+        warehouse_models,
+        dashboard_data,
+    ],
     jobs=[refresh_population_job, crate_scan_job, warehouse_job],
     schedules=[weekly_refresh, weekly_warehouse],
     sensors=[scan_sensor],
@@ -435,5 +481,6 @@ defs = Definitions(
         "crates_io": CratesIo(),
         "data_directory": DataDirectory(path=str(DEFAULT_DATA_DIR)),
         "dbt": warehouse_resource,
+        "dashboard_directory": DashboardDirectory(path=str(DEFAULT_OUT_DIR)),
     },
 )

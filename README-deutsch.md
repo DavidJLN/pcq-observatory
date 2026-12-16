@@ -468,7 +468,9 @@ Solange `dagster dev` läuft, drei Automatismen (Reiter *Automation*, standardm�
   Aktualisierung; baut das Warehouse neu (`dbt build`: Modelle, Historie und Tests). Eine noch
   nicht gescannte Crate erscheint dort als `not-scanned`, und bei jedem Build wird alles aus den
   Dateien neu berechnet: Ein manueller Neustart (Job `build_warehouse`) kostet nur wenige
-  Sekunden.
+  Sekunden. Sind die Tests bestanden, exportiert derselbe Job anschließend die Daten des
+  Dashboards (Asset `dashboard_data`, nach `dashboard/public/data/`), die geprüft und dann
+  committet werden.
 
 Schutzmechanismen des Sensors (`automation.py`):
 - **keine Duplikate**: Eine für den aktuellen Detektor bereits angeforderte Crate wird nicht
