@@ -26,6 +26,7 @@ from evaluation import (
     render_markdown,
     score,
     score_corpus,
+    score_record,
     wilson_interval,
 )
 
@@ -244,3 +245,47 @@ def test_table_uses_the_per_crate_interval() -> None:
     low, high = confidence_interval(clusters)
     assert total.endswith(f"| {tp / detected:.2f} ({low:.2f}–{high:.2f}) | 1.00 (0.72–1.00) |")
     assert (low, high) != pytest.approx(wilson_interval(tp, detected))
+
+
+# --- Version machine des scores (tableau de bord) ---------------------------------------------
+# Le tableau de bord affiche la précision à côté des statuts : il lit les mêmes chiffres que
+# RESULTS.md, en JSON. Les ratios sont arrondis à 4 décimales : le fichier est commité, et des
+# chiffres au-delà ne diraient rien de plus qu'un intervalle large de plusieurs centièmes.
+
+
+def test_score_record_has_counts_ratios_and_intervals() -> None:
+    clusters = [(3, 4), (1, 1)]
+    s = Score(
+        crates=2,
+        clean_crates=1,
+        true_positives=4,
+        false_positives=1,
+        false_negatives=2,
+        per_crate=((3, 1, 2), (1, 0, 0)),
+    )
+
+    record = score_record(s)
+
+    low, high = confidence_interval(clusters)
+    assert record == {
+        "crates": 2,
+        "clean_crates": 1,
+        "true_positives": 4,
+        "false_positives": 1,
+        "false_negatives": 2,
+        "precision": 0.8,
+        "precision_interval": [round(low, 4), round(high, 4)],
+        "recall": round(4 / 6, 4),
+        "recall_interval": [round(x, 4) for x in confidence_interval([(3, 5), (1, 1)])],
+    }
+
+
+def test_score_record_keeps_undefined_ratios_null() -> None:
+    # 0 / 0 n'est pas 0 : un ratio indéfini reste nul (null en JSON), comme le « — » du
+    # tableau, et le tableau de bord ne peut pas l'afficher comme une précision nulle.
+    record = score_record(Score(crates=3, clean_crates=3))
+
+    assert record["precision"] is None
+    assert record["precision_interval"] is None
+    assert record["recall"] is None
+    assert record["recall_interval"] is None

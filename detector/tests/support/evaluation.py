@@ -8,6 +8,7 @@ import math
 import random
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
+from typing import Any
 
 from corpus_labels import Category, Label
 
@@ -182,6 +183,35 @@ def render_markdown(scores: dict[str, Score]) -> str:
             f"| {s.false_negatives} | {precision} | {recall} |"
         )
     return "\n".join(lines) + "\n"
+
+
+def score_record(s: Score) -> dict[str, Any]:
+    """Le score en version machine (RESULTS.json, lu par le tableau de bord).
+
+    Mêmes chiffres que le tableau Markdown, ratios et bornes arrondis à 4 décimales : le
+    fichier est commité, et au-delà les décimales changeraient au moindre détail sans rien
+    dire de plus qu'un intervalle large de plusieurs centièmes. Un ratio indéfini (0 / 0)
+    reste `None` (`null` en JSON), jamais 0.
+    """
+    return {
+        "crates": s.crates,
+        "clean_crates": s.clean_crates,
+        "true_positives": s.true_positives,
+        "false_positives": s.false_positives,
+        "false_negatives": s.false_negatives,
+        "precision": _round(s.precision),
+        "precision_interval": _round_interval(s.precision_interval()),
+        "recall": _round(s.recall),
+        "recall_interval": _round_interval(s.recall_interval()),
+    }
+
+
+def _round(value: float | None) -> float | None:
+    return None if value is None else round(value, 4)
+
+
+def _round_interval(interval: tuple[float, float] | None) -> list[float] | None:
+    return None if interval is None else [round(bound, 4) for bound in interval]
 
 
 def _ratio(numerator: int, denominator: int) -> float | None:

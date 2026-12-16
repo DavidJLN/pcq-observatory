@@ -12,7 +12,7 @@ from pathlib import Path
 import duckdb
 import pytest
 
-from pqcobs_pipeline.dashboard_export import export
+from pqcobs_pipeline.dashboard_export import COPIES, CORPUS_RESULTS, export
 
 
 def read(path: Path) -> list[dict]:
@@ -41,7 +41,7 @@ def test_each_query_becomes_a_json_array_of_records(empty_warehouse: Path, tmp_p
         queries, "levels", "select * from (values (2, 'N2'), (1, 'N1')) t(n, level) order by n"
     )
 
-    written = export(empty_warehouse, tmp_path / "out", queries=queries)
+    written = export(empty_warehouse, tmp_path / "out", queries=queries, copies={})
 
     assert written == [tmp_path / "out" / "levels.json"]
     assert read(written[0]) == [{"n": 1, "level": "N1"}, {"n": 2, "level": "N2"}]
@@ -53,7 +53,7 @@ def test_dates_are_written_as_iso_strings(empty_warehouse: Path, tmp_path: Path)
     queries = tmp_path / "queries"
     write_query(queries, "dumps", "select date '2026-12-11' as dump_date")
 
-    [path] = export(empty_warehouse, tmp_path / "out", queries=queries)
+    [path] = export(empty_warehouse, tmp_path / "out", queries=queries, copies={})
 
     assert read(path) == [{"dump_date": "2026-12-11"}]
 
@@ -64,7 +64,7 @@ def test_the_files_are_readable_diffs(empty_warehouse: Path, tmp_path: Path) -> 
     queries = tmp_path / "queries"
     write_query(queries, "labels", "select 'Aucune cryptographie détectée' as label")
 
-    [path] = export(empty_warehouse, tmp_path / "out", queries=queries)
+    [path] = export(empty_warehouse, tmp_path / "out", queries=queries, copies={})
 
     text = path.read_text(encoding="utf-8")
     assert "détectée" in text
@@ -83,9 +83,51 @@ def test_an_export_left_by_a_removed_query_is_deleted(
     out.mkdir()
     (out / "removed.json").write_text("[]\n", encoding="utf-8")
 
-    export(empty_warehouse, out, queries=queries)
+    export(empty_warehouse, out, queries=queries, copies={})
 
     assert sorted(p.name for p in out.iterdir()) == ["kept.json"]
+
+
+# --- Les fichiers recopiés tels quels ----------------------------------------------------------
+# Certains chiffres ne sont pas dans l'entrepôt : la précision et le rappel mesurés sur le
+# corpus étiqueté (detector/tests/corpus/RESULTS.json). L'export les recopie à côté des
+# requêtes, pour que le tableau de bord n'ait qu'un dossier de données.
+
+
+def test_a_copied_file_is_published_and_kept(empty_warehouse: Path, tmp_path: Path) -> None:
+    source = tmp_path / "RESULTS.json"
+    source.write_text('{"first_contact": []}\n', encoding="utf-8")
+    queries = tmp_path / "queries"
+    write_query(queries, "kept", "select 1 as n")
+
+    written = export(
+        empty_warehouse,
+        tmp_path / "out",
+        queries=queries,
+        copies={"corpus_measures.json": source},
+    )
+
+    copied = tmp_path / "out" / "corpus_measures.json"
+    assert written == [tmp_path / "out" / "kept.json", copied]
+    # Recopié octet pour octet : les chiffres publiés sont ceux de la mesure.
+    assert copied.read_bytes() == source.read_bytes()
+
+
+def test_a_missing_copied_file_fails_the_export(empty_warehouse: Path, tmp_path: Path) -> None:
+    # Un tableau de bord sans précision ne doit pas être publié en silence.
+    with pytest.raises(FileNotFoundError):
+        export(
+            empty_warehouse,
+            tmp_path / "out",
+            queries=tmp_path,
+            copies={"corpus_measures.json": tmp_path / "absent.json"},
+        )
+
+
+def test_the_corpus_measures_are_published_by_default() -> None:
+    assert COPIES == {"corpus_measures.json": CORPUS_RESULTS}
+    assert CORPUS_RESULTS.name == "RESULTS.json"
+    assert CORPUS_RESULTS.is_file(), "lancer python detector/tests/support/measure.py"
 
 
 def test_the_warehouse_is_left_untouched(empty_warehouse: Path, tmp_path: Path) -> None:

@@ -6,6 +6,11 @@ des fichiers JSON. Chacun est le résultat d'une requête SQL versionnée du dos
 affiché remonte ainsi à une requête du dépôt (même exigence que pour les chiffres publiés
 dans les README, constats S4 à S6 de l'audit).
 
+Certains chiffres ne sont pas dans l'entrepôt : la précision et le rappel du détecteur,
+mesurés sur le corpus étiqueté (`detector/tests/corpus/RESULTS.json`). L'export les recopie
+tels quels à côté, pour que le tableau de bord n'ait qu'un dossier de données et ne présente
+jamais un statut sans la précision du niveau qui l'a produit.
+
 Les fichiers produits sont commités (`dashboard/public/data/`) : la CI, où `data/` est vide,
 construit le site avec eux, et une mise à jour des chiffres publiés se relit comme un diff.
 D'où un format choisi pour la relecture : indentation, accents tels quels, ordre stable
@@ -13,6 +18,8 @@ D'où un format choisi pour la relecture : indentation, accents tels quels, ordr
 """
 
 import json
+import shutil
+from collections.abc import Mapping
 from datetime import date, datetime
 from pathlib import Path
 
@@ -20,13 +27,26 @@ import duckdb
 
 QUERIES_DIR = Path(__file__).parent / "dashboard_queries"
 
+# Les mesures du corpus, écrites par detector/tests/support/measure.py. Le pipeline tourne
+# depuis le dépôt (comme pass_report) : src/pqcobs_pipeline/ → src/ → pipeline/ → racine.
+CORPUS_RESULTS = Path(__file__).resolve().parents[3] / "detector/tests/corpus/RESULTS.json"
 
-def export(warehouse: Path, out_dir: Path, queries: Path = QUERIES_DIR) -> list[Path]:
+# Fichiers recopiés tels quels : nom publié → fichier source.
+COPIES: Mapping[str, Path] = {"corpus_measures.json": CORPUS_RESULTS}
+
+
+def export(
+    warehouse: Path,
+    out_dir: Path,
+    queries: Path = QUERIES_DIR,
+    copies: Mapping[str, Path] = COPIES,
+) -> list[Path]:
     """Exécute chaque requête de `queries` sur `warehouse` et écrit son résultat dans
-    `out_dir`, en tableau d'objets JSON (une ligne de résultat, un objet). Renvoie les
-    fichiers écrits, dans l'ordre des noms.
+    `out_dir`, en tableau d'objets JSON (une ligne de résultat, un objet), puis y recopie
+    les fichiers de `copies`. Renvoie les fichiers écrits : les requêtes dans l'ordre des
+    noms, puis les copies.
 
-    Le dossier de sortie appartient à l'export : un `.json` sans requête correspondante est
+    Le dossier de sortie appartient à l'export : un `.json` qu'il n'a pas écrit est
     supprimé, sinon il resterait publié, figé à sa dernière valeur.
     """
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -40,6 +60,11 @@ def export(warehouse: Path, out_dir: Path, queries: Path = QUERIES_DIR) -> list[
             path = out_dir / f"{query.stem}.json"
             path.write_text(_to_json(records), encoding="utf-8")
             written.append(path)
+
+    for name, source in copies.items():
+        # copyfile lève FileNotFoundError si la source manque : pas de publication sans
+        # la précision.
+        written.append(Path(shutil.copyfile(source, out_dir / name)))
 
     for stale in set(out_dir.glob("*.json")) - set(written):
         stale.unlink()

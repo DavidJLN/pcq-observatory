@@ -2,19 +2,23 @@
 
 Usage, depuis la racine du dépôt (venv activé) :
 
-    python detector/tests/support/measure.py                      # régénère RESULTS.md
+    python detector/tests/support/measure.py                      # régénère RESULTS.md et .json
     python detector/tests/support/measure.py --first-contact LOT  # fige la mesure d'un lot
 
-Le test `tests/test_corpus_measure.py` vérifie que le fichier publié est à jour.
+Deux fichiers, une seule mesure : `RESULTS.md` se lit, `RESULTS.json` se lit par programme
+(le tableau de bord en tire la précision qu'il affiche). Le test
+`tests/test_corpus_measure.py` vérifie que les deux sont à jour.
 """
 
 import argparse
+import json
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-from corpus_labels import CORPUS_DIR, Label, load_corpus
-from evaluation import TOTAL, Score, render_markdown, score_corpus
+from corpus_labels import CORPUS_DIR, Category, Label, load_corpus
+from evaluation import TOTAL, Score, render_markdown, score_corpus, score_record
 from first_contact import (
     FIRST_CONTACT_FILE,
     FirstContact,
@@ -29,6 +33,7 @@ from pqcobs.manifest import detect_from_manifest
 from pqcobs.source import detect_from_source
 
 RESULTS_FILE = CORPUS_DIR / "RESULTS.md"
+RESULTS_JSON_FILE = CORPUS_DIR / "RESULTS.json"
 # Cache des sources du corpus, à la racine du dépôt (`data/` est ignoré par git) : les sources
 # ne sont pas commitées (poids, licences), elles sont téléchargées au premier passage.
 # tests/support/ → tests/ → detector/ → racine du dépôt.
@@ -136,20 +141,68 @@ def measure_first_contact(batch: str, cache_dir: Path = DEFAULT_CACHE_DIR) -> Fi
     )
 
 
-def render_results(cache_dir: Path = DEFAULT_CACHE_DIR) -> str:
-    """Contenu complet de RESULTS.md."""
+@dataclass(frozen=True)
+class Measures:
+    """Tout ce que publient RESULTS.md et RESULTS.json : les lots figés à leur première
+    rencontre, et les scores du corpus complet par catégorie (et au total) pour chaque niveau.
+    """
+
+    first_contacts: list[FirstContact]
+    n1: dict[str, Score]
+    n2: dict[str, Score]
+
+
+def measure_corpus(cache_dir: Path = DEFAULT_CACHE_DIR) -> Measures:
+    """Mesure tout le corpus, une fois, pour les deux fichiers publiés."""
     kb = load_knowledge()
+    return Measures(
+        first_contacts=load_first_contacts(FIRST_CONTACT_FILE),
+        n1=measure_n1(kb, cache_dir),
+        n2=measure_n2(kb, cache_dir),
+    )
+
+
+def render_results(measures: Measures) -> str:
+    """Contenu complet de RESULTS.md."""
     return "\n".join(
         [
             _HEADER,
             _FIRST_CONTACT_INTRO,
-            render_first_contacts(load_first_contacts(FIRST_CONTACT_FILE)),
+            render_first_contacts(measures.first_contacts),
             _N1_INTRO,
-            render_markdown(measure_n1(kb, cache_dir)),
+            render_markdown(measures.n1),
             _N2_INTRO,
-            render_markdown(measure_n2(kb, cache_dir)),
+            render_markdown(measures.n2),
         ]
     )
+
+
+def render_results_json(measures: Measures) -> str:
+    """Contenu complet de RESULTS.json : les mêmes chiffres que RESULTS.md, sans le texte.
+
+    La première rencontre vient en tête : c'est l'estimation honnête, celle que le tableau
+    de bord présente d'abord ; le corpus complet, sur lequel le détecteur a été réglé, est
+    optimiste. Format choisi pour un fichier commité : indentation, fin de ligne finale.
+    """
+    results = {
+        "first_contact": [
+            {
+                "batch": c.batch,
+                "measured_on": c.measured_on.isoformat(),
+                "detector_version": c.detector_version,
+                "crates": list(c.crates),
+                "n1": score_record(c.n1),
+                "n2": score_record(c.n2),
+            }
+            for c in measures.first_contacts
+        ],
+        "corpus": {
+            # Même ordre que les tableaux de RESULTS.md : les catégories, puis le total.
+            level: {str(key): score_record(scores[key]) for key in [*Category, TOTAL]}
+            for level, scores in [("n1", measures.n1), ("n2", measures.n2)]
+        },
+    }
+    return json.dumps(results, indent=2, ensure_ascii=False) + "\n"
 
 
 if __name__ == "__main__":
@@ -163,5 +216,7 @@ if __name__ == "__main__":
     if arguments.first_contact:
         record_first_contact(FIRST_CONTACT_FILE, measure_first_contact(arguments.first_contact))
         print(f"Lot {arguments.first_contact} figé dans {FIRST_CONTACT_FILE}")
-    RESULTS_FILE.write_text(render_results(), encoding="utf-8")
-    print(f"Écrit : {RESULTS_FILE}")
+    corpus_measures = measure_corpus()
+    RESULTS_FILE.write_text(render_results(corpus_measures), encoding="utf-8")
+    RESULTS_JSON_FILE.write_text(render_results_json(corpus_measures), encoding="utf-8")
+    print(f"Écrit : {RESULTS_FILE} et {RESULTS_JSON_FILE}")

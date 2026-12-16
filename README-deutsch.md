@@ -266,7 +266,7 @@ detector/
 │   ├── summary.py          Markdown-Zusammenfassung einer CBOM
 │   └── cli.py              Befehle `pqcobs scan` und `pqcobs summary`
 └── tests/
-    ├── corpus/             von Hand annotierte Crates, Zufallsstichproben, RESULTS.md
+    ├── corpus/             von Hand annotierte Crates, Zufallsstichproben, RESULTS.md und .json
     ├── fixtures/           Demo-Crate, ihre erwartete CBOM und Zusammenfassung
     ├── schemas/            offizielles CycloneDX-1.7-Schema zur Validierung der CBOMs
     └── support/            Messwerkzeuge (Annotationen, Scores, Ziehungen, RESULTS.md)

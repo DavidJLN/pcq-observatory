@@ -1,0 +1,71 @@
+"""Les chiffres publiés, en version machine (`corpus/RESULTS.json`).
+
+RESULTS.md se lit ; RESULTS.json se lit par programme : le tableau de bord (phase 4) en tire
+la précision et le rappel qu'il affiche à côté des statuts. Les deux fichiers viennent de la
+même mesure, et `pytest -m corpus` vérifie qu'ils sont à jour.
+
+Ces tests-ci n'ont pas besoin du réseau : ils assemblent des scores donnés.
+"""
+
+import json
+from datetime import date
+
+from corpus_labels import Category
+from evaluation import TOTAL, Score, score_record
+from first_contact import FirstContact
+from measure import Measures, render_results_json
+
+N1 = Score(crates=2, clean_crates=1, true_positives=3, false_positives=1, per_crate=((3, 1, 0),))
+N2 = Score(crates=2, clean_crates=2, true_positives=2, false_negatives=1, per_crate=((2, 0, 1),))
+
+
+def corpus_scores(total: Score) -> dict[str, Score]:
+    # Comme score_corpus : toutes les catégories, plus le total.
+    return {**{category: Score() for category in Category}, TOTAL: total}
+
+
+def measures() -> Measures:
+    contact = FirstContact(
+        batch="random-2026-12-10",
+        measured_on=date(2026, 12, 10),
+        detector_version="0.0.1",
+        crates=("a", "b"),
+        n1=N1,
+        n2=N2,
+    )
+    return Measures(first_contacts=[contact], n1=corpus_scores(N1), n2=corpus_scores(N2))
+
+
+def test_first_contact_batches_come_first_with_their_scores() -> None:
+    # La première rencontre est l'estimation honnête : le tableau de bord doit pouvoir la
+    # présenter comme le chiffre de référence, le corpus complet étant optimiste.
+    results = json.loads(render_results_json(measures()))
+
+    assert list(results) == ["first_contact", "corpus"]
+    assert results["first_contact"] == [
+        {
+            "batch": "random-2026-12-10",
+            "measured_on": "2026-12-10",
+            "detector_version": "0.0.1",
+            "crates": ["a", "b"],
+            "n1": score_record(N1),
+            "n2": score_record(N2),
+        }
+    ]
+
+
+def test_corpus_scores_are_given_by_level_and_category() -> None:
+    results = json.loads(render_results_json(measures()))
+
+    assert list(results["corpus"]) == ["n1", "n2"]
+    # Même ordre que les tableaux de RESULTS.md : les catégories, puis le total.
+    assert list(results["corpus"]["n1"]) == [*Category, TOTAL]
+    assert results["corpus"]["n1"][TOTAL] == score_record(N1)
+    assert results["corpus"]["n2"][TOTAL] == score_record(N2)
+
+
+def test_the_file_is_a_readable_diff() -> None:
+    text = render_results_json(measures())
+
+    assert text.endswith("}\n")
+    assert len(text.splitlines()) > 1
