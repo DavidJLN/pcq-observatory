@@ -1,0 +1,200 @@
+"""L'export de l'entrepôt vers le tableau de bord (phase 4).
+
+Le tableau de bord public est un site statique : il ne lit pas la base DuckDB, seulement des
+fichiers JSON produits par des requêtes SQL versionnées (`dashboard_queries/`). Ces fichiers
+sont commités : la CI, où `data/` est vide, construit le site avec eux, et chaque mise à jour
+des chiffres publiés se lit comme un diff.
+"""
+
+import json
+from pathlib import Path
+
+import duckdb
+import pytest
+
+from pqcobs_pipeline.dashboard_export import export
+
+
+def read(path: Path) -> list[dict]:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+# --- Le mécanisme : une requête, un fichier --------------------------------------------------
+
+
+@pytest.fixture
+def empty_warehouse(tmp_path: Path) -> Path:
+    path = tmp_path / "warehouse.duckdb"
+    duckdb.connect(str(path)).close()
+    return path
+
+
+def write_query(queries: Path, name: str, sql: str) -> None:
+    queries.mkdir(exist_ok=True)
+    (queries / f"{name}.sql").write_text(sql, encoding="utf-8")
+
+
+def test_each_query_becomes_a_json_array_of_records(empty_warehouse: Path, tmp_path: Path) -> None:
+    # Un tableau d'objets : la forme qu'Observable Plot attend pour ses données.
+    queries = tmp_path / "queries"
+    write_query(
+        queries, "levels", "select * from (values (2, 'N2'), (1, 'N1')) t(n, level) order by n"
+    )
+
+    written = export(empty_warehouse, tmp_path / "out", queries=queries)
+
+    assert written == [tmp_path / "out" / "levels.json"]
+    assert read(written[0]) == [{"n": 1, "level": "N1"}, {"n": 2, "level": "N2"}]
+
+
+def test_dates_are_written_as_iso_strings(empty_warehouse: Path, tmp_path: Path) -> None:
+    # JSON n'a pas de type date : la forme ISO 8601 (AAAA-MM-JJ) se trie comme du texte et se
+    # relit sans ambiguïté côté navigateur.
+    queries = tmp_path / "queries"
+    write_query(queries, "dumps", "select date '2026-12-11' as dump_date")
+
+    [path] = export(empty_warehouse, tmp_path / "out", queries=queries)
+
+    assert read(path) == [{"dump_date": "2026-12-11"}]
+
+
+def test_the_files_are_readable_diffs(empty_warehouse: Path, tmp_path: Path) -> None:
+    # Commités, les fichiers doivent donner des diffs lisibles : une valeur par ligne,
+    # accents tels quels (pas de é), fin de ligne finale.
+    queries = tmp_path / "queries"
+    write_query(queries, "labels", "select 'Aucune cryptographie détectée' as label")
+
+    [path] = export(empty_warehouse, tmp_path / "out", queries=queries)
+
+    text = path.read_text(encoding="utf-8")
+    assert "détectée" in text
+    assert text.endswith("]\n")
+    assert len(text.splitlines()) > 1
+
+
+def test_an_export_left_by_a_removed_query_is_deleted(
+    empty_warehouse: Path, tmp_path: Path
+) -> None:
+    # Le dossier de sortie appartient à l'export : un fichier dont la requête a disparu
+    # serait sinon publié indéfiniment, figé à sa dernière valeur.
+    queries = tmp_path / "queries"
+    write_query(queries, "kept", "select 1 as n")
+    out = tmp_path / "out"
+    out.mkdir()
+    (out / "removed.json").write_text("[]\n", encoding="utf-8")
+
+    export(empty_warehouse, out, queries=queries)
+
+    assert sorted(p.name for p in out.iterdir()) == ["kept.json"]
+
+
+def test_the_warehouse_is_left_untouched(empty_warehouse: Path, tmp_path: Path) -> None:
+    # L'export ouvre la base en lecture seule : une requête qui écrirait échoue au lieu de
+    # modifier l'entrepôt que dbt a construit et testé.
+    queries = tmp_path / "queries"
+    write_query(queries, "evil", "create table t as select 1 as n")
+
+    with pytest.raises(duckdb.Error):
+        export(empty_warehouse, tmp_path / "out", queries=queries)
+
+
+# --- Les requêtes du tableau de bord ----------------------------------------------------------
+# Elles tournent ici sur une petite base qui reprend les colonnes utiles des modèles dbt
+# (fct_crate_status, seed crate_statuses).
+
+DETECTOR = "0.0.1-abc"
+
+
+@pytest.fixture
+def warehouse(tmp_path: Path) -> Path:
+    path = tmp_path / "warehouse.duckdb"
+    with duckdb.connect(str(path)) as db:
+        db.sql(
+            """
+            create table crate_statuses as
+            select * from (values
+                ('classically-broken', 1, 'Algorithme déjà cassé détecté'),
+                ('vulnerable-without-pq', 2, 'Vulnérable sans PQ'),
+                ('no-crypto-detected', 7, 'Aucune cryptographie détectée'),
+                ('not-scanned', null, 'Pas de scan')
+            ) t(status, urgency_rank, label)
+            """
+        )
+        db.sql(
+            """
+            create table fct_crate_status (
+                dump_date date, detector_version varchar, crate_name varchar,
+                crate_version varchar, level varchar, status varchar
+            )
+            """
+        )
+        rows = [
+            # N1 : deux crates vulnérables, une sans crypto ; N2 : une cassée, deux sans.
+            ("a", "N1", "vulnerable-without-pq"),
+            ("b", "N1", "vulnerable-without-pq"),
+            ("c", "N1", "no-crypto-detected"),
+            ("a", "N2", "classically-broken"),
+            ("b", "N2", "no-crypto-detected"),
+            ("c", "N2", "no-crypto-detected"),
+        ]
+        db.executemany(
+            "insert into fct_crate_status values (date '2026-12-11', ?, ?, '1.0.0', ?, ?)",
+            [(DETECTOR, crate, level, status) for crate, level, status in rows],
+        )
+    return path
+
+
+def test_status_counts_cover_every_status_of_each_level(warehouse: Path, tmp_path: Path) -> None:
+    # Un statut absent d'un niveau y figure avec 0 crate : les graphiques gardent les mêmes
+    # catégories d'un niveau et d'un dump à l'autre, et un « 0 » se lit, un trou non.
+    export(warehouse, tmp_path / "out")
+    counts = read(tmp_path / "out" / "status_counts.json")
+
+    n1 = {r["status"]: r for r in counts if r["level"] == "N1"}
+    assert set(n1) == {
+        "classically-broken",
+        "vulnerable-without-pq",
+        "no-crypto-detected",
+        "not-scanned",
+    }
+    assert n1["vulnerable-without-pq"] == {
+        "dump_date": "2026-12-11",
+        "detector_version": DETECTOR,
+        "level": "N1",
+        "status": "vulnerable-without-pq",
+        "urgency_rank": 2,
+        "label": "Vulnérable sans PQ",
+        "crate_count": 2,
+        "population_count": 3,
+    }
+    assert n1["classically-broken"]["crate_count"] == 0
+    assert n1["classically-broken"]["population_count"] == 3
+
+
+def test_status_counts_keep_levels_apart(warehouse: Path, tmp_path: Path) -> None:
+    # N1 et N2 ne sont jamais additionnés (cadrage de l'entrepôt).
+    export(warehouse, tmp_path / "out")
+    counts = read(tmp_path / "out" / "status_counts.json")
+
+    by_level = {(r["level"], r["status"]): r["crate_count"] for r in counts if r["crate_count"] > 0}
+    assert by_level == {
+        ("N1", "vulnerable-without-pq"): 2,
+        ("N1", "no-crypto-detected"): 1,
+        ("N2", "classically-broken"): 1,
+        ("N2", "no-crypto-detected"): 2,
+    }
+
+
+def test_status_counts_are_ordered_by_urgency(warehouse: Path, tmp_path: Path) -> None:
+    # Ordre stable (dump, détecteur, niveau, urgence, « not-scanned » en dernier) : deux
+    # exports des mêmes données donnent le même fichier, octet pour octet.
+    export(warehouse, tmp_path / "out")
+    counts = read(tmp_path / "out" / "status_counts.json")
+
+    n1 = [r["status"] for r in counts if r["level"] == "N1"]
+    assert n1 == [
+        "classically-broken",
+        "vulnerable-without-pq",
+        "no-crypto-detected",
+        "not-scanned",
+    ]
