@@ -1,0 +1,195 @@
+/* Styles du tableau de bord. Les couleurs sont des variables, redéfinies pour le thème
+   sombre du système (prefers-color-scheme) : les graphiques les lisent aussi.
+   Couleur des barres : premier emplacement de la palette de référence de la méthode de
+   visualisation suivie (validée en clair et en sombre, contrastes compris). */
+
+:root {
+  color-scheme: light;
+  --surface-0: #f6f6f4;
+  --surface-1: #ffffff;
+  --border: #e2e2de;
+  --text-primary: #191919;
+  --text-secondary: #666666;
+  --series-1: #257de0;
+  --accent: #1d63b3;
+  /* Fond des infobulles d'Observable Plot. */
+  --plot-background: var(--surface-1);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+  color: var(--text-primary);
+  background: var(--surface-0);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --surface-0: #111111;
+    --surface-1: #191919;
+    --border: #333333;
+    --text-primary: #efefef;
+    --text-secondary: #9c9c9c;
+    --series-1: #338ced;
+    --accent: #6aaaf2;
+  }
+}
+
+body {
+  margin: 0;
+}
+
+#root {
+  max-width: 1160px;
+  margin: 0 auto;
+  padding: 24px 20px 48px;
+}
+
+h1 {
+  font-size: 1.6rem;
+  margin: 0 0 4px;
+}
+
+h2 {
+  font-size: 1.25rem;
+  margin: 40px 0 8px;
+}
+
+h3 {
+  font-size: 1.05rem;
+  margin: 0 0 4px;
+}
+
+a {
+  color: var(--accent);
+}
+
+.muted {
+  color: var(--text-secondary);
+}
+
+.small {
+  font-size: 0.85rem;
+}
+
+/* En-tête : titre à gauche, sélecteur de langue à droite (en dessous sur petit écran). */
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.page-header p {
+  margin: 0;
+}
+
+.language-switcher {
+  display: flex;
+  gap: 6px;
+}
+
+.language-switcher button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 0.9rem;
+  color: var(--text-primary);
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.language-switcher button[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+  font-weight: 600;
+}
+
+.language-switcher svg {
+  border-radius: 2px;
+  /* Un liseré, pour que les bandes blanches ne se fondent pas dans un fond clair. */
+  outline: 1px solid var(--border);
+}
+
+/* Les deux niveaux côte à côte, l'un sous l'autre quand la place manque. */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 500px), 1fr));
+  gap: 20px;
+  margin-top: 16px;
+}
+
+.card {
+  background: var(--surface-1);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 18px 20px;
+  min-width: 0;
+}
+
+.card p {
+  margin: 0 0 8px;
+}
+
+.precision {
+  margin: 12px 0;
+  padding: 10px 12px;
+  background: var(--surface-0);
+  border-radius: 8px;
+}
+
+.precision p:last-child {
+  margin-bottom: 0;
+}
+
+.chart-scope {
+  margin-top: 16px;
+}
+
+.chart {
+  margin: 8px 0;
+}
+
+/* Observable Plot remplit les barres de `currentColor` par un attribut SVG ; une règle CSS
+   l'emporte sur un attribut, et peut lire une variable (un attribut ne le peut pas). */
+.status-chart g[aria-label="bar"] {
+  fill: var(--series-1);
+}
+
+details summary {
+  cursor: pointer;
+  color: var(--accent);
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 8px;
+  font-size: 0.9rem;
+}
+
+th,
+td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+footer {
+  margin-top: 48px;
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+}
