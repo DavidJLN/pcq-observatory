@@ -8,9 +8,10 @@
 (phase 2) et l'entrepôt de données (phase 3) sont terminés : les 2 000 crates les plus
 téléchargées sont scannées, puis seules leurs nouvelles versions le sont à chaque
 rafraîchissement hebdomadaire, et l'entrepôt historise leur statut post-quantique, dump après
-dump. Phase 4 en cours : le détecteur est publié sur PyPI et la GitHub Action est disponible ;
-la première page du tableau de bord, en français, anglais et allemand, est en ligne :
-[davidjln.github.io/pcq-observatory](https://davidjln.github.io/pcq-observatory/).**
+dump. Phase 4 terminée : le détecteur est publié sur PyPI, la GitHub Action est disponible,
+et le tableau de bord, en français, anglais et allemand, est en ligne :
+[davidjln.github.io/pcq-observatory](https://davidjln.github.io/pcq-observatory/). Prochaine
+étape : un premier rapport « État de crates.io ».**
 
 La migration vers la cryptographie post-quantique commence par un **inventaire** : savoir quels
 algorithmes sont utilisés, où, et lesquels seront cassés par un ordinateur quantique (RSA, ECDSA,
@@ -137,7 +138,7 @@ main.
 | 1 | Détecteur N1 + N2 + sortie CBOM + CLI | terminé |
 | 2 | Pipeline : scan de ~2 000 crates de crates.io | terminé |
 | 3 | Entrepôt de données et historique | terminé |
-| 4 | Tableau de bord, GitHub Action, publication PyPI | **en cours** (PyPI : 0.2.0 ; GitHub Action disponible) |
+| 4 | Tableau de bord, GitHub Action, publication PyPI | terminé |
 | 5 | Premier rapport « État de crates.io » | à faire |
 
 Ce que le détecteur sait déjà faire :
@@ -234,7 +235,7 @@ crates.io ──► pipeline/ ──appelle──► detector/ ──► data/ �
 | `detector/` | Paquet Python `pqcobs` : analyse une crate et produit son CBOM | 1 | terminé |
 | `pipeline/` | Paquet Python `pqcobs_pipeline` : scan incrémental de crates.io, orchestré par Dagster | 2 | terminé |
 | `warehouse/` | Modélisation des résultats (dbt + DuckDB), historique | 3 | terminé |
-| `dashboard/` | Tableau de bord public (site statique, trilingue) | 4 | en cours |
+| `dashboard/` | Tableau de bord public (site statique, trilingue) et console locale | 4 | terminé |
 | `action/` | GitHub Action : le CBOM d'une crate à chaque exécution d'un workflow | 4 | terminé |
 | `reports/` | Rapports publiés (« État de crates.io ») | 5 | à venir |
 | `data/` | Données téléchargées et produites, **ignorées par git** | — | — |
@@ -328,6 +329,26 @@ tests unitaires de chaque règle métier (éprouvés en faussant volontairement 
 L'entrepôt est branché à Dagster : chaque modèle y est un asset, en aval du dump et des
 scans, chaque test un contrôle, et il est reconstruit chaque lundi. Détails, choix et
 premiers constats : [`warehouse/README.md`](warehouse/README.md).
+
+### `dashboard/` — le tableau de bord (React + TypeScript)
+
+Une application React + TypeScript (Vite, graphiques Observable Plot), en deux parties :
+
+- **le tableau de bord public**, en ligne sur
+  [davidjln.github.io/pcq-observatory](https://davidjln.github.io/pcq-observatory/), en
+  français, anglais et allemand : l'état du dernier passage (N1 et N2 côte à côte, chacun
+  avec sa précision mesurée, puis les mesures de première rencontre) et les algorithmes
+  détectés, par classe, avec ceux de la base qui ne le sont jamais. C'est un site statique :
+  il lit des fichiers JSON exportés de l'entrepôt par des requêtes SQL versionnées, et il est
+  republié à chaque push qui touche `dashboard/` ;
+- **la console d'exploitation**, en local seulement : l'état du pipeline et le lancement des
+  jobs manuels, par l'API GraphQL de Dagster. Elle n'est jamais publiée (Dagster n'a pas
+  d'authentification), ce que la construction du site vérifie.
+
+Limites connues, choisies pour clore la phase 4 : pas encore de page « Évolution » (trop peu
+de dumps pour une courbe parlante ; prévue avec le rapport), ni de fiche par crate, ni de
+page « Méthode » ; les chiffres publiés ne changent qu'après le commit de l'export. Détails :
+[`dashboard/README.md`](dashboard/README.md).
 
 ### `data/` — les données (hors git)
 
@@ -476,6 +497,65 @@ Garde-fous du sensor (`automation.py`) :
 
 Le premier lancement n'attend pas le lundi : matérialiser `population` dans l'interface
 (*Materialize*), et le sensor prend le relais.
+
+## Utiliser le tableau de bord
+
+### Consulter le site
+
+Le tableau de bord public est en ligne, sans compte ni installation :
+**[davidjln.github.io/pcq-observatory](https://davidjln.github.io/pcq-observatory/)**.
+
+- **Langue** : français, anglais ou allemand, avec les drapeaux en haut à droite. Au premier
+  passage, le site prend la langue du navigateur (l'anglais si ce n'est aucune des trois) ;
+  un choix fait avec les drapeaux est retenu pour les visites suivantes.
+- **Pages**, par les onglets sous le titre :
+  - **État du dernier passage** : le nombre de crates par statut post-quantique, N1 et N2
+    côte à côte, puis les mesures de première rencontre (l'estimation honnête de la
+    précision du détecteur) ;
+  - **Algorithmes** ([lien direct](https://davidjln.github.io/pcq-observatory/#algorithms)) :
+    dans combien de crates chaque algorithme est détecté, par classe, pour le niveau choisi
+    (N1 ou N2), avec la liste des algorithmes de la base jamais détectés.
+- **Lire les chiffres** : le survol d'une barre donne son nombre et sa part ; « Voir les
+  chiffres » ouvre le tableau complet. Chaque niveau est affiché avec sa précision mesurée :
+  N1 surestime par construction, N2 est la méthode de référence. Les deux ne s'additionnent
+  pas, et aucun statut n'est un verdict « prêt » ou « pas prêt ».
+
+### La console d'exploitation (en local)
+
+Une seconde page, qui n'existe que sur le poste où tourne le pipeline : elle montre l'état
+du pipeline (dernier dump, crates restant à scanner, dernières exécutions) et lance les jobs
+`refresh_population` et `build_warehouse`, après confirmation. Elle n'est jamais publiée :
+Dagster n'a pas d'authentification.
+
+```sh
+cd pipeline && dagster dev          # d'abord Dagster (voir « Lancer le pipeline »)
+cd dashboard && npm ci              # dans un autre terminal ; une seule fois (Node.js ≥ 26)
+npm run console                     # ouvre http://localhost:5173/console.html
+```
+
+### Mettre à jour les chiffres publiés
+
+Le site ne lit pas l'entrepôt : il lit les fichiers JSON de `dashboard/public/data/`,
+commités. Pour publier un nouveau passage :
+
+1. lancer `build_warehouse` (depuis la console, depuis Dagster, ou chaque lundi à 06 h par
+   le schedule) : il reconstruit l'entrepôt, puis réécrit ces fichiers si les tests passent.
+   Sans Dagster, après un `dbt build` : `python -m pqcobs_pipeline.dashboard_export` ;
+2. relire le diff de `dashboard/public/data/`, puis commiter et pousser sur `main` ;
+3. le workflow « Tableau de bord » (onglet *Actions*) vérifie, construit et republie le site
+   en quelques minutes.
+
+### Lancer le site en local (développement)
+
+```sh
+cd dashboard
+npm ci              # une seule fois
+npm run dev         # http://localhost:5173, rechargé à chaque modification
+npm test            # tests
+```
+
+Détails (pages, traductions, données, publication) :
+[`dashboard/README.md`](dashboard/README.md).
 
 ## Lexique
 

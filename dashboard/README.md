@@ -120,6 +120,26 @@ des langues de son navigateur que le site sait afficher, sinon l'anglais.
 - **Les nombres et les dates** sont formatés selon la langue par Intl, l'API de formatage
   du navigateur (« 2 000 », « 2,000 », « 2.000 »).
 
+## Limites connues
+
+Choisies en connaissance de cause pour clore la phase 4 (périmètre minimal) :
+
+- **Pas de page « Évolution »** : l'historique existe dans l'entrepôt
+  (`fct_status_transitions`), mais avec quelques dumps à peine une courbe ne dirait rien.
+  Prévue avec le premier rapport (phase 5).
+- **Ni fiche par crate, ni page « Méthode »** : la méthode est décrite dans les README et
+  dans `detector/tests/corpus/RESULTS.md`, vers lesquels le pied de page renvoie.
+- **Publication par commit** : l'export écrit `public/data/`, qu'il faut relire puis
+  commiter ; le site ne montre un nouveau passage qu'après ce commit et son push.
+- **`algorithm_counts.json` grossit** à chaque dump et à chaque détecteur (tous les
+  algorithmes de la base, pour chaque combinaison : environ 270 ko pour 3 dumps et 2
+  détecteurs). Si besoin, n'exporter que le dernier passage, le seul que la page lit.
+- **Poids du site** : environ 510 ko de JavaScript (165 ko compressés), presque tout pour
+  Observable Plot et d3.
+- **Console** : elle lance les deux jobs manuels et montre l'état ; pour le reste (arrêter
+  une exécution, relancer un scan précis, activer ou couper un schedule), l'interface de
+  Dagster.
+
 ## Données publiées (`public/data/`)
 
 Le site ne lit jamais la base DuckDB : il lit des fichiers JSON, commités dans

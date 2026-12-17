@@ -11,10 +11,11 @@ Französisch verfasst.*
 **Status: im Aufbau. Der Detektor (Phase 1), die Scan-Pipeline für crates.io (Phase 2) und das
 Data Warehouse (Phase 3) sind fertig: Die 2.000 meistheruntergeladenen Crates werden gescannt,
 danach bei jeder wöchentlichen Aktualisierung nur noch ihre neuen Versionen, und das Warehouse
-speichert die Historie ihres Post-Quanten-Status, Dump für Dump. Phase 4 läuft: Der Detektor ist
-auf PyPI veröffentlicht und die GitHub Action ist verfügbar; die erste Seite des
-Dashboards auf Französisch, Englisch und Deutsch ist online:
-[davidjln.github.io/pcq-observatory](https://davidjln.github.io/pcq-observatory/).**
+speichert die Historie ihres Post-Quanten-Status, Dump für Dump. Phase 4 ist abgeschlossen: Der
+Detektor ist auf PyPI veröffentlicht, die GitHub Action ist verfügbar, und das Dashboard auf
+Französisch, Englisch und Deutsch ist online:
+[davidjln.github.io/pcq-observatory](https://davidjln.github.io/pcq-observatory/). Nächster
+Schritt: ein erster Bericht „Zustand von crates.io“.**
 
 Die Migration zur Post-Quanten-Kryptographie beginnt mit einer **Bestandsaufnahme**: Welche
 Algorithmen werden wo verwendet, und welche davon wird ein Quantencomputer brechen (RSA, ECDSA,
@@ -143,7 +144,7 @@ veröffentlicht.
 | 1 | Detektor N1 + N2 + CBOM-Ausgabe + CLI | fertig |
 | 2 | Pipeline: Scan von ~2.000 Crates von crates.io | fertig |
 | 3 | Data Warehouse und Historie | fertig |
-| 4 | Dashboard, GitHub Action, Veröffentlichung auf PyPI | **in Arbeit** (PyPI: 0.2.0; GitHub Action verfügbar) |
+| 4 | Dashboard, GitHub Action, Veröffentlichung auf PyPI | fertig |
 | 5 | Erster Bericht „Zustand von crates.io“ | offen |
 
 Was der Detektor bereits kann:
@@ -239,7 +240,7 @@ crates.io ──► pipeline/ ──ruft auf──► detector/ ──► data/ 
 | `detector/` | Python-Paket `pqcobs`: analysiert eine Crate und erzeugt ihre CBOM | 1 | fertig |
 | `pipeline/` | Python-Paket `pqcobs_pipeline`: inkrementeller Scan von crates.io, orchestriert mit Dagster | 2 | fertig |
 | `warehouse/` | Modellierung der Ergebnisse (dbt + DuckDB), Historie | 3 | fertig |
-| `dashboard/` | Öffentliches Dashboard (statische Website, dreisprachig) | 4 | in Arbeit |
+| `dashboard/` | Öffentliches Dashboard (statische Website, dreisprachig) und lokale Konsole | 4 | fertig |
 | `action/` | GitHub Action: die CBOM einer Crate bei jedem Workflow-Lauf | 4 | fertig |
 | `reports/` | Veröffentlichte Berichte („Zustand von crates.io“) | 5 | geplant |
 | `data/` | Heruntergeladene und erzeugte Daten, **von git ignoriert** | — | — |
@@ -333,6 +334,28 @@ Unit-Tests jeder Geschäftsregel (erprobt, indem die Modelle absichtlich verfäl
 Warehouse ist an Dagster angebunden: Jedes Modell ist dort ein Asset, dem Dump und den Scans
 nachgelagert, jeder Test eine Prüfung, und es wird jeden Montag neu gebaut. Details,
 Entscheidungen und erste Befunde: [`warehouse/README.md`](warehouse/README.md) (auf
+Französisch).
+
+### `dashboard/` — das Dashboard (React + TypeScript)
+
+Eine React-+-TypeScript-Anwendung (Vite, Diagramme mit Observable Plot), in zwei Teilen:
+
+- **das öffentliche Dashboard**, online unter
+  [davidjln.github.io/pcq-observatory](https://davidjln.github.io/pcq-observatory/), auf
+  Französisch, Englisch und Deutsch: der Stand des letzten Durchlaufs (N1 und N2
+  nebeneinander, jeweils mit ihrer gemessenen Präzision, danach die Messungen des
+  Erstkontakts) und die erkannten Algorithmen, nach Klasse, samt denen der Wissensbasis, die
+  nie erkannt werden. Es ist eine statische Website: Sie liest JSON-Dateien, die durch
+  versionierte SQL-Abfragen aus dem Warehouse exportiert werden, und wird bei jedem Push, der
+  `dashboard/` berührt, neu veröffentlicht;
+- **die Betriebskonsole**, nur lokal: der Zustand der Pipeline und das Starten der manuellen
+  Jobs über die GraphQL-API von Dagster. Sie wird nie veröffentlicht (Dagster hat keine
+  Authentifizierung), was der Build der Website prüft.
+
+Bekannte Einschränkungen, bewusst gewählt, um Phase 4 abzuschließen: noch keine Seite
+„Entwicklung“ (zu wenige Dumps für eine aussagekräftige Kurve; mit dem Bericht geplant),
+keine Seite pro Crate, keine Seite „Methode“; die veröffentlichten Zahlen ändern sich erst,
+wenn der Export committet ist. Details: [`dashboard/README.md`](dashboard/README.md) (auf
 Französisch).
 
 ### `data/` — die Daten (außerhalb von git)
@@ -485,6 +508,67 @@ Schutzmechanismen des Sensors (`automation.py`):
 
 Der erste Start muss nicht auf Montag warten: `population` in der Oberfläche materialisieren
 (*Materialize*), und der Sensor übernimmt.
+
+## Das Dashboard nutzen
+
+### Die Website ansehen
+
+Das öffentliche Dashboard ist online, ohne Konto und ohne Installation:
+**[davidjln.github.io/pcq-observatory](https://davidjln.github.io/pcq-observatory/)**.
+
+- **Sprache**: Französisch, Englisch oder Deutsch, über die Flaggen oben rechts. Beim ersten
+  Besuch übernimmt die Website die Sprache des Browsers (Englisch, wenn es keine der drei
+  ist); eine mit den Flaggen getroffene Wahl wird für spätere Besuche gespeichert.
+- **Seiten**, über die Reiter unter dem Titel:
+  - **Stand des letzten Durchlaufs**: die Anzahl der Crates pro Post-Quanten-Status, N1 und
+    N2 nebeneinander, danach die Messungen des Erstkontakts (die ehrliche Schätzung der
+    Präzision des Detektors);
+  - **Algorithmen** ([direkter Link](https://davidjln.github.io/pcq-observatory/#algorithms)):
+    in wie vielen Crates jeder Algorithmus erkannt wird, nach Klasse, für die gewählte Ebene
+    (N1 oder N2), mit der Liste der Algorithmen der Wissensbasis, die nie erkannt werden.
+- **Die Zahlen lesen**: Beim Überfahren eines Balkens erscheinen seine Anzahl und sein
+  Anteil; „Zahlen anzeigen“ öffnet die vollständige Tabelle. Jede Ebene wird mit ihrer
+  gemessenen Präzision angezeigt: N1 überschätzt konstruktionsbedingt, N2 ist die
+  Referenzmethode. Die beiden werden nicht addiert, und kein Status ist ein Urteil „bereit“
+  oder „nicht bereit“.
+
+### Die Betriebskonsole (lokal)
+
+Eine zweite Seite, die nur auf dem Rechner existiert, auf dem die Pipeline läuft: Sie zeigt
+den Zustand der Pipeline (letzter Dump, noch zu scannende Crates, letzte Läufe) und startet
+die Jobs `refresh_population` und `build_warehouse` nach einer Bestätigung. Sie wird nie
+veröffentlicht: Dagster hat keine Authentifizierung.
+
+```sh
+cd pipeline && dagster dev          # zuerst Dagster (siehe „Die Pipeline starten“)
+cd dashboard && npm ci              # in einem anderen Terminal; einmalig (Node.js ≥ 26)
+npm run console                     # öffnet http://localhost:5173/console.html
+```
+
+### Die veröffentlichten Zahlen aktualisieren
+
+Die Website liest nicht das Warehouse, sondern die JSON-Dateien in
+`dashboard/public/data/`, die committet werden. Um einen neuen Durchlauf zu veröffentlichen:
+
+1. `build_warehouse` starten (aus der Konsole, aus Dagster oder jeden Montag um 06:00 Uhr
+   über den Schedule): Es baut das Warehouse neu und schreibt danach diese Dateien neu, wenn
+   die Tests bestehen. Ohne Dagster, nach einem `dbt build`:
+   `python -m pqcobs_pipeline.dashboard_export`;
+2. den Diff von `dashboard/public/data/` prüfen, dann committen und nach `main` pushen;
+3. der Workflow „Tableau de bord“ (Reiter *Actions*) prüft, baut und veröffentlicht die
+   Website innerhalb weniger Minuten neu.
+
+### Die Website lokal starten (Entwicklung)
+
+```sh
+cd dashboard
+npm ci              # einmalig
+npm run dev         # http://localhost:5173, bei jeder Änderung neu geladen
+npm test            # Tests
+```
+
+Details (Seiten, Übersetzungen, Daten, Veröffentlichung):
+[`dashboard/README.md`](dashboard/README.md) (auf Französisch).
 
 ## Glossar
 

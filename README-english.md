@@ -11,10 +11,11 @@ in French.*
 **Status: under construction. The detector (phase 1), the crates.io scanning pipeline
 (phase 2) and the data warehouse (phase 3) are done: the 2,000 most downloaded crates are
 scanned, then only their new versions are scanned at each weekly refresh, and the warehouse
-keeps the history of their post-quantum status, dump after dump. Phase 4 in progress: the
-detector is published on PyPI and the GitHub Action is available; the first page of the
-dashboard, in French, English and German, is online:
-[davidjln.github.io/pcq-observatory](https://davidjln.github.io/pcq-observatory/).**
+keeps the history of their post-quantum status, dump after dump. Phase 4 is done: the
+detector is published on PyPI, the GitHub Action is available, and the dashboard, in French,
+English and German, is online:
+[davidjln.github.io/pcq-observatory](https://davidjln.github.io/pcq-observatory/). Next step:
+a first "State of crates.io" report.**
 
 Migrating to post-quantum cryptography starts with an **inventory**: knowing which algorithms
 are used, where, and which ones a quantum computer will break (RSA, ECDSA, ECDH…). This project
@@ -134,7 +135,7 @@ confidence, and precision is measured and published on a hand-labeled corpus.
 | 1 | N1 + N2 detector + CBOM output + CLI | done |
 | 2 | Pipeline: scanning ~2,000 crates from crates.io | done |
 | 3 | Data warehouse and history | done |
-| 4 | Dashboard, GitHub Action, PyPI release | **in progress** (PyPI: 0.2.0; GitHub Action available) |
+| 4 | Dashboard, GitHub Action, PyPI release | done |
 | 5 | First "State of crates.io" report | to do |
 
 What the detector can already do:
@@ -225,7 +226,7 @@ crates.io ──► pipeline/ ──calls──► detector/ ──► data/ ─
 | `detector/` | Python package `pqcobs`: analyzes a crate and produces its CBOM | 1 | done |
 | `pipeline/` | Python package `pqcobs_pipeline`: incremental scan of crates.io, orchestrated by Dagster | 2 | done |
 | `warehouse/` | Modeling of the results (dbt + DuckDB), history | 3 | done |
-| `dashboard/` | Public dashboard (static site, trilingual) | 4 | in progress |
+| `dashboard/` | Public dashboard (static site, trilingual) and local console | 4 | done |
 | `action/` | GitHub Action: a crate's CBOM on every workflow run | 4 | done |
 | `reports/` | Published reports ("State of crates.io") | 5 | upcoming |
 | `data/` | Downloaded and produced data, **ignored by git** | — | — |
@@ -319,6 +320,26 @@ of each business rule (proven by deliberately breaking the models). The warehous
 into Dagster: each model is an asset there, downstream of the dump and the scans, each test a
 check, and it is rebuilt every Monday. Details, choices and first findings:
 [`warehouse/README.md`](warehouse/README.md) (in French).
+
+### `dashboard/` — the dashboard (React + TypeScript)
+
+A React + TypeScript application (Vite, Observable Plot charts), in two parts:
+
+- **the public dashboard**, online at
+  [davidjln.github.io/pcq-observatory](https://davidjln.github.io/pcq-observatory/), in
+  French, English and German: the state of the latest pass (N1 and N2 side by side, each with
+  its measured precision, then the first-encounter measurements) and the detected algorithms,
+  by class, along with those in the knowledge base that are never detected. It is a static
+  site: it reads JSON files exported from the warehouse by versioned SQL queries, and it is
+  republished on every push that touches `dashboard/`;
+- **the operations console**, local only: the state of the pipeline and the launch of the
+  manual jobs, through Dagster's GraphQL API. It is never published (Dagster has no
+  authentication), which the site build checks.
+
+Known limitations, chosen to close phase 4: no "Evolution" page yet (too few dumps for a
+meaningful curve; planned with the report), no per-crate page, no "Method" page; the
+published figures only change once the export is committed. Details:
+[`dashboard/README.md`](dashboard/README.md) (in French).
 
 ### `data/` — the data (outside git)
 
@@ -465,6 +486,64 @@ Sensor safeguards (`automation.py`):
 
 The first launch does not wait for Monday: materialize `population` in the UI
 (*Materialize*), and the sensor takes over.
+
+## Using the dashboard
+
+### Viewing the site
+
+The public dashboard is online, with no account or installation needed:
+**[davidjln.github.io/pcq-observatory](https://davidjln.github.io/pcq-observatory/)**.
+
+- **Language**: French, English or German, with the flags at the top right. On a first visit,
+  the site uses the browser's language (English if it is none of the three); a choice made
+  with the flags is remembered for later visits.
+- **Pages**, through the tabs under the title:
+  - **Latest pass**: the number of crates per post-quantum status, N1 and N2 side by side,
+    then the first-encounter measurements (the honest estimate of the detector's precision);
+  - **Algorithms** ([direct link](https://davidjln.github.io/pcq-observatory/#algorithms)):
+    in how many crates each algorithm is detected, by class, for the chosen level (N1 or N2),
+    with the list of knowledge-base algorithms never detected.
+- **Reading the figures**: hovering over a bar shows its count and share; "Show the figures"
+  opens the full table. Each level is shown with its measured precision: N1 overestimates by
+  construction, N2 is the reference method. The two are not added up, and no status is a
+  "ready" or "not ready" verdict.
+
+### The operations console (local)
+
+A second page, which only exists on the machine running the pipeline: it shows the state of
+the pipeline (latest dump, crates left to scan, latest runs) and launches the
+`refresh_population` and `build_warehouse` jobs, after confirmation. It is never published:
+Dagster has no authentication.
+
+```sh
+cd pipeline && dagster dev          # Dagster first (see "Running the pipeline")
+cd dashboard && npm ci              # in another terminal; once (Node.js ≥ 26)
+npm run console                     # opens http://localhost:5173/console.html
+```
+
+### Updating the published figures
+
+The site does not read the warehouse: it reads the JSON files in `dashboard/public/data/`,
+which are committed. To publish a new pass:
+
+1. run `build_warehouse` (from the console, from Dagster, or every Monday at 06:00 through
+   the schedule): it rebuilds the warehouse, then rewrites these files if the tests pass.
+   Without Dagster, after a `dbt build`: `python -m pqcobs_pipeline.dashboard_export`;
+2. review the diff of `dashboard/public/data/`, then commit and push to `main`;
+3. the "Tableau de bord" workflow (*Actions* tab) checks, builds and republishes the site within
+   a few minutes.
+
+### Running the site locally (development)
+
+```sh
+cd dashboard
+npm ci              # once
+npm run dev         # http://localhost:5173, reloaded on every change
+npm test            # tests
+```
+
+Details (pages, translations, data, publishing):
+[`dashboard/README.md`](dashboard/README.md) (in French).
 
 ## Glossary
 
