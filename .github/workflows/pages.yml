@@ -1,0 +1,78 @@
+# Publication du tableau de bord public sur GitHub Pages (phase 4).
+#
+# À chaque push sur main qui touche dashboard/ (code ou données exportées dans
+# dashboard/public/data/), ou à la main (onglet Actions → « Tableau de bord » → Run
+# workflow) : le site est vérifié, construit, puis publié.
+#
+# Le site est statique : des fichiers HTML, JS et JSON, sans serveur ni base de données.
+# Seul le tableau de bord est publié ; la console d'exploitation (Dagster) ne l'est jamais.
+#
+# Prérequis, une seule fois : Settings → Pages → Build and deployment → Source :
+# « GitHub Actions » (et non « Deploy from a branch » : aucune branche gh-pages ici).
+name: Tableau de bord
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "dashboard/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+# Par défaut, aucun droit : chaque job ne reçoit que ce dont il a besoin.
+permissions: {}
+
+# Une seule publication à la fois ; une publication en cours n'est pas interrompue par la
+# suivante (un site à moitié publié vaudrait moins qu'un site en retard d'un push).
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Construction
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: dashboard
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+      - name: Installation
+        run: npm ci
+      # On ne publie que ce qui passe les vérifications (la CI les fait aussi, mais en
+      # parallèle : rien ne garantit qu'elle ait fini, ni réussi, avant cette publication).
+      - name: Types
+        run: npm run typecheck
+      - name: Tests
+        run: npm test
+      - name: Construction du site
+        run: npm run build
+      # Le site construit (dist/) devient un artefact au format qu'attend GitHub Pages.
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dashboard/dist
+
+  deploy:
+    name: Publication
+    needs: build
+    runs-on: ubuntu-latest
+    # pages: write pour publier ; id-token: write parce que GitHub Pages vérifie, par un
+    # jeton d'identité OIDC, que la publication vient bien de ce workflow (comme PyPI).
+    permissions:
+      pages: write
+      id-token: write
+    # L'environnement github-pages affiche l'adresse du site dans l'onglet Actions et sur la
+    # page d'accueil du dépôt (rubrique Deployments).
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
