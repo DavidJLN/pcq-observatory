@@ -9,7 +9,7 @@
 téléchargées sont scannées, puis seules leurs nouvelles versions le sont à chaque
 rafraîchissement hebdomadaire, et l'entrepôt historise leur statut post-quantique, dump après
 dump. Phase 4 en cours : le détecteur est publié sur PyPI et la GitHub Action est disponible ;
-prochaine étape, le tableau de bord.**
+le tableau de bord, en français, anglais et allemand, est en construction (pas encore publié).**
 
 La migration vers la cryptographie post-quantique commence par un **inventaire** : savoir quels
 algorithmes sont utilisés, où, et lesquels seront cassés par un ordinateur quantique (RSA, ECDSA,
@@ -233,7 +233,7 @@ crates.io ──► pipeline/ ──appelle──► detector/ ──► data/ �
 | `detector/` | Paquet Python `pqcobs` : analyse une crate et produit son CBOM | 1 | terminé |
 | `pipeline/` | Paquet Python `pqcobs_pipeline` : scan incrémental de crates.io, orchestré par Dagster | 2 | terminé |
 | `warehouse/` | Modélisation des résultats (dbt + DuckDB), historique | 3 | terminé |
-| `dashboard/` | Tableau de bord public (site statique) | 4 | à venir |
+| `dashboard/` | Tableau de bord public (site statique, trilingue) | 4 | en cours |
 | `action/` | GitHub Action : le CBOM d'une crate à chaque exécution d'un workflow | 4 | terminé |
 | `reports/` | Rapports publiés (« État de crates.io ») | 5 | à venir |
 | `data/` | Données téléchargées et produites, **ignorées par git** | — | — |

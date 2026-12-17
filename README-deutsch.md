@@ -12,7 +12,7 @@ Französisch verfasst.*
 Data Warehouse (Phase 3) sind fertig: Die 2.000 meistheruntergeladenen Crates werden gescannt,
 danach bei jeder wöchentlichen Aktualisierung nur noch ihre neuen Versionen, und das Warehouse
 speichert die Historie ihres Post-Quanten-Status, Dump für Dump. Phase 4 läuft: Der Detektor ist
-auf PyPI veröffentlicht und die GitHub Action ist verfügbar; nächster Schritt: das Dashboard.**
+auf PyPI veröffentlicht und die GitHub Action ist verfügbar; das Dashboard auf Französisch, Englisch und Deutsch ist im Aufbau (noch nicht veröffentlicht).**
 
 Die Migration zur Post-Quanten-Kryptographie beginnt mit einer **Bestandsaufnahme**: Welche
 Algorithmen werden wo verwendet, und welche davon wird ein Quantencomputer brechen (RSA, ECDSA,
@@ -237,7 +237,7 @@ crates.io ──► pipeline/ ──ruft auf──► detector/ ──► data/ 
 | `detector/` | Python-Paket `pqcobs`: analysiert eine Crate und erzeugt ihre CBOM | 1 | fertig |
 | `pipeline/` | Python-Paket `pqcobs_pipeline`: inkrementeller Scan von crates.io, orchestriert mit Dagster | 2 | fertig |
 | `warehouse/` | Modellierung der Ergebnisse (dbt + DuckDB), Historie | 3 | fertig |
-| `dashboard/` | Öffentliches Dashboard (statische Website) | 4 | geplant |
+| `dashboard/` | Öffentliches Dashboard (statische Website, dreisprachig) | 4 | in Arbeit |
 | `action/` | GitHub Action: die CBOM einer Crate bei jedem Workflow-Lauf | 4 | fertig |
 | `reports/` | Veröffentlichte Berichte („Zustand von crates.io“) | 5 | geplant |
 | `data/` | Heruntergeladene und erzeugte Daten, **von git ignoriert** | — | — |

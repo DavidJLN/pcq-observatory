@@ -18,7 +18,9 @@ reproductibilité et la mesure de la précision priment sur l'étendue fonctionn
   Les identifiants (noms de fonctions, variables, fichiers) restent en anglais.
   Exception : ce qui s'affiche sur PyPI (`detector/README.md`, `description` du
   `detector/pyproject.toml`) ou dans la CI des utilisateurs (le résumé de `pqcobs summary`)
-  est en anglais, pour un public international.
+  est en anglais, pour un public international. Le tableau de bord public est trilingue
+  (français, anglais, allemand, au choix du visiteur) : le français fait référence, et tout
+  texte ajouté l'est dans les trois langues dans la même passe.
 - **Code pédagogique** : l'utilisateur apprend. Commenter le *pourquoi* et les notions non évidentes
   (formats, standards, choix d'outils), pas paraphraser le code ligne par ligne.
 - **TDD** : écrire les tests **avant** le code. Un test rouge, puis le code minimal qui le fait passer.
@@ -138,6 +140,9 @@ cp pipeline/dagster.yaml "$DAGSTER_HOME/"   # config versionnée de l'instance (
 (cd warehouse && dbt build)    # entrepôt : construit les modèles et lance tous les tests
 (cd warehouse && dbt test --select test_type:unit)   # tests unitaires seuls, comme en CI
 python -m pqcobs_pipeline.dashboard_export   # entrepôt → dashboard/public/data/ (à commiter)
+(cd dashboard && npm ci)       # tableau de bord (phase 4) : Node.js ≥ 26
+(cd dashboard && npm test && npm run typecheck)   # tests et types, comme en CI
+(cd dashboard && npm run dev)  # serveur de développement sur http://localhost:5173
 ```
 
 dbt se lance toujours depuis `warehouse/` : il y trouve `profiles.yml`, et les chemins vers

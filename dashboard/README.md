@@ -9,6 +9,48 @@ Application React + TypeScript (Vite), graphiques Observable Plot, en deux const
   Dagster n'a pas d'authentification, et une console publique laisserait n'importe qui lancer
   des scans sur la machine qui l'héberge.
 
+## Utilisation
+
+Node.js ≥ 26 (version de la CI). Depuis `dashboard/` :
+
+```sh
+npm ci              # installe exactement les versions de package-lock.json
+npm run dev         # serveur de développement sur http://localhost:5173 (rechargement à chaud)
+npm test            # tests (Vitest)
+npm run typecheck   # vérification des types, dont la complétude des traductions
+npm run build       # construit le site statique dans dist/ (types vérifiés d'abord)
+npm run preview     # sert dist/ en local, pour voir le site tel qu'il sera publié
+```
+
+Pile : React 19, TypeScript, Vite (serveur et construction), Vitest + Testing Library (tests,
+dans un navigateur simulé par jsdom), Observable Plot (graphiques). Pas de bibliothèque de
+traduction ni de routage : le site n'a encore qu'une page.
+
+## Pages
+
+- **État du dernier passage** : pour le dump le plus récent, le nombre de crates par statut,
+  N1 et N2 côte à côte sur la même échelle, chacun avec sa précision et son rappel mesurés
+  sur le corpus ; puis les mesures de première rencontre, lot par lot. Le graphique ne trace
+  que les statuts où de la cryptographie a été détectée : les crates sans crypto détectée
+  (plus de 95 %) écraseraient les autres barres. Elles sont citées au-dessus du graphique,
+  restent dans le tableau et dans le dénominateur des parts.
+
+## Langues
+
+Le site est en français, anglais (britannique) et allemand, au choix du visiteur (sélecteur
+avec drapeaux en tête de page). La langue affichée est, dans l'ordre : celle que le visiteur
+a choisie lors d'une visite précédente (mémorisée dans son navigateur), sinon la première
+des langues de son navigateur que le site sait afficher, sinon l'anglais.
+
+- **Les textes** sont dans `src/i18n/` : `fr.ts` fait référence, `en.ts` et `de.ts` en sont
+  les traductions. Leur type est celui du français : une clé oubliée ou en trop est une
+  erreur de compilation. Tout texte ajouté l'est dans les trois langues dans la même passe.
+- **Les statuts** sont traduits à partir de leur identifiant (`classically-broken`…), pas du
+  libellé français de la seed `crate_statuses` de l'entrepôt. Un test lit la seed : un
+  statut ajouté à l'entrepôt sans traduction le fait échouer.
+- **Les nombres et les dates** sont formatés selon la langue par Intl, l'API de formatage
+  du navigateur (« 2 000 », « 2,000 », « 2.000 »).
+
 ## Données publiées (`public/data/`)
 
 Le site ne lit jamais la base DuckDB : il lit des fichiers JSON, commités dans
