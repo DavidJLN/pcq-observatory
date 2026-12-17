@@ -9,7 +9,8 @@
 téléchargées sont scannées, puis seules leurs nouvelles versions le sont à chaque
 rafraîchissement hebdomadaire, et l'entrepôt historise leur statut post-quantique, dump après
 dump. Phase 4 en cours : le détecteur est publié sur PyPI et la GitHub Action est disponible ;
-le tableau de bord, en français, anglais et allemand, est en construction (pas encore publié).**
+la première page du tableau de bord, en français, anglais et allemand, est en ligne :
+[davidjln.github.io/pcq-observatory](https://davidjln.github.io/pcq-observatory/).**
 
 La migration vers la cryptographie post-quantique commence par un **inventaire** : savoir quels
 algorithmes sont utilisés, où, et lesquels seront cassés par un ordinateur quantique (RSA, ECDSA,

@@ -12,7 +12,9 @@ in French.*
 (phase 2) and the data warehouse (phase 3) are done: the 2,000 most downloaded crates are
 scanned, then only their new versions are scanned at each weekly refresh, and the warehouse
 keeps the history of their post-quantum status, dump after dump. Phase 4 in progress: the
-detector is published on PyPI and the GitHub Action is available; the dashboard, in French, English and German, is under construction (not yet published).**
+detector is published on PyPI and the GitHub Action is available; the first page of the
+dashboard, in French, English and German, is online:
+[davidjln.github.io/pcq-observatory](https://davidjln.github.io/pcq-observatory/).**
 
 Migrating to post-quantum cryptography starts with an **inventory**: knowing which algorithms
 are used, where, and which ones a quantum computer will break (RSA, ECDSA, ECDH…). This project

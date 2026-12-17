@@ -26,6 +26,24 @@ Pile : React 19, TypeScript, Vite (serveur et construction), Vitest + Testing Li
 dans un navigateur simulé par jsdom), Observable Plot (graphiques). Pas de bibliothèque de
 traduction ni de routage : le site n'a encore qu'une page.
 
+## Publication
+
+Le tableau de bord est en ligne sur
+[davidjln.github.io/pcq-observatory](https://davidjln.github.io/pcq-observatory/).
+
+Le workflow `.github/workflows/pages.yml` le publie sur GitHub Pages à chaque push sur `main`
+qui touche `dashboard/` : code, ou données exportées par le pipeline. On peut aussi le lancer
+à la main (onglet Actions → « Tableau de bord » → Run workflow). Il vérifie les types, lance
+les tests, construit le site, puis le publie. Aucune branche `gh-pages` : le site construit
+passe par un artefact, et le dépôt ne contient que les sources.
+
+- **Réglage du dépôt, une seule fois** : Settings → Pages → Build and deployment → Source :
+  « GitHub Actions ».
+- **Chemins relatifs** (`base: "./"` dans `vite.config.ts`) : GitHub Pages sert le site dans
+  un sous-dossier (`/pcq-observatory/`). Le relatif y marche sans écrire le nom du dépôt
+  dans la configuration ; il suppose une seule page, sans routage par URL.
+- **Pour voir le site tel qu'il sera publié** : `npm run build` puis `npm run preview`.
+
 ## Pages
 
 - **État du dernier passage** : pour le dump le plus récent, le nombre de crates par statut,

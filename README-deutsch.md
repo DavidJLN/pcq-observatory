@@ -12,7 +12,9 @@ Französisch verfasst.*
 Data Warehouse (Phase 3) sind fertig: Die 2.000 meistheruntergeladenen Crates werden gescannt,
 danach bei jeder wöchentlichen Aktualisierung nur noch ihre neuen Versionen, und das Warehouse
 speichert die Historie ihres Post-Quanten-Status, Dump für Dump. Phase 4 läuft: Der Detektor ist
-auf PyPI veröffentlicht und die GitHub Action ist verfügbar; das Dashboard auf Französisch, Englisch und Deutsch ist im Aufbau (noch nicht veröffentlicht).**
+auf PyPI veröffentlicht und die GitHub Action ist verfügbar; die erste Seite des
+Dashboards auf Französisch, Englisch und Deutsch ist online:
+[davidjln.github.io/pcq-observatory](https://davidjln.github.io/pcq-observatory/).**
 
 Die Migration zur Post-Quanten-Kryptographie beginnt mit einer **Bestandsaufnahme**: Welche
 Algorithmen werden wo verwendet, und welche davon wird ein Quantencomputer brechen (RSA, ECDSA,
