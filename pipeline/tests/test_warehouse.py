@@ -9,6 +9,7 @@ graphe Dagster va ainsi, sans trou, du dump de crates.io à l'indicateur.
 
 import json
 import os
+import re
 from pathlib import Path
 
 import duckdb
@@ -17,6 +18,7 @@ from dagster import AssetKey, DagsterInstance, FilesystemIOManager, materialize
 
 import pqcobs_pipeline.definitions as definitions
 from fakes import serve_crate, single_crate_dump
+from pqcobs_pipeline.dashboard_export import QUERIES_DIR
 from pqcobs_pipeline.definitions import (
     CratesIo,
     DashboardDirectory,
@@ -150,9 +152,20 @@ def test_the_dashboard_export_follows_the_models_it_reads() -> None:
     # Ses parents sont les tables que lisent les requêtes (dashboard_queries/) : un échec de
     # leurs tests dbt arrête le build avant l'export, et Dagster sait de quoi dépend chaque
     # fichier publié.
+    #
+    # Les tables sont relues dans les requêtes elles-mêmes : une requête qui se met à lire une
+    # nouvelle table sans que l'asset la déclare fait échouer ce test.
+    tables: set[str] = set()
+    for query in QUERIES_DIR.glob("*.sql"):
+        sql = re.sub(r"--[^\n]*", "", query.read_text(encoding="utf-8"))  # sans commentaires
+        ctes = set(re.findall(r"(\w+)\s+as\s*\(", sql, flags=re.IGNORECASE))
+        read = set(re.findall(r"\b(?:from|join)\s+(\w+)", sql, flags=re.IGNORECASE))
+        tables |= read - ctes
+    assert "fct_crate_status" in tables  # garde-fou : l'analyse des requêtes marche
+
     graph = defs.resolve_asset_graph()
     parents = set(graph.get(dashboard_data.key).parent_keys)
-    assert parents == {AssetKey("fct_crate_status"), AssetKey("crate_statuses")}
+    assert parents == {AssetKey(table) for table in tables}
 
 
 def build_from_a_fake_dump(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> bool:

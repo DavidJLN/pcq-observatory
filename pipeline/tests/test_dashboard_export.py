@@ -190,6 +190,49 @@ def warehouse(tmp_path: Path) -> Path:
             "insert into fct_crate_status values (date '2026-12-11', ?, ?, '1.0.0', ?, ?)",
             [(DETECTOR, crate, level, status) for crate, level, status in rows],
         )
+        # Pour algorithm_counts : la population (a, b, c en 1.0.0), la base de connaissances
+        # et les détections.
+        db.sql(
+            f"""
+            create table fct_population as
+            select date '2026-12-11' as dump_date, '{DETECTOR}' as detector_version,
+                crate_name, '1.0.0' as crate_version, true as is_scanned
+            from (values ('a'), ('b'), ('c')) t(crate_name)
+            """
+        )
+        db.sql(
+            f"""
+            create table dim_algorithm as
+            select '{DETECTOR}' as detector_version, * from (values
+                ('sha-1', 'SHA-1', 'SHA-1', 'hash', 'classically-broken'),
+                ('rsa-signature', 'RSA (signature)', 'RSA', 'signature', 'quantum-vulnerable'),
+                ('ml-kem', 'ML-KEM', 'ML-KEM', 'kem', 'quantum-resistant')
+            ) t(algorithm_id, algorithm_name, family, primitive, classification)
+            """
+        )
+        db.sql(
+            """
+            create table fct_detections (
+                detector_version varchar, crate_name varchar, crate_version varchar,
+                algorithm_id varchar, classification varchar, level varchar,
+                location varchar
+            )
+            """
+        )
+        detections = [
+            # RSA en N1 dans a et b ; en N2 dans a seulement, mais à deux endroits.
+            ("a", "1.0.0", "rsa-signature", "quantum-vulnerable", "N1", "Cargo.toml"),
+            ("b", "1.0.0", "rsa-signature", "quantum-vulnerable", "N1", "Cargo.toml"),
+            ("a", "1.0.0", "rsa-signature", "quantum-vulnerable", "N2", "src/lib.rs"),
+            ("a", "1.0.0", "rsa-signature", "quantum-vulnerable", "N2", "src/sign.rs"),
+            ("a", "1.0.0", "sha-1", "classically-broken", "N2", "src/lib.rs"),
+            # Une ancienne version de c, scannée mais sortie de la population du dump.
+            ("c", "0.9.0", "sha-1", "classically-broken", "N1", "Cargo.toml"),
+        ]
+        db.executemany(
+            "insert into fct_detections values (?, ?, ?, ?, ?, ?, ?)",
+            [(DETECTOR, *detection) for detection in detections],
+        )
     return path
 
 
@@ -246,6 +289,72 @@ def test_status_counts_are_ordered_by_urgency(warehouse: Path, tmp_path: Path) -
         "vulnerable-without-pq",
         "no-crypto-detected",
         "not-scanned",
+    ]
+
+
+def algorithm_counts(warehouse: Path, out: Path) -> dict[tuple[str, str], dict]:
+    export(warehouse, out)
+    rows = read(out / "algorithm_counts.json")
+    return {(r["level"], r["algorithm_id"]): r for r in rows}
+
+
+def test_algorithm_counts_count_crates_not_detections(warehouse: Path, tmp_path: Path) -> None:
+    # Une crate qui désigne RSA à deux endroits de son code compte pour une crate : la page
+    # dit « dans combien de crates », pas « combien de fois ».
+    counts = algorithm_counts(warehouse, tmp_path / "out")
+
+    assert counts[("N2", "rsa-signature")] == {
+        "dump_date": "2026-12-11",
+        "detector_version": DETECTOR,
+        "level": "N2",
+        "algorithm_id": "rsa-signature",
+        "algorithm_name": "RSA (signature)",
+        "family": "RSA",
+        "primitive": "signature",
+        "classification": "quantum-vulnerable",
+        "crate_count": 1,
+        "population_count": 3,
+    }
+    assert counts[("N1", "rsa-signature")]["crate_count"] == 2
+
+
+def test_algorithm_counts_cover_the_whole_knowledge_base(warehouse: Path, tmp_path: Path) -> None:
+    # Un algorithme de la base jamais détecté figure avec 0, à chaque niveau : qu'aucune
+    # crate n'utilise ML-KEM est un constat, qu'un trou dans le fichier ne dirait pas.
+    counts = algorithm_counts(warehouse, tmp_path / "out")
+
+    assert set(counts) == {
+        (level, algorithm)
+        for level in ("N1", "N2")
+        for algorithm in ("sha-1", "rsa-signature", "ml-kem")
+    }
+    assert counts[("N1", "ml-kem")]["crate_count"] == 0
+    assert counts[("N2", "ml-kem")]["crate_count"] == 0
+
+
+def test_algorithm_counts_only_count_the_version_of_the_dump(
+    warehouse: Path, tmp_path: Path
+) -> None:
+    # SHA-1 détecté dans c 0.9.0, mais le dump retient c 1.0.0 : même règle que les
+    # statuts, une version n'hérite pas du scan d'une autre.
+    counts = algorithm_counts(warehouse, tmp_path / "out")
+
+    assert counts[("N1", "sha-1")]["crate_count"] == 0
+    assert counts[("N2", "sha-1")]["crate_count"] == 1
+
+
+def test_algorithm_counts_are_ordered_by_frequency(warehouse: Path, tmp_path: Path) -> None:
+    # Ordre stable : niveau, puis du plus fréquent au plus rare, puis l'identifiant.
+    export(warehouse, tmp_path / "out")
+    rows = read(tmp_path / "out" / "algorithm_counts.json")
+
+    assert [(r["level"], r["algorithm_id"]) for r in rows] == [
+        ("N1", "rsa-signature"),
+        ("N1", "ml-kem"),
+        ("N1", "sha-1"),
+        ("N2", "rsa-signature"),
+        ("N2", "sha-1"),
+        ("N2", "ml-kem"),
     ]
 
 

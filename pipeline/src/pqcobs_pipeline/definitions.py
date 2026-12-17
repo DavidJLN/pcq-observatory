@@ -351,7 +351,15 @@ def warehouse_models(
 # sont des tables de la base, que l'export relit lui-même. Ce sont les tables que lisent les
 # requêtes de dashboard_queries/ : en aval de leurs tests dbt, l'export n'a jamais lieu sur
 # un entrepôt invalide.
-@asset(deps=[AssetKey("fct_crate_status"), AssetKey("crate_statuses")])
+@asset(
+    deps=[
+        AssetKey("fct_crate_status"),  # status_counts, algorithm_counts
+        AssetKey("crate_statuses"),  # status_counts
+        AssetKey("fct_population"),  # algorithm_counts
+        AssetKey("fct_detections"),  # algorithm_counts
+        AssetKey("dim_algorithm"),  # algorithm_counts
+    ]
+)
 def dashboard_data(
     data_directory: DataDirectory, dashboard_directory: DashboardDirectory
 ) -> MaterializeResult:
