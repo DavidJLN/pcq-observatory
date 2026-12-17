@@ -24,7 +24,10 @@ npm run preview     # sert dist/ en local, pour voir le site tel qu'il sera publ
 
 Pile : React 19, TypeScript, Vite (serveur et construction), Vitest + Testing Library (tests,
 dans un navigateur simulé par jsdom), Observable Plot (graphiques). Pas de bibliothèque de
-traduction ni de routage : le site n'a encore qu'une page.
+traduction ni de routage : les pages se choisissent par l'ancre de l'adresse
+(`#algorithms`), lue par `src/navigation.ts`. Une ancre et non un chemin (`/algorithms`) :
+GitHub Pages ne sert que des fichiers, un chemin sans fichier y donnerait une erreur 404 au
+rechargement.
 
 ## Publication
 
@@ -41,7 +44,7 @@ passe par un artefact, et le dépôt ne contient que les sources.
   « GitHub Actions ».
 - **Chemins relatifs** (`base: "./"` dans `vite.config.ts`) : GitHub Pages sert le site dans
   un sous-dossier (`/pcq-observatory/`). Le relatif y marche sans écrire le nom du dépôt
-  dans la configuration ; il suppose une seule page, sans routage par URL.
+  dans la configuration ; il suppose un seul fichier HTML, d'où la navigation par ancre.
 - **Pour voir le site tel qu'il sera publié** : `npm run build` puis `npm run preview`.
 
 ## Pages
@@ -52,6 +55,12 @@ passe par un artefact, et le dépôt ne contient que les sources.
   que les statuts où de la cryptographie a été détectée : les crates sans crypto détectée
   (plus de 95 %) écraseraient les autres barres. Elles sont citées au-dessus du graphique,
   restent dans le tableau et dans le dénominateur des parts.
+- **Algorithmes** (`#algorithms`) : pour le dernier passage et un niveau au choix (N2 par
+  défaut, la méthode de référence), le nombre de crates où chaque algorithme est détecté,
+  groupé par classe (déjà cassé, vulnérable au quantique… post-quantique), avec la précision
+  du niveau. Sous chaque classe, les algorithmes de la base jamais détectés : l'absence
+  d'algorithmes post-quantiques est un constat en soi. Une seule échelle pour toutes les
+  classes et les deux niveaux.
 
 ## Langues
 
@@ -66,6 +75,11 @@ des langues de son navigateur que le site sait afficher, sinon l'anglais.
 - **Les statuts** sont traduits à partir de leur identifiant (`classically-broken`…), pas du
   libellé français de la seed `crate_statuses` de l'entrepôt. Un test lit la seed : un
   statut ajouté à l'entrepôt sans traduction le fait échouer.
+- **Les classes d'algorithmes** sont traduites de même, et un test les relie à la base de
+  connaissances du détecteur (`detector/src/pqcobs/knowledge/algorithms.yaml`). Les noms
+  d'algorithmes restent ceux de la base, sauf ceux qui portent une précision rédigée en
+  français (« RSA (chiffrement) ») : l'anglais et l'allemand en ont leur version, et le même
+  test exige une traduction pour chaque nom à parenthèses.
 - **Les nombres et les dates** sont formatés selon la langue par Intl, l'API de formatage
   du navigateur (« 2 000 », « 2,000 », « 2.000 »).
 
@@ -88,6 +102,7 @@ Ces fichiers sont produits par l'export du pipeline (`pqcobs_pipeline.dashboard_
 | Fichier | Contenu |
 |---|---|
 | `status_counts.json` | nombre de crates par statut, pour chaque dump, détecteur et niveau ; chaque statut du catalogue figure, avec 0 s'il n'est pas observé |
+| `algorithm_counts.json` | nombre de crates où chaque algorithme est détecté (une crate compte une fois, quel que soit le nombre de détections), pour chaque dump, détecteur et niveau ; chaque algorithme de la base du détecteur figure, avec 0 s'il n'est pas détecté |
 | `corpus_measures.json` | première rencontre de chaque lot (estimation honnête), puis corpus complet par niveau et par catégorie |
 
 Pour les régénérer :

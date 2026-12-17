@@ -14,6 +14,12 @@ export const de: Messages = {
   loadError: "Die Daten konnten nicht geladen werden.",
   noData: "Es wurde noch kein Durchlauf veröffentlicht.",
 
+  pages: {
+    label: "Seiten",
+    status: "Stand des letzten Durchlaufs",
+    algorithms: "Algorithmen",
+  },
+
   latestPass: {
     heading: "Stand des letzten Durchlaufs",
     scope: (population: string, date: string, detector: string) =>
@@ -55,7 +61,7 @@ export const de: Messages = {
       `Präzision auf dem Korpus: ${precision} (95-%-KI: ${interval})`,
     recall: (recall: string, interval: string) => `Trefferquote: ${recall} (${interval})`,
     caveat: (crates: string) =>
-      `Gemessen an ${crates} von Hand annotierten Crates, auf die der Detektor abgestimmt wurde: Diese Zahlen sind optimistisch. Der Erstkontakt weiter unten ist die ehrliche Schätzung.`,
+      `Gemessen an ${crates} von Hand annotierten Crates, auf die der Detektor abgestimmt wurde: Diese Zahlen sind optimistisch. Die ehrliche Schätzung ist der Erstkontakt, unten auf der Seite „Stand des letzten Durchlaufs“.`,
   },
 
   firstContact: {
@@ -69,9 +75,65 @@ export const de: Messages = {
     recall: (level: string) => `Trefferquote ${level}`,
   },
 
+  algorithms: {
+    heading: "Erkannte Algorithmen",
+    intro: (population: string, date: string) =>
+      `Für jeden Algorithmus der Wissensbasis die Anzahl der Crates, in denen er erkannt wird, unter den ${population} des letzten Durchlaufs (Dump vom ${date}). Eine Crate zählt einmal pro Algorithmus, egal an wie vielen Stellen er vorkommt, und einmal für jeden Algorithmus, den sie verwendet.`,
+    levelPicker: "Erkennungsebene",
+    none: "Kein Algorithmus dieser Klasse wird erkannt.",
+    undetected: (names: string) => `In der Wissensbasis, nie erkannt: ${names}.`,
+    chartLabel: (classification: string, level: string) =>
+      `Anzahl der Crates nach Algorithmus, ${classification}, Ebene ${level}`,
+  },
+
   footer: {
     source: "Quellcode und Methode",
     results: "Alle Messungen des Detektors",
+  },
+
+  classifications: {
+    "classically-broken": {
+      short: "Bereits gebrochen",
+      description:
+        "Ohne Quantencomputer gebrochen (MD5, SHA-1, 3DES…): das dringendste Risiko.",
+    },
+    "quantum-vulnerable": {
+      short: "Quantenverwundbar",
+      description:
+        "Asymmetrische Verfahren, die der Shor-Algorithmus auf einem Quantencomputer bricht (RSA, ECDSA, ECDH, Ed25519, X25519…).",
+    },
+    "quantum-weakened": {
+      short: "Durch Quanten geschwächt",
+      description:
+        "Symmetrische oder Hash-Verfahren mit weniger als 128 Bit Restsicherheit nach dem Grover-Algorithmus (AES-128, SHA-224…): im Auge zu behalten.",
+    },
+    hybrid: {
+      short: "Hybrid",
+      description:
+        "Ein klassisches und ein Post-Quanten-Verfahren kombiniert (X25519MLKEM768…): der sanfte Übergang.",
+    },
+    "quantum-resistant": {
+      short: "Post-Quanten",
+      description:
+        "Entwickelt, um einem Quantencomputer standzuhalten (ML-KEM, ML-DSA, SLH-DSA…).",
+    },
+    "quantum-safe-symmetric": {
+      short: "Symmetrisch mit ausreichender Marge",
+      description:
+        "Symmetrische oder Hash-Verfahren mit mindestens 128 Bit Restsicherheit nach dem Grover-Algorithmus (AES-256, ChaCha20, SHA-256…).",
+    },
+  },
+
+  algorithmNames: {
+    "rsa-signature": "RSA (Signatur)",
+    "rsa-encryption": "RSA (Verschlüsselung)",
+    "schnorr-bip340": "Schnorr (BIP-340)",
+    dh: "Diffie-Hellman (endliche Körper)",
+    kyber: "Kyber (Vorstandard von ML-KEM)",
+    dilithium: "Dilithium (Vorstandard von ML-DSA)",
+    "sphincs-plus": "SPHINCS+ (Vorstandard von SLH-DSA)",
+    falcon: "Falcon (künftig FN-DSA)",
+    sntrup761: "sntrup761 (NTRU Prime)",
   },
 
   statuses: {

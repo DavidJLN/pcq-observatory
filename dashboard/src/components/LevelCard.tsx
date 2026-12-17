@@ -1,11 +1,12 @@
-// Un niveau de détection (N1 ou N2) : ce qu'il mesure, le graphique de ses statuts, les
-// chiffres en tableau, et sa précision. Règle du projet : un statut n'est jamais affiché
-// sans la précision du niveau qui l'a produit.
+// Un niveau de détection (N1 ou N2) : ce qu'il mesure, sa précision, le graphique de ses
+// statuts et les chiffres en tableau.
+import { useMemo } from "react";
 import type { Measure } from "../data/corpusMeasures";
 import { splitByDetection, type LevelPass } from "../data/latestPass";
-import { formatCount, formatInterval, formatPercent } from "../i18n/format";
+import { formatCount, formatPercent } from "../i18n/format";
 import { useLanguage } from "../i18n/LanguageContext";
-import { StatusChart } from "./StatusChart";
+import { BarChart } from "./BarChart";
+import { PrecisionNote } from "./PrecisionNote";
 
 interface Props {
   pass: LevelPass;
@@ -16,41 +17,34 @@ interface Props {
 export function LevelCard({ pass, measure, maxCount }: Props) {
   const { language, t } = useLanguage();
   const level = t.levels[pass.level];
-  const { detected, noCrypto, notScanned } = splitByDetection(pass.statuses);
+  const { noCrypto, notScanned } = splitByDetection(pass.statuses);
+
+  // useMemo : les barres ne sont recalculées (et le graphique redessiné) que si les données
+  // ou la langue changent, pas à chaque rendu.
+  const bars = useMemo(
+    () =>
+      splitByDetection(pass.statuses).detected.map((row) => {
+        const count = formatCount(language, row.crate_count);
+        const share = formatPercent(language, row.crate_count / pass.populationCount);
+        return {
+          label: t.statuses[row.status].short,
+          count: row.crate_count,
+          tooltip: t.chart.tooltip(t.statuses[row.status].description, count, share),
+        };
+      }),
+    [pass, language, t],
+  );
 
   return (
     <article className="card">
       <h3>{level.name}</h3>
       <p className="muted">{level.description}</p>
-
-      {measure !== undefined && (
-        <div className="precision">
-          <p>
-            <strong>
-              {t.precision.summary(
-                formatPercent(language, measure.precision),
-                formatInterval(language, measure.precision_interval),
-              )}
-            </strong>
-            {" · "}
-            {t.precision.recall(
-              formatPercent(language, measure.recall),
-              formatInterval(language, measure.recall_interval),
-            )}
-          </p>
-          <p className="muted small">{t.precision.caveat(formatCount(language, measure.crates))}</p>
-        </div>
-      )}
+      <PrecisionNote measure={measure} />
 
       <p className="small chart-scope">
         {t.chart.scope(formatCount(language, noCrypto), formatCount(language, notScanned))}
       </p>
-      <StatusChart
-        level={pass.level}
-        statuses={detected}
-        populationCount={pass.populationCount}
-        maxCount={maxCount}
-      />
+      <BarChart bars={bars} maxCount={maxCount} ariaLabel={t.chart.label(pass.level)} />
 
       {/* La version tableau du graphique : lisible sans la vue, avec les libellés complets. */}
       <details>
@@ -59,8 +53,12 @@ export function LevelCard({ pass, measure, maxCount }: Props) {
           <thead>
             <tr>
               <th scope="col">{t.table.status}</th>
-              <th scope="col" className="number">{t.table.crates}</th>
-              <th scope="col" className="number">{t.table.share}</th>
+              <th scope="col" className="number">
+                {t.table.crates}
+              </th>
+              <th scope="col" className="number">
+                {t.table.share}
+              </th>
             </tr>
           </thead>
           <tbody>

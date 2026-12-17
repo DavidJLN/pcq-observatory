@@ -18,6 +18,12 @@ export const fr = {
   loadError: "Les données n'ont pas pu être chargées.",
   noData: "Aucun passage n'a encore été publié.",
 
+  pages: {
+    label: "Pages",
+    status: "État du dernier passage",
+    algorithms: "Algorithmes",
+  },
+
   latestPass: {
     heading: "État du dernier passage",
     scope: (population: string, date: string, detector: string) =>
@@ -59,7 +65,7 @@ export const fr = {
       `Précision sur le corpus : ${precision} (IC 95 % : ${interval})`,
     recall: (recall: string, interval: string) => `rappel : ${recall} (${interval})`,
     caveat: (crates: string) =>
-      `Mesurées sur ${crates} crates étiquetées à la main, sur lesquelles le détecteur a été réglé : ces chiffres sont optimistes. La première rencontre, plus bas, est l'estimation honnête.`,
+      `Mesurées sur ${crates} crates étiquetées à la main, sur lesquelles le détecteur a été réglé : ces chiffres sont optimistes. L'estimation honnête est la première rencontre, en bas de la page « État du dernier passage ».`,
   },
 
   firstContact: {
@@ -73,10 +79,59 @@ export const fr = {
     recall: (level: string) => `Rappel ${level}`,
   },
 
+  algorithms: {
+    heading: "Algorithmes détectés",
+    intro: (population: string, date: string) =>
+      `Pour chaque algorithme de la base de connaissances, le nombre de crates où il est détecté, parmi les ${population} du dernier passage (dump du ${date}). Une crate compte une fois par algorithme, quel que soit le nombre d'endroits où il apparaît, et une fois pour chacun des algorithmes qu'elle emploie.`,
+    levelPicker: "Niveau de détection",
+    none: "Aucun algorithme de cette classe n'est détecté.",
+    undetected: (names: string) => `Dans la base, jamais détectés : ${names}.`,
+    chartLabel: (classification: string, level: string) =>
+      `Nombre de crates par algorithme, ${classification}, niveau ${level}`,
+  },
+
   footer: {
     source: "Code source et méthode",
     results: "Toutes les mesures du détecteur",
   },
+
+  // Les classes de la base de connaissances du détecteur (detector/src/pqcobs/knowledge/).
+  classifications: {
+    "classically-broken": {
+      short: "Déjà cassés",
+      description:
+        "Cassés sans ordinateur quantique (MD5, SHA-1, 3DES…) : le risque le plus urgent.",
+    },
+    "quantum-vulnerable": {
+      short: "Vulnérables au quantique",
+      description:
+        "Asymétriques cassés par l'algorithme de Shor sur un ordinateur quantique (RSA, ECDSA, ECDH, Ed25519, X25519…).",
+    },
+    "quantum-weakened": {
+      short: "Affaiblis par le quantique",
+      description:
+        "Symétriques ou hachages dont la sécurité restante après l'algorithme de Grover est inférieure à 128 bits (AES-128, SHA-224…) : à surveiller.",
+    },
+    hybrid: {
+      short: "Hybrides",
+      description:
+        "Un algorithme classique et un post-quantique combinés (X25519MLKEM768…) : la transition en douceur.",
+    },
+    "quantum-resistant": {
+      short: "Post-quantiques",
+      description:
+        "Conçus pour résister à un ordinateur quantique (ML-KEM, ML-DSA, SLH-DSA…).",
+    },
+    "quantum-safe-symmetric": {
+      short: "Symétriques à marge suffisante",
+      description:
+        "Symétriques ou hachages dont la sécurité restante après l'algorithme de Grover atteint au moins 128 bits (AES-256, ChaCha20, SHA-256…).",
+    },
+  },
+
+  // Noms d'algorithmes de la base qui portent une précision rédigée : en français, celui de
+  // la base convient tel quel. Les traductions donnent le leur, par identifiant.
+  algorithmNames: {} as Record<string, string>,
 
   // Un statut par crate, selon ce que le détecteur a trouvé (catalogue : seed dbt
   // `crate_statuses` de l'entrepôt). `short` sert aux axes des graphiques, `description`
@@ -122,3 +177,4 @@ export const fr = {
 export type Messages = typeof fr;
 export type StatusId = keyof Messages["statuses"];
 export type LevelId = keyof Messages["levels"];
+export type ClassificationId = keyof Messages["classifications"];

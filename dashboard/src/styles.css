@@ -114,7 +114,62 @@ a {
   outline: 1px solid var(--border);
 }
 
-/* Les deux niveaux côte à côte, l'un sous l'autre quand la place manque. */
+/* Navigation entre les pages : des onglets, la page courante soulignée. */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  margin-top: 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tabs a {
+  padding: 8px 0;
+  color: var(--text-secondary);
+  text-decoration: none;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -1px;
+}
+
+.tabs a:hover {
+  color: var(--text-primary);
+}
+
+.tabs a[aria-current="page"] {
+  color: var(--text-primary);
+  font-weight: 600;
+  border-bottom-color: var(--accent);
+}
+
+/* Sélecteur à boutons groupés (niveau de détection). */
+.segmented {
+  display: inline-flex;
+  margin: 8px 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.segmented button {
+  padding: 6px 14px;
+  font: inherit;
+  color: var(--text-primary);
+  background: var(--surface-1);
+  border: none;
+  cursor: pointer;
+}
+
+.segmented button + button {
+  border-left: 1px solid var(--border);
+}
+
+.segmented button[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--surface-1);
+  font-weight: 600;
+}
+
+/* Les cartes côte à côte, l'une sous l'autre quand la place manque. */
 .cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 500px), 1fr));
@@ -138,7 +193,13 @@ a {
   margin: 12px 0;
   padding: 10px 12px;
   background: var(--surface-0);
+  /* La bordure le distingue aussi hors d'une carte, sur le fond de la page. */
+  border: 1px solid var(--border);
   border-radius: 8px;
+}
+
+.precision p {
+  margin: 0 0 6px;
 }
 
 .precision p:last-child {
@@ -155,7 +216,7 @@ a {
 
 /* Observable Plot remplit les barres de `currentColor` par un attribut SVG ; une règle CSS
    l'emporte sur un attribut, et peut lire une variable (un attribut ne le peut pas). */
-.status-chart g[aria-label="bar"] {
+.bar-chart g[aria-label="bar"] {
   fill: var(--series-1);
 }
 

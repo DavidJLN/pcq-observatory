@@ -1,18 +1,22 @@
-// La page du tableau de bord public. Pour l'instant une seule section, « État du dernier
-// passage », suivie des mesures de première rencontre.
-import { FirstContactTable } from "./components/FirstContactTable";
+// Le tableau de bord public : en-tête (titre, langue, navigation entre les pages), la page
+// courante, et le pied de page. Les données sont chargées une fois, ici, pour toutes les
+// pages : elles parlent du même passage.
+import { useMemo } from "react";
+import { AlgorithmsPage } from "./components/AlgorithmsPage";
 import { LanguageSwitcher } from "./components/LanguageSwitcher";
-import { LevelCard } from "./components/LevelCard";
-import type { CorpusMeasures, MeasureLevel } from "./data/corpusMeasures";
-import { selectLatestPass, splitByDetection, type StatusCountRow } from "./data/latestPass";
+import { StatusPage } from "./components/StatusPage";
+import type { AlgorithmCountRow } from "./data/algorithms";
+import type { CorpusMeasures } from "./data/corpusMeasures";
+import { selectLatestPass, type StatusCountRow } from "./data/latestPass";
 import { useJson } from "./data/useJson";
-import { formatCount, formatDate } from "./i18n/format";
 import { useLanguage } from "./i18n/LanguageContext";
+import { hashOf, PAGES, usePage, type Page } from "./navigation";
 
 const REPOSITORY = "https://github.com/DavidJLN/pcq-observatory";
 
 export function App() {
   const { t } = useLanguage();
+  const page = usePage();
   return (
     <>
       <header className="page-header">
@@ -22,8 +26,9 @@ export function App() {
         </div>
         <LanguageSwitcher />
       </header>
+      <Navigation current={page} />
       <main>
-        <Dashboard />
+        <Dashboard page={page} />
       </main>
       <footer>
         <a href={REPOSITORY}>{t.footer.source}</a>
@@ -34,55 +39,46 @@ export function App() {
   );
 }
 
-function Dashboard() {
-  const { language, t } = useLanguage();
-  const counts = useJson<StatusCountRow[]>("status_counts.json");
-  const measures = useJson<CorpusMeasures>("corpus_measures.json");
+// Des liens (et non des boutons) : chaque page a son adresse, qu'on peut ouvrir dans un
+// nouvel onglet ou partager. aria-current signale la page courante aux lecteurs d'écran.
+function Navigation({ current }: { current: Page }) {
+  const { t } = useLanguage();
+  return (
+    <nav className="tabs" aria-label={t.pages.label}>
+      {PAGES.map((page) => (
+        <a key={page} href={hashOf(page)} aria-current={page === current ? "page" : undefined}>
+          {t.pages[page]}
+        </a>
+      ))}
+    </nav>
+  );
+}
 
-  if (counts.state === "error" || measures.state === "error") {
+function Dashboard({ page }: { page: Page }) {
+  const { t } = useLanguage();
+  const counts = useJson<StatusCountRow[]>("status_counts.json");
+  const algorithms = useJson<AlgorithmCountRow[]>("algorithm_counts.json");
+  const measures = useJson<CorpusMeasures>("corpus_measures.json");
+  // Calculé une fois par chargement : les pages redessinent leurs graphiques quand le
+  // passage change, pas à chaque rendu.
+  const pass = useMemo(
+    () => (counts.state === "ready" ? selectLatestPass(counts.data) : null),
+    [counts],
+  );
+
+  const loads = [counts, algorithms, measures];
+  if (loads.some((load) => load.state === "error")) {
     return <p role="alert">{t.loadError}</p>;
   }
-  if (counts.state === "loading" || measures.state === "loading") {
+  if (algorithms.state !== "ready" || measures.state !== "ready" || counts.state !== "ready") {
     return <p>{t.loading}</p>;
   }
-  const pass = selectLatestPass(counts.data);
   if (pass === null) {
     return <p>{t.noData}</p>;
   }
-
-  // Échelle commune aux deux graphiques : la plus grande barre tracée, tous niveaux
-  // confondus (au moins 1, pour qu'un passage sans aucune détection garde un axe).
-  const maxCount = Math.max(
-    1,
-    ...pass.levels.flatMap((level) =>
-      splitByDetection(level.statuses).detected.map((row) => row.crate_count),
-    ),
-  );
-
-  return (
-    <>
-      <section>
-        <h2>{t.latestPass.heading}</h2>
-        <p>
-          {t.latestPass.scope(
-            formatCount(language, pass.levels[0].populationCount),
-            formatDate(language, pass.dumpDate),
-            pass.detectorVersion,
-          )}
-        </p>
-        <p className="muted">{t.latestPass.reading}</p>
-        <div className="cards">
-          {pass.levels.map((level) => (
-            <LevelCard
-              key={level.level}
-              pass={level}
-              measure={measures.data.corpus[level.level.toLowerCase() as MeasureLevel]?.total}
-              maxCount={maxCount}
-            />
-          ))}
-        </div>
-      </section>
-      <FirstContactTable batches={measures.data.first_contact} />
-    </>
+  return page === "algorithms" ? (
+    <AlgorithmsPage rows={algorithms.data} pass={pass} measures={measures.data} />
+  ) : (
+    <StatusPage pass={pass} measures={measures.data} />
   );
 }

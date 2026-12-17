@@ -14,6 +14,12 @@ export const en: Messages = {
   loadError: "The data could not be loaded.",
   noData: "No pass has been published yet.",
 
+  pages: {
+    label: "Pages",
+    status: "Latest pass",
+    algorithms: "Algorithms",
+  },
+
   latestPass: {
     heading: "Latest pass",
     scope: (population: string, date: string, detector: string) =>
@@ -55,7 +61,7 @@ export const en: Messages = {
       `Precision on the corpus: ${precision} (95% CI: ${interval})`,
     recall: (recall: string, interval: string) => `recall: ${recall} (${interval})`,
     caveat: (crates: string) =>
-      `Measured on ${crates} hand-labelled crates the detector was tuned on: these figures are optimistic. The first encounter, below, is the honest estimate.`,
+      `Measured on ${crates} hand-labelled crates the detector was tuned on: these figures are optimistic. The honest estimate is the first encounter, at the bottom of the “Latest pass” page.`,
   },
 
   firstContact: {
@@ -69,9 +75,63 @@ export const en: Messages = {
     recall: (level: string) => `${level} recall`,
   },
 
+  algorithms: {
+    heading: "Detected algorithms",
+    intro: (population: string, date: string) =>
+      `For each algorithm in the knowledge base, the number of crates in which it is detected, among the ${population} of the latest pass (${date} dump). A crate counts once per algorithm, however many places it appears in, and once for each algorithm it uses.`,
+    levelPicker: "Detection level",
+    none: "No algorithm of this class is detected.",
+    undetected: (names: string) => `In the knowledge base, never detected: ${names}.`,
+    chartLabel: (classification: string, level: string) =>
+      `Number of crates by algorithm, ${classification}, level ${level}`,
+  },
+
   footer: {
     source: "Source code and method",
     results: "All detector measurements",
+  },
+
+  classifications: {
+    "classically-broken": {
+      short: "Already broken",
+      description: "Broken without any quantum computer (MD5, SHA-1, 3DES…): the most urgent risk.",
+    },
+    "quantum-vulnerable": {
+      short: "Quantum-vulnerable",
+      description:
+        "Asymmetric algorithms broken by Shor's algorithm on a quantum computer (RSA, ECDSA, ECDH, Ed25519, X25519…).",
+    },
+    "quantum-weakened": {
+      short: "Quantum-weakened",
+      description:
+        "Symmetric or hash algorithms left with less than 128 bits of security after Grover's algorithm (AES-128, SHA-224…): to keep an eye on.",
+    },
+    hybrid: {
+      short: "Hybrid",
+      description:
+        "A classical and a post-quantum algorithm combined (X25519MLKEM768…): the smooth transition.",
+    },
+    "quantum-resistant": {
+      short: "Post-quantum",
+      description: "Designed to withstand a quantum computer (ML-KEM, ML-DSA, SLH-DSA…).",
+    },
+    "quantum-safe-symmetric": {
+      short: "Symmetric with enough margin",
+      description:
+        "Symmetric or hash algorithms keeping at least 128 bits of security after Grover's algorithm (AES-256, ChaCha20, SHA-256…).",
+    },
+  },
+
+  algorithmNames: {
+    "rsa-signature": "RSA (signature)",
+    "rsa-encryption": "RSA (encryption)",
+    "schnorr-bip340": "Schnorr (BIP-340)",
+    dh: "Diffie-Hellman (finite field)",
+    kyber: "Kyber (ML-KEM pre-standard)",
+    dilithium: "Dilithium (ML-DSA pre-standard)",
+    "sphincs-plus": "SPHINCS+ (SLH-DSA pre-standard)",
+    falcon: "Falcon (future FN-DSA)",
+    sntrup761: "sntrup761 (NTRU Prime)",
   },
 
   statuses: {

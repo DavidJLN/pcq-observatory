@@ -22,13 +22,59 @@ function seedStatuses(): string[] {
     .map((line) => line.split(",")[0]);
 }
 
+// La base de connaissances du détecteur : chaque algorithme y a un identifiant, un nom (en
+// partie en français) et une classification. Lecture par expressions régulières, sans
+// bibliothèque YAML : seuls ces trois champs simples servent ici.
+interface KnownAlgorithm {
+  id: string;
+  name: string;
+  classification: string;
+}
+
+function knowledgeBase(): KnownAlgorithm[] {
+  const yaml = readFileSync(
+    new URL("../../../detector/src/pqcobs/knowledge/algorithms.yaml", import.meta.url),
+    "utf-8",
+  );
+  // Un algorithme par bloc « - id: … » ; ses champs suivent, indentés.
+  return yaml
+    .split(/^- id: /m)
+    .slice(1)
+    .map((block) => ({
+      id: block.split("\n")[0].trim(),
+      name: block.match(/^\s+name: (.+)$/m)?.[1].trim() ?? "",
+      classification: block.match(/^\s+classification: (\S+)/m)?.[1] ?? "",
+    }));
+}
+
 describe("traductions", () => {
-  it("lit bien la seed (garde-fou du test lui-même)", () => {
+  it("lisent bien la seed et la base (garde-fou du test lui-même)", () => {
     expect(seedStatuses()).toContain("classically-broken");
+    expect(knowledgeBase()).toContainEqual({
+      id: "ml-kem",
+      name: "ML-KEM",
+      classification: "quantum-resistant",
+    });
   });
 
   it.each(LANGUAGES)("traduisent chaque statut du catalogue, et seulement eux (%s)", (lang) => {
     expect(Object.keys(MESSAGES[lang].statuses).sort()).toEqual(seedStatuses().sort());
+  });
+
+  it.each(LANGUAGES)("traduisent chaque classification de la base, et seulement elles (%s)", (lang) => {
+    const classifications = [...new Set(knowledgeBase().map((a) => a.classification))];
+    expect(Object.keys(MESSAGES[lang].classifications).sort()).toEqual(classifications.sort());
+  });
+
+  // Les noms entre parenthèses portent une précision rédigée en français (« RSA
+  // (chiffrement) ») : l'anglais et l'allemand doivent en avoir leur version. Les autres
+  // noms (« ML-KEM », « SHA-256 ») sont les mêmes dans toutes les langues.
+  it.each(["en", "de"] as const)("traduisent chaque nom d'algorithme rédigé (%s)", (lang) => {
+    const described = knowledgeBase()
+      .filter((a) => a.name.includes("("))
+      .map((a) => a.id);
+    expect(described.length).toBeGreaterThan(0);
+    expect(Object.keys(MESSAGES[lang].algorithmNames).sort()).toEqual(described.sort());
   });
 
   it.each(LANGUAGES)("n'ont aucun texte vide (%s)", (lang) => {
