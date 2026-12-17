@@ -1,5 +1,5 @@
 # Intégration continue : à chaque push ou pull request, on vérifie lint + tests du détecteur,
-# de la GitHub Action, du pipeline et de l'entrepôt.
+# de la GitHub Action, du pipeline, du tableau de bord et de l'entrepôt.
 name: CI
 
 on:
@@ -87,6 +87,31 @@ jobs:
       - name: Validation Dagster
         working-directory: pipeline
         run: dagster definitions validate
+
+  # Le tableau de bord (React + TypeScript) : types, tests, puis construction du site, qui
+  # doit réussir avec les données commitées dans dashboard/public/data/.
+  dashboard:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: dashboard
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+      # `npm ci` installe exactement les versions de package-lock.json (jamais de mise à jour
+      # silencieuse), et échoue si package.json et le verrou ne s'accordent pas.
+      - name: Installation
+        run: npm ci
+      - name: Types
+        run: npm run typecheck
+      - name: Tests
+        run: npm test
+      - name: Construction du site
+        run: npm run build
 
   warehouse:
     runs-on: ubuntu-latest
