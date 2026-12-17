@@ -1,0 +1,76 @@
+/* Styles propres à la console, en plus de ceux du tableau de bord (styles.css). */
+
+.alert,
+.notice {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-1);
+}
+
+.alert {
+  border-color: #c62828;
+}
+
+button.primary {
+  padding: 6px 14px;
+  font: inherit;
+  color: var(--surface-1);
+  background: var(--accent);
+  border: none;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+button.primary:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* Pastille de statut : toujours accompagnée de son libellé, la couleur ne fait que doubler. */
+.badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  border: 1px solid currentColor;
+}
+
+.badge.success {
+  color: #1b7f3a;
+}
+
+.badge.failure {
+  color: #c62828;
+}
+
+.badge.active {
+  color: var(--accent);
+}
+
+.badge.neutral {
+  color: var(--text-secondary);
+}
+
+@media (prefers-color-scheme: dark) {
+  .badge.success {
+    color: #4cc970;
+  }
+
+  .badge.failure {
+    color: #f06262;
+  }
+
+  .alert {
+    border-color: #f06262;
+  }
+}
+
+.automations {
+  list-style: none;
+  padding: 0;
+}
+
+.automations li {
+  margin: 6px 0;
+}

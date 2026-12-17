@@ -143,6 +143,7 @@ python -m pqcobs_pipeline.dashboard_export   # entrepôt → dashboard/public/da
 (cd dashboard && npm ci)       # tableau de bord (phase 4) : Node.js ≥ 26
 (cd dashboard && npm test && npm run typecheck)   # tests et types, comme en CI
 (cd dashboard && npm run dev)  # serveur de développement sur http://localhost:5173
+(cd dashboard && npm run console)   # console d'exploitation locale (dagster dev doit tourner)
 ```
 
 dbt se lance toujours depuis `warehouse/` : il y trouve `profiles.yml`, et les chemins vers

@@ -18,8 +18,9 @@ npm ci              # installe exactement les versions de package-lock.json
 npm run dev         # serveur de développement sur http://localhost:5173 (rechargement à chaud)
 npm test            # tests (Vitest)
 npm run typecheck   # vérification des types, dont la complétude des traductions
-npm run build       # construit le site statique dans dist/ (types vérifiés d'abord)
+npm run build       # construit le site statique dans dist/ (types vérifiés d'abord, console exclue)
 npm run preview     # sert dist/ en local, pour voir le site tel qu'il sera publié
+npm run console     # console d'exploitation sur http://localhost:5173/console.html (voir plus bas)
 ```
 
 Pile : React 19, TypeScript, Vite (serveur et construction), Vitest + Testing Library (tests,
@@ -61,6 +62,42 @@ passe par un artefact, et le dépôt ne contient que les sources.
   du niveau. Sous chaque classe, les algorithmes de la base jamais détectés : l'absence
   d'algorithmes post-quantiques est un constat en soi. Une seule échelle pour toutes les
   classes et les deux niveaux.
+
+## Console d'exploitation (locale)
+
+Une page à part, `console.html`, pour piloter le pipeline sans ouvrir l'interface de Dagster :
+
+- **voir l'état** : dernière production du dump de crates.io, de la population (avec le
+  nombre de crates qui restent à scanner) et de l'export du tableau de bord ; schedules et
+  sensor actifs ou non ; les 15 dernières exécutions, avec leur statut et leur durée.
+  L'état est relu toutes les 5 secondes ;
+- **lancer les jobs manuels** `refresh_population` et `build_warehouse`, après confirmation,
+  et pas pendant qu'une exécution du même job est en cours. `crate_scan_job` n'y figure
+  pas : il porte sur une crate précise, c'est le sensor qui le lance.
+
+Pour s'en servir, Dagster d'abord (voir CLAUDE.md), puis la console :
+
+```sh
+(cd pipeline && dagster dev)     # depuis la racine du dépôt, venv activé
+(cd dashboard && npm run console)
+```
+
+Choix techniques :
+
+- **API GraphQL de Dagster** (`src/console/dagster.ts`) : une requête lit tout l'état d'un
+  coup, une mutation (`launchRun`) lance un job. Les erreurs prévues par Dagster (job
+  introuvable, code qui ne se charge pas) arrivent dans la réponse ; elles sont rendues en
+  exceptions, pour qu'aucune ne passe pour un état vide.
+- **Relais par le serveur de développement** : la console appelle `/dagster/graphql`, que
+  Vite relaie vers `http://localhost:3000` (`DAGSTER_URL` pour une autre adresse). Le
+  navigateur ne parle qu'à une adresse, sans réglage CORS côté Dagster.
+- **Jamais publiée** : `npm run build` ne construit que `index.html`, puis
+  `scripts/check-public-build.mjs` vérifie que rien de la console n'est entré dans `dist/`
+  (page ou code) et fait échouer la construction sinon. Ce contrôle tourne en CI et avant
+  chaque publication. Sans authentification dans Dagster, une console publiée laisserait
+  n'importe qui lancer des jobs.
+- **En français seulement** : la console est un outil local d'exploitation ; la règle
+  trilingue vaut pour le site public.
 
 ## Langues
 
