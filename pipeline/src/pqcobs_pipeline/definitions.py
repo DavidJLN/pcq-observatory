@@ -30,9 +30,8 @@ from dagster import (
     AssetExecutionContext,
     AssetKey,
     ConfigurableResource,
-    DagsterRun,
+    DagsterInstance,
     DagsterRunStatus,
-    DefaultScheduleStatus,
     DefaultSensorStatus,
     Definitions,
     DynamicPartitionsDefinition,
@@ -43,7 +42,6 @@ from dagster import (
     RetryRequested,
     RunRequest,
     RunsFilter,
-    ScheduleDefinition,
     SensorEvaluationContext,
     SensorResult,
     SkipReason,
@@ -61,7 +59,7 @@ from dagster_dbt import (
 from pqcobs.fetch import CRATES_IO, SourceError
 from pqcobs.knowledge import KnowledgeBase, load_knowledge
 
-from pqcobs_pipeline.automation import plan_scans, refresh_skip_reason
+from pqcobs_pipeline.automation import plan_scans, refresh_skip_reason, warehouse_skip_reason
 from pqcobs_pipeline.crates_io import (
     DUMP_URL,
     POPULATION_COLUMNS,
@@ -82,7 +80,7 @@ from pqcobs_pipeline.scan import (
     pending_releases,
     scan_release,
 )
-from pqcobs_pipeline.warehouse import manifest_is_stale
+from pqcobs_pipeline.warehouse import latest_input_time, manifest_is_stale
 
 # pipeline/src/pqcobs_pipeline/ → src/ → pipeline/ → racine du dépôt. Le dossier `data/` est
 # ignoré par git (données téléchargées ou produites).
@@ -379,10 +377,10 @@ def dashboard_data(
 
 
 # --- Automatisation --------------------------------------------------------------------------
-# Un *job* est un ensemble d'assets à produire ensemble ; un *schedule* le lance à heure fixe ;
-# un *sensor* est une fonction que le démon de `dagster dev` appelle à intervalle régulier et
-# qui décide, d'après l'état du monde, quelles exécutions demander. Tous deux ne tournent que
-# si `dagster dev` tourne.
+# Un *job* est un ensemble d'assets à produire ensemble ; un *sensor* est une fonction que le
+# démon de `dagster dev` appelle à intervalle régulier et qui décide, d'après l'état du monde,
+# quelles exécutions demander. Pas de *schedule* (lancement à heure fixe) : rien ne tourne quand
+# `dagster dev` est arrêté, et les trois sensors rattrapent le retard dès qu'il redémarre.
 
 # Le dump et la population, recalculés ensemble, et l'export de la base de connaissances
 # (quelques Ko, réécrit à l'identique tant que le détecteur ne change pas).
@@ -397,17 +395,6 @@ crate_scan_job = define_asset_job("crate_scan_job", selection=[crate_scan])
 # L'entrepôt, reconstruit en entier depuis les fichiers (modèles et tests dbt), puis l'export
 # du tableau de bord, qui n'a lieu que si les tests de ses tables passent.
 warehouse_job = define_asset_job("build_warehouse", selection=[warehouse_models, dashboard_data])
-
-# Le lundi à 06 h. Rien ne se perd à construire
-# trop tôt : une crate pas encore scannée a le statut not-scanned, et le build suivant (ou
-# un lancement à la main depuis l'interface) recalcule tout, l'historique compris.
-weekly_warehouse = ScheduleDefinition(
-    name="weekly_warehouse",
-    job=warehouse_job,
-    cron_schedule="0 6 * * 1",
-    execution_timezone="Europe/Paris",
-    default_status=DefaultScheduleStatus.RUNNING,
-)
 
 # Étiquette posée sur chaque scan demandé par le sensor : l'empreinte du détecteur. Elle permet
 # de retrouver ce qui a déjà été demandé pour ce détecteur.
@@ -425,12 +412,28 @@ def _today() -> date:
     return date.today()
 
 
-def _is_refresh(run: DagsterRun) -> bool:
-    """L'exécution recalcule la population : par le job, ou en matérialisant l'asset dans
-    l'interface (Dagster nomme alors le job `__ASSET_JOB` et note les assets choisis)."""
-    return run.job_name == refresh_population_job.name or population.key in (
-        run.asset_selection or ()
+def _in_flight(instance: DagsterInstance, job_name: str, asset: AssetKey) -> bool:
+    """Une exécution en attente ou en cours produit `asset` : par le job `job_name`, ou en le
+    matérialisant dans l'interface (Dagster nomme alors le job `__ASSET_JOB` et note les assets
+    choisis)."""
+    return any(
+        run.job_name == job_name or asset in (run.asset_selection or ())
+        for run in instance.get_runs(RunsFilter(statuses=_UNFINISHED))
     )
+
+
+def _already_requested(instance: DagsterInstance, job_name: str, run_key: str) -> bool:
+    """Un sensor a déjà demandé cette exécution, quel que soit son sort."""
+    filters = RunsFilter(job_name=job_name, tags={RUN_KEY_TAG: run_key})
+    return bool(instance.get_runs(filters, limit=1))
+
+
+def _last_build_start(instance: DagsterInstance) -> float | None:
+    """Le début de la dernière construction réussie de l'entrepôt, lancée ou non à la main."""
+    records = instance.get_run_records(
+        RunsFilter(job_name=warehouse_job.name, statuses=[DagsterRunStatus.SUCCESS]), limit=1
+    )
+    return records[0].start_time if records else None
 
 
 # Toutes les 10 minutes : l'âge du dump se compte en jours. Le premier passage a lieu dès le
@@ -453,15 +456,8 @@ def refresh_sensor(
     reason = refresh_skip_reason(
         latest_dump_date(data_directory.root / "populations"),
         today=today,
-        in_flight=any(
-            _is_refresh(run) for run in context.instance.get_runs(RunsFilter(statuses=_UNFINISHED))
-        ),
-        attempted=bool(
-            context.instance.get_runs(
-                RunsFilter(job_name=refresh_population_job.name, tags={RUN_KEY_TAG: run_key}),
-                limit=1,
-            )
-        ),
+        in_flight=_in_flight(context.instance, refresh_population_job.name, population.key),
+        attempted=_already_requested(context.instance, refresh_population_job.name, run_key),
     )
     if reason:
         return SkipReason(reason)
@@ -517,6 +513,41 @@ def scan_sensor(
     )
 
 
+@sensor(
+    job=warehouse_job,
+    minimum_interval_seconds=120,
+    default_status=DefaultSensorStatus.RUNNING,
+)
+def warehouse_sensor(
+    context: SensorEvaluationContext, data_directory: DataDirectory
+) -> SensorResult | SkipReason:
+    """Reconstruit l'entrepôt une fois les scans finis, si ses données ont changé.
+
+    Une construction lancée à la main compte aussi. La décision est dans
+    `automation.warehouse_skip_reason`.
+    """
+    instance, root = context.instance, data_directory.root
+    pending = pending_releases(latest_population(root / "populations"), root / "scans", DETECTOR)
+    scans = instance.get_runs(
+        RunsFilter(job_name=crate_scan_job.name, tags={DETECTOR_TAG: DETECTOR})
+    )
+    requested = {run.tags["dagster/partition"] for run in scans}
+    inputs_at = latest_input_time(root)
+    run_key = f"warehouse/{inputs_at}"  # une demande au plus par état des données
+    reason = warehouse_skip_reason(
+        inputs_at=inputs_at,
+        built_at=_last_build_start(instance),
+        building=_in_flight(instance, warehouse_job.name, dashboard_data.key),
+        producing=_in_flight(instance, refresh_population_job.name, population.key)
+        or _in_flight(instance, crate_scan_job.name, crate_scan.key),
+        to_request=sum(partition_key(release) not in requested for release in pending),
+        attempted=_already_requested(instance, warehouse_job.name, run_key),
+    )
+    if reason:
+        return SkipReason(reason)
+    return SensorResult(run_requests=[RunRequest(run_key=run_key)])
+
+
 defs = Definitions(
     assets=[
         crates_io_dump,
@@ -527,8 +558,7 @@ defs = Definitions(
         dashboard_data,
     ],
     jobs=[refresh_population_job, crate_scan_job, warehouse_job],
-    schedules=[weekly_warehouse],
-    sensors=[refresh_sensor, scan_sensor],
+    sensors=[refresh_sensor, scan_sensor, warehouse_sensor],
     resources={
         "crates_io": CratesIo(),
         "data_directory": DataDirectory(path=str(DEFAULT_DATA_DIR)),

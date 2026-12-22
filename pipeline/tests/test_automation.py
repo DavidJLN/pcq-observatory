@@ -5,6 +5,7 @@ démon de `dagster dev` : elle regarde l'état du monde et demande des exécutio
 est une fonction pure, testée ici sans Dagster ; le sensor ne fait que lui fournir l'état.
 """
 
+import os
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -18,6 +19,8 @@ from dagster import (
     SensorResult,
     SkipReason,
     build_sensor_context,
+    job,
+    op,
 )
 
 import pqcobs_pipeline.definitions as definitions
@@ -28,6 +31,7 @@ from pqcobs_pipeline.automation import (
     REFRESH_AFTER,
     plan_scans,
     refresh_skip_reason,
+    warehouse_skip_reason,
 )
 from pqcobs_pipeline.crates_io import CrateRelease, write_population
 from pqcobs_pipeline.definitions import (
@@ -39,6 +43,8 @@ from pqcobs_pipeline.definitions import (
     refresh_population_job,
     refresh_sensor,
     scan_sensor,
+    warehouse_job,
+    warehouse_sensor,
 )
 
 PENDING = [f"crate{i}@1.0.0" for i in range(500)]
@@ -143,6 +149,59 @@ def test_failed_refresh_waits_for_the_next_day() -> None:
     old = TODAY - timedelta(days=30)
 
     assert refresh_skip_reason(old, today=TODAY, in_flight=False, attempted=True) is not None
+
+
+# --- Reconstruire l'entrepôt quand ses données ont changé -------------------------------------
+
+
+def warehouse_decision(**changes: object) -> str | None:
+    """La décision, à partir d'un cas où il faut construire (données plus récentes, tout est
+    calme) dont `changes` modifie un ou plusieurs éléments."""
+    state: dict = {
+        "inputs_at": 200.0,
+        "built_at": 100.0,
+        "building": False,
+        "producing": False,
+        "to_request": 0,
+        "attempted": False,
+    }
+    return warehouse_skip_reason(**(state | changes))
+
+
+def test_warehouse_older_than_its_data_is_rebuilt() -> None:
+    assert warehouse_decision() is None
+
+
+def test_warehouse_never_built_is_built() -> None:
+    assert warehouse_decision(built_at=None) is None
+
+
+def test_up_to_date_warehouse_is_kept() -> None:
+    assert warehouse_decision(built_at=300.0) is not None
+
+
+def test_warehouse_waits_for_data() -> None:
+    assert warehouse_decision(inputs_at=None, built_at=None) is not None
+
+
+def test_warehouse_waits_for_running_work() -> None:
+    # Construire pendant les scans donnerait un passage à moitié fait, à refaire ensuite.
+    assert warehouse_decision(building=True) is not None
+    assert warehouse_decision(producing=True) is not None
+
+
+def test_warehouse_waits_for_scans_not_requested_yet() -> None:
+    # Juste après un nouveau dump, le sensor de scan n'a encore rien demandé : aucun scan en
+    # cours, et pourtant tout reste à faire. Même chose quand le disjoncteur est ouvert.
+    reason = warehouse_decision(to_request=42)
+
+    assert reason is not None
+    assert "42" in reason
+
+
+def test_failed_build_is_not_repeated_on_the_same_data() -> None:
+    # Un test dbt rouge le resterait : on attend que les données changent.
+    assert warehouse_decision(attempted=True) is not None
 
 
 # --- Les sensors, branchés dans Dagster ------------------------------------------------------
@@ -280,10 +339,123 @@ def test_refresh_sensor_waits_for_a_refresh_launched_by_hand(
     assert isinstance(refresh_sensor_on(tmp_path, monkeypatch, TODAY, [unrelated]), SensorResult)
 
 
+def warehouse_sensor_on(
+    tmp_path: Path, scanned: list[str], runs: list[DagsterRun], scanned_at: float = 2000
+) -> SensorResult | SkipReason:
+    """Évalue le sensor de l'entrepôt : population de 3 crates, `scanned` faites sur disque à
+    l'instant `scanned_at` (en secondes Unix), et `runs` = exécutions déjà lancées."""
+    data = tmp_path / "data"
+    snapshot = data / "populations" / "2026-12-11.jsonl"
+    write_population(RELEASES, snapshot, TIMESTAMP)
+    os.utime(snapshot, (1000, 1000))
+    for key in scanned:
+        summary = data / "scans" / DETECTOR / key / "scan.json"
+        summary.parent.mkdir(parents=True, exist_ok=True)
+        summary.write_text("{}")
+        os.utime(summary, (scanned_at, scanned_at))
+    instance = DagsterInstance.ephemeral()
+    for run in runs:
+        instance.add_run(run)
+    context = build_sensor_context(
+        instance=instance, resources={"data_directory": DataDirectory(path=str(data))}
+    )
+    return warehouse_sensor(context)
+
+
+ALL_SCANNED = ["alpha@1.0.0", "beta@2.0.0", "gamma@3.0.0"]
+
+
+def test_warehouse_sensor_builds_once_per_state_of_the_data(tmp_path: Path) -> None:
+    result = warehouse_sensor_on(tmp_path, ALL_SCANNED, runs=[])
+
+    assert isinstance(result, SensorResult)
+    (request,) = result.run_requests
+    assert request.run_key is not None
+    assert warehouse_sensor.job_name == warehouse_job.name
+
+    failed = DagsterRun(
+        job_name=warehouse_job.name,
+        status=DagsterRunStatus.FAILURE,
+        tags={"dagster/run_key": request.run_key},
+    )
+    assert isinstance(warehouse_sensor_on(tmp_path, ALL_SCANNED, [failed]), SkipReason)
+
+    # Des crates rescannées depuis : les données ont changé, nouvel essai.
+    retried = warehouse_sensor_on(tmp_path, ALL_SCANNED, [failed], scanned_at=3000)
+    assert isinstance(retried, SensorResult)
+
+
+def test_warehouse_sensor_waits_for_the_scans(tmp_path: Path) -> None:
+    def scan_of(key: str, status: DagsterRunStatus) -> DagsterRun:
+        tags = {DETECTOR_TAG: DETECTOR, "dagster/partition": key}
+        return DagsterRun(job_name=crate_scan_job.name, status=status, tags=tags)
+
+    two = ALL_SCANNED[:2]
+    running = scan_of("gamma@3.0.0", DagsterRunStatus.STARTED)
+    failed = scan_of("gamma@3.0.0", DagsterRunStatus.FAILURE)
+
+    # Pas encore demandé, puis en cours : on attend. En échec définitif : on construit sans,
+    # la crate aura le statut not-scanned.
+    assert isinstance(warehouse_sensor_on(tmp_path, two, []), SkipReason)
+    assert isinstance(warehouse_sensor_on(tmp_path, two, [running]), SkipReason)
+    assert isinstance(warehouse_sensor_on(tmp_path, two, [failed]), SensorResult)
+
+
+def test_warehouse_sensor_waits_for_a_refresh_or_a_build(tmp_path: Path) -> None:
+    refresh = DagsterRun(job_name=refresh_population_job.name, status=DagsterRunStatus.STARTED)
+    build = DagsterRun(job_name=warehouse_job.name, status=DagsterRunStatus.STARTED)
+
+    assert isinstance(warehouse_sensor_on(tmp_path, ALL_SCANNED, [refresh]), SkipReason)
+    assert isinstance(warehouse_sensor_on(tmp_path, ALL_SCANNED, [build]), SkipReason)
+
+
+def test_warehouse_sensor_knows_builds_launched_by_hand(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Construit depuis la console, après le dernier scan : rien à refaire.
+    monkeypatch.setattr(definitions, "_last_build_start", lambda instance: 2500.0)
+    assert isinstance(warehouse_sensor_on(tmp_path, ALL_SCANNED, []), SkipReason)
+
+    # Construit pendant que des scans finissaient : à refaire.
+    monkeypatch.setattr(definitions, "_last_build_start", lambda instance: 1500.0)
+    assert isinstance(warehouse_sensor_on(tmp_path, ALL_SCANNED, []), SensorResult)
+
+
+def test_last_build_is_the_last_successful_one() -> None:
+    # Une construction en échec ne met pas l'entrepôt à jour : elle ne compte pas.
+    def build(instance: DagsterInstance, fails: bool) -> None:
+        @op
+        def dbt_build() -> None:
+            if fails:
+                raise RuntimeError("test dbt rouge")
+
+        @job(name=warehouse_job.name)
+        def fake_build() -> None:
+            dbt_build()
+
+        fake_build.execute_in_process(instance=instance, raise_on_error=False)
+
+    instance = DagsterInstance.ephemeral()
+    build(instance, fails=True)
+    assert definitions._last_build_start(instance) is None
+
+    build(instance, fails=False)
+    succeeded = definitions._last_build_start(instance)
+    assert succeeded is not None
+
+    build(instance, fails=True)
+    assert definitions._last_build_start(instance) == succeeded
+
+
 def test_automation_is_on_by_default() -> None:
     # Actifs dès le lancement de `dagster dev`.
     assert scan_sensor.default_status == DefaultSensorStatus.RUNNING
     assert refresh_sensor.default_status == DefaultSensorStatus.RUNNING
-    assert {s.name for s in defs.sensors} == {scan_sensor.name, refresh_sensor.name}
-    # weekly_warehouse : l'entrepôt, reconstruit ensuite (voir test_warehouse).
-    assert {s.name for s in defs.schedules} == {"weekly_warehouse"}
+    assert {s.name for s in defs.sensors} == {
+        refresh_sensor.name,
+        scan_sensor.name,
+        warehouse_sensor.name,
+    }
+    assert warehouse_sensor.default_status == DefaultSensorStatus.RUNNING
+    # Plus rien à heure fixe : le pipeline rattrape son retard dès que `dagster dev` tourne.
+    assert not defs.schedules

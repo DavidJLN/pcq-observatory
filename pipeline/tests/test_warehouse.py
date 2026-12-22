@@ -32,9 +32,8 @@ from pqcobs_pipeline.definitions import (
     warehouse_job,
     warehouse_models,
     warehouse_resource,
-    weekly_warehouse,
 )
-from pqcobs_pipeline.warehouse import manifest_is_stale
+from pqcobs_pipeline.warehouse import latest_input_time, manifest_is_stale
 
 PIPELINE = [crates_io_dump, population, crate_scan, knowledge_base]
 
@@ -42,6 +41,36 @@ PIPELINE = [crates_io_dump, population, crate_scan, knowledge_base]
 # --- Fraîcheur du manifeste -------------------------------------------------------------------
 # Un manifeste plus ancien qu'un modèle ou qu'un test ferait exécuter à Dagster une autre
 # version du projet que celle du dépôt (test renommé introuvable, modèle absent du graphe).
+
+
+@pytest.mark.parametrize(
+    "newest",
+    [
+        "populations/2026-12-11.jsonl",
+        "scans/0.0.1-abc/demo@1.0.0/scan.json",
+        "knowledge/0.0.1-abc/algorithms.jsonl",
+    ],
+)
+def test_latest_input_is_the_newest_file_the_warehouse_reads(tmp_path: Path, newest: str) -> None:
+    # Ce que lit le sensor de l'entrepôt pour savoir si les données ont changé.
+    for name in [
+        "populations/2026-12-11.jsonl",
+        "scans/0.0.1-abc/demo@1.0.0/scan.json",
+        "scans/0.0.1-abc/other@1.0.0/scan.json",
+        "knowledge/0.0.1-abc/algorithms.jsonl",
+        "warehouse.duckdb",  # une sortie, pas une entrée
+    ]:
+        path = tmp_path / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("", encoding="utf-8")
+        seconds = {newest: 2_000, "warehouse.duckdb": 9_000}.get(name, 1_000)
+        os.utime(path, (seconds, seconds))
+
+    assert latest_input_time(tmp_path) == 2_000
+
+
+def test_no_input_before_the_first_dump(tmp_path: Path) -> None:
+    assert latest_input_time(tmp_path) is None
 
 
 def dbt_project(root: Path) -> Path:
@@ -132,15 +161,9 @@ def test_singular_dbt_tests_are_checks_of_the_model_they_protect() -> None:
         assert (test, AssetKey(model)) in checks
 
 
-def test_warehouse_is_rebuilt_weekly() -> None:
-    # Un build lancé avant la fin des scans n'est pas faux (une crate pas encore scannée a le
-    # statut not-scanned), seulement moins complet.
-    assert weekly_warehouse.job_name == warehouse_job.name
-    assert weekly_warehouse.cron_schedule == "0 6 * * 1"
-    assert weekly_warehouse.execution_timezone == "Europe/Paris"
+def test_warehouse_job_also_exports_the_dashboard_data() -> None:
     selected = warehouse_job.selection.resolve(defs.resolve_asset_graph())
-    # Le build exporte aussi les données du tableau de bord : la semaine suivante, il n'y a
-    # plus qu'à les relire et les commiter.
+    # Après chaque reconstruction, il n'y a plus qu'à relire et commiter ces données.
     assert selected == set(warehouse_models.keys) | {dashboard_data.key}
 
 
