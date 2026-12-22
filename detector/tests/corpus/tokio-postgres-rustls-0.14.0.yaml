@@ -1,0 +1,19 @@
+crate: tokio-postgres-rustls
+version: 0.14.0
+checksum: 4c2ad44aa0ae96db89c4742212ed41645b2f597311ff6e1945542a4d9fadc2fb
+category: crypto-user
+labeled_on: 2026-12-22
+used:
+  - algorithm: sha-256
+    evidence: "src/lib.rs:93 — sha2::Sha256, liaison de canal tls-server-end-point"
+  - algorithm: sha-384
+    evidence: "src/lib.rs:94 — sha2::Sha384"
+  - algorithm: sha-512
+    evidence: "src/lib.rs:95 — sha2::Sha512"
+notes: >
+  Relie tokio-postgres à rustls. Le hachage du certificat du serveur lie
+  l'authentification à la connexion TLS (RFC 5929). Il est choisi d'après la signature
+  du certificat, mais chaque cas est écrit dans le code, comme dans sct. SHA-1 n'est
+  nommé que pour être remplacé par SHA-256. ECDSA et RSA ne sont que des identifiants.
+  TLS lui-même vient de rustls (N3), dont aucun fournisseur n'est activé par défaut.
+census: 2026-12-22

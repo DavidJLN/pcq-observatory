@@ -1,0 +1,12 @@
+crate: ureq
+version: 3.6.0
+checksum: d14ef2a0a9a4a8ae4425f87bf7e33a29dcbb7ccfa382d5becaae62dca7e588a4
+category: false-positive-trap
+labeled_on: 2026-12-22
+used: []
+notes: >
+  Client HTTP synchrone. Même cas que reqwest : le code nomme le fournisseur aws-lc-rs
+  de rustls (src/tls/rustls.rs), pas des algorithmes (N3), et la liste de
+  SignatureScheme n'est qu'un ensemble d'identifiants. Par rustls, hérite par défaut de
+  l'échange hybride X25519MLKEM768.
+census: 2026-12-22

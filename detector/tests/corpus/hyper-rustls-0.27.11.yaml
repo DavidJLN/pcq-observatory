@@ -1,0 +1,12 @@
+crate: hyper-rustls
+version: 0.27.11
+checksum: 9c0534eaceb2efbacd90cfc1e9263d6b58a94340cafa4f0c3f093181ff5826a1
+category: false-positive-trap
+labeled_on: 2026-12-22
+used: []
+notes: >
+  Connecteur HTTPS pour hyper, au-dessus de rustls. La version 0.27.10 est au corpus ;
+  mêmes conclusions. La feature par défaut aws-lc-rs ne fait qu'activer celle de rustls,
+  qui choisit les algorithmes (N3). Les seuls appels nommant un fournisseur sont dans
+  des modules de test.
+census: 2026-12-22

@@ -1,0 +1,11 @@
+crate: quinn
+version: 0.11.12
+checksum: 4051e23e9185c255a7e33ef59cdbca87a22d359052eecd22fc6b901fb37d9d11
+category: false-positive-trap
+labeled_on: 2026-12-22
+used: []
+notes: >
+  Transport QUIC asynchrone, au-dessus de quinn-proto. Aucun algorithme n'est nommé hors
+  des tests : la cryptographie est dans quinn-proto et rustls (N3). Par défaut, c'est le
+  fournisseur ring, sans post-quantique.
+census: 2026-12-22

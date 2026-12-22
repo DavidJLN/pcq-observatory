@@ -1,0 +1,77 @@
+crate: aws-lc-rs
+version: 1.20.0
+checksum: 2dbbdc8722ddc7f6da71858a981715a41419aec33c97fee383567cece1b67ba8
+category: crypto-library
+labeled_on: 2026-12-22
+used:
+  - algorithm: ml-kem
+    evidence: "src/kem.rs:85 — kem::ML_KEM_768 (aussi 512 et 1024)"
+  - algorithm: ml-dsa
+    evidence: "src/signature.rs:1198 — signature::ML_DSA_65 (aussi 44 et 87), stable et sans feature"
+  - algorithm: aes-128
+    evidence: "src/cipher.rs:560 — cipher::AES_128 (CBC, CTR, CFB…)"
+  - algorithm: aes-192
+    evidence: "src/cipher.rs:567 — cipher::AES_192 (CBC, CTR, CFB…)"
+  - algorithm: aes-256
+    evidence: "src/cipher.rs:574 — cipher::AES_256 (CBC, CTR, CFB…)"
+  - algorithm: aes-128-gcm
+    evidence: "src/aead/aes_gcm.rs:11 — aead::AES_128_GCM"
+  - algorithm: aes-192-gcm
+    evidence: "src/aead/aes_gcm.rs:19 — aead::AES_192_GCM"
+  - algorithm: aes-256-gcm
+    evidence: "src/aead/aes_gcm.rs:27 — aead::AES_256_GCM"
+  - algorithm: aes-128-gcm-siv
+    evidence: "src/aead/aes_gcm.rs:43 — aead::AES_128_GCM_SIV"
+  - algorithm: aes-256-gcm-siv
+    evidence: "src/aead/aes_gcm.rs:35 — aead::AES_256_GCM_SIV"
+  - algorithm: chacha20
+    evidence: "src/aead/quic.rs:138 — aead::quic::CHACHA20, protection des en-têtes QUIC"
+  - algorithm: chacha20-poly1305
+    evidence: "src/aead/chacha.rs:17 — aead::CHACHA20_POLY1305"
+  - algorithm: 3des
+    evidence: "src/cmac.rs:175 — cmac::DES_EDE3_FOR_LEGACY_USE_ONLY, CMAC seulement"
+  - algorithm: sha-1
+    evidence: "src/digest/sha.rs:72 — digest::SHA1_FOR_LEGACY_USE_ONLY"
+  - algorithm: sha-224
+    evidence: "src/digest/sha.rs:87 — digest::SHA224"
+  - algorithm: sha-256
+    evidence: "src/digest/sha.rs:105 — digest::SHA256"
+  - algorithm: sha-384
+    evidence: "src/digest/sha.rs:120 — digest::SHA384"
+  - algorithm: sha-512
+    evidence: "src/digest/sha.rs:138 — digest::SHA512"
+  - algorithm: sha-512-256
+    evidence: "src/digest/sha.rs:153 — digest::SHA512_256"
+  - algorithm: sha3-256
+    evidence: "src/digest/sha.rs:168 — digest::SHA3_256"
+  - algorithm: sha3-384
+    evidence: "src/digest/sha.rs:183 — digest::SHA3_384"
+  - algorithm: sha3-512
+    evidence: "src/digest/sha.rs:198 — digest::SHA3_512"
+  - algorithm: hmac
+    evidence: "src/hmac.rs:173 — hmac::HMAC_SHA256"
+  - algorithm: cmac
+    evidence: "src/cmac.rs:153 — cmac::AES_128"
+  - algorithm: hkdf
+    evidence: "src/hkdf.rs:72 — hkdf::HKDF_SHA256"
+  - algorithm: pbkdf2
+    evidence: "src/pbkdf2.rs:129 — pbkdf2::PBKDF2_HMAC_SHA256"
+  - algorithm: ecdsa
+    evidence: "src/signature.rs:1141 — signature::ECDSA_P256_SHA256_ASN1_SIGNING"
+  - algorithm: ed25519
+    evidence: "src/signature.rs:1190 — signature::ED25519"
+  - algorithm: rsa-signature
+    evidence: "src/signature.rs:879 — signature::RSA_PSS_SHA256"
+  - algorithm: rsa-encryption
+    evidence: "src/rsa/encryption/oaep.rs:28 — rsa::OAEP_SHA256_MGF1SHA256 (aussi PKCS#1 v1.5)"
+  - algorithm: ecdh
+    evidence: "src/agreement.rs:150 — agreement::ECDH_P256 (aussi P-384 et P-521)"
+  - algorithm: x25519
+    evidence: "src/agreement.rs:172 — agreement::X25519"
+notes: >
+  Boîte à outils au-dessus de la bibliothèque C AWS-LC (crate aws-lc-sys). Le code Rust
+  appelle une fonction C propre à chaque algorithme : il compte (règle 4, « appelé »), à
+  la différence des simples déclarations `extern` d'une crate -sys. DES seul et 3DES en
+  chiffrement exigent la feature legacy-des, Keccak-256 la feature unstable : non
+  étiquetés. TLS PRF, SSKDF, SSHKDF et KBKDF sont absents du catalogue.
+census: 2026-12-22

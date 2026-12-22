@@ -1,0 +1,14 @@
+crate: reqwest
+version: 0.13.5
+checksum: 16a1cfa75cc186dd73d5818e510e042e40927bccc9c236b061cea97e1eb08029
+category: false-positive-trap
+labeled_on: 2026-12-22
+used: []
+notes: >
+  Client HTTP. La crate nomme un fournisseur (src/async_impl/client.rs,
+  rustls::crypto::aws_lc_rs::default_provider), pas des algorithmes : suites et échange
+  de clé sont choisis dans rustls (N3), comme pour hyper-rustls. La liste de
+  SignatureScheme (src/tls.rs) appartient à NoVerifier, qui ne vérifie rien :
+  identifiants de protocole (règle 4). À signaler dans le rapport : par rustls et
+  aws-lc-rs, reqwest hérite par défaut de l'échange hybride X25519MLKEM768.
+census: 2026-12-22

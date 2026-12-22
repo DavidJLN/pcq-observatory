@@ -1,0 +1,21 @@
+crate: quinn-proto
+version: 0.11.19
+checksum: 0e750cca55fe4f0439a15d0bb529da9651e79993e8e72c61a899a36d462befbe
+category: crypto-user
+labeled_on: 2026-12-22
+used:
+  - algorithm: aes-128-gcm
+    evidence: "src/crypto/rustls.rs:195 — aead::AES_128_GCM, étiquette d'intégrité des paquets Retry"
+  - algorithm: aes-256-gcm
+    evidence: "src/crypto/ring_like.rs:30 — aead::AES_256_GCM, chiffrement des jetons d'adresse"
+  - algorithm: hkdf
+    evidence: "src/crypto/ring_like.rs:26 — hkdf::HKDF_SHA256, clé des jetons"
+  - algorithm: hmac
+    evidence: "src/config/mod.rs:189 — hmac::HMAC_SHA256, jetons de réinitialisation"
+  - algorithm: sha-256
+    evidence: "src/config/mod.rs:189 — SHA-256 sous HMAC et HKDF"
+notes: >
+  Protocole QUIC (RFC 9000). Features par défaut : ring, rustls-ring, bloom, log : le
+  fournisseur est ring, donc sans échange de clé post-quantique ; aws-lc-rs est
+  optionnel. Les suites et l'échange de clé TLS viennent de rustls (N3).
+census: 2026-12-22
