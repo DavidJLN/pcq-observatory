@@ -1,0 +1,36 @@
+# Crates de undetected-top2000-2026-12-22.txt (1928 sans aucune détection) où une recherche
+# ciblée trouve pourtant de la cryptographie, compilée par défaut.
+# Recherche : constantes connues (SHA, MD5, AES, ChaCha20, Keccak, courbes), noms de fichiers
+# et de types, catégories et mots-clés de Cargo.toml, dépendances actives absentes de la base ;
+# puis lecture des cas trouvés. C'est un minimum : un algorithme sans constante ni nom
+# reconnaissable (RC4 par exemple) peut encore échapper.
+# Exclus, car hors catalogue : blowfish, salsa20, ripemd, poly1305, ghash, polyval, keccak,
+# modes cbc, ctr, ecb et ccm, curve25519-dalek (arithmétique de courbe, sans algorithme nommé).
+
+# 1. Code Rust, dans le champ du détecteur : crate-version | algorithmes | rôle | cause
+sha1_smol-1.0.1 | sha-1 | fournit | crate absente de la base
+md5-0.8.1 | md5 | fournit | crate absente de la base (différente de md-5)
+sha-1-0.10.1 | sha-1 | fournit | ancien nom de sha1, absent de la base
+des-0.9.0 | des, 3des | fournit | crate absente de la base
+cmac-0.8.0 | cmac | fournit | crate absente de la base
+blake2b_simd-1.0.5 | blake2b | fournit | crate absente de la base
+rand_chacha-0.10.1 | chacha20 | fournit | crate absente de la base ; générateur aléatoire
+nanorand-0.8.0 | chacha20 | fournit | code propre ; générateur aléatoire
+secp256k1-0.33.1 | ecdsa, schnorr-bip340, ecdh | fournit | crate absente de la base ; appelle du C (secp256k1-sys)
+bitcoin_hashes-1.2.0 | sha-1, sha-256, sha-384, sha-512, sha-512-256, sha3-256, hmac, hkdf | fournit | crate absente de la base
+minisign-verify-0.3.2 | ed25519, slh-dsa, blake2b, sha-256, sha-512 | utilise | code propre ; vérification de signatures, dont post-quantiques
+symphonia-core-0.6.1 | md5 | utilise | code propre ; somme de contrôle audio
+windows-core-0.101.0 | sha-1 | utilise | code propre ; calcul d'identifiants (GUID)
+redis-1.8.5 | sha-1 | utilise | par sha1_smol ; identifiant de script imposé par Redis
+const-random-macro-0.1.18 | shake256 | utilise | par tiny-keccak ; valeurs aléatoires à la compilation
+
+# 2. Code C ou assembleur embarqué, hors du champ du détecteur : crate-version | contenu
+openssl-src-400.1.0+4.1.0 | bibliothèque OpenSSL complète
+aws-lc-sys-0.48.0 | bibliothèque AWS-LC complète
+secp256k1-sys-0.14.1 | bibliothèque libsecp256k1
+blst-0.3.17 | signatures BLS12-381 (hors catalogue) et SHA-256
+sha2-asm-0.6.4 | SHA-2 en assembleur
+libgit2-sys-0.19.0+2.0.0 | SHA-1 et SHA-256 de libgit2, si la bibliothèque du système est absente
+lzma-sys-0.1.20 | SHA-256 du format XZ, si la bibliothèque du système est absente
+liblzma-sys-0.4.11 | SHA-256 du format XZ, si la bibliothèque du système est absente
+libfuzzer-sys-0.4.13 | SHA-1 de libFuzzer
