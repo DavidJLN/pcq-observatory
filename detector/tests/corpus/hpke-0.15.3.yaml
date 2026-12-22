@@ -1,0 +1,34 @@
+crate: hpke
+version: 0.15.3
+checksum: 3b4701beb608543585b5bfe6bb8e8b3cad9ed9164146917f438d40bd02878b38
+category: crypto-user
+labeled_on: 2026-12-22
+used:
+  - algorithm: x25519
+    evidence: "src/dhkex/x25519.rs:151 — x25519_dalek, échange de clé de X25519HkdfSha256"
+  - algorithm: ml-kem
+    evidence: "src/kem/mlkem.rs:280 — ml_kem::MlKem768 (et MlKem1024 plus bas), KEM post-quantiques seuls"
+  - algorithm: x-wing
+    evidence: "src/kem/xwing.rs:31 — x_wing::DecapsulationKey, hybride X25519 + ML-KEM-768"
+  - algorithm: hkdf
+    evidence: "src/kdf/two_stage_kdf.rs:64 — hkdf::HkdfExtract, avec H = Sha256, Sha384 ou Sha512 (src/kdf.rs)"
+  - algorithm: sha-256
+    evidence: "src/kdf.rs:140 — sha2::Sha256, HkdfSha256"
+  - algorithm: sha-384
+    evidence: "src/kdf.rs:194 — sha2::Sha384, HkdfSha384"
+  - algorithm: sha-512
+    evidence: "src/kdf.rs:248 — sha2::Sha512, HkdfSha512"
+  - algorithm: shake128
+    evidence: "src/kdf.rs:302 — shake::Shake128, KdfShake128"
+  - algorithm: shake256
+    evidence: "src/kdf.rs:357 — shake::Shake256, KdfShake256 ; aussi src/kem/xwing.rs (DeriveKeyPair)"
+  - algorithm: chacha20-poly1305
+    evidence: "src/aead/chacha20_poly1305.rs:7 — chacha20poly1305::ChaCha20Poly1305"
+notes: >
+  Chiffrement hybride à clé publique (RFC 9180 et brouillon post-quantique). Features
+  par défaut : getrandom, alloc, x25519, mlkem, chacha ; `mlkem` active `shake`,
+  `x25519` active `hkdfsha2`. Les courbes NIST (ECDH) et les hybrides ML-KEM + NIST
+  (MlKem768P256, MlKem1024P384, seul usage de SHA3-256) exigent `nistp`, AES-GCM exige
+  `aes` : non étiquetés. TurboSHAKE128 et 256 (src/kdf.rs) sont compilés mais absents du
+  catalogue. Les types ML-KEM sont passés en argument à une macro (`define_mlkem!`).
+census: 2026-12-22

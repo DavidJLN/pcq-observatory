@@ -1,0 +1,18 @@
+crate: aws-smithy-checksums
+version: 0.65.2
+checksum: 849385d8585731398fd5098a6fce07b0b22a6c82659ba6ba125ed85d93d508e1
+category: crypto-user
+labeled_on: 2026-12-22
+used:
+  - algorithm: sha-1
+    evidence: "src/crypto/rustcrypto_impl.rs:42 — rustcrypto_digest!(Sha1 => sha1::Sha1), choisi par ChecksumAlgorithm::Sha1 (src/lib.rs)"
+  - algorithm: sha-256
+    evidence: "src/crypto/rustcrypto_impl.rs:43 — rustcrypto_digest!(Sha256 => sha2::Sha256), choisi par ChecksumAlgorithm::Sha256"
+uncertain:
+  - algorithm: md5
+    reason: "src/crypto/rustcrypto_impl.rs:46 — md5::Md5 est compilé mais inatteignable : la structure est marquée allow(dead_code) et ChecksumAlgorithm::Md5 donne un CRC-32 (src/lib.rs:144)"
+notes: >
+  Sommes de contrôle HTTP des SDK AWS (S3) : intégrité, pas d'authentification. Sans
+  feature par défaut, c'est le module RustCrypto qui est compilé (src/crypto.rs). Les
+  algorithmes sont passés en argument à une macro. Les CRC ne sont pas cryptographiques.
+census: 2026-12-22

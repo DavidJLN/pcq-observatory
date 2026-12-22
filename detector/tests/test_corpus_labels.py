@@ -107,6 +107,7 @@ def test_optional_fields_can_be_omitted(tmp_path: Path, kb: KnowledgeBase) -> No
     assert label.uncertain == ()
     assert label.notes is None
     assert label.batch is None  # sans lot : crate choisie à la main
+    assert label.census is None  # hors recensement
 
 
 def test_reads_the_batch_of_a_label(tmp_path: Path, kb: KnowledgeBase) -> None:
@@ -124,6 +125,63 @@ def test_rejects_malformed_batch(tmp_path: Path, kb: KnowledgeBase, batch: str) 
 
     with pytest.raises(CorpusError, match="`batch`"):
         load_corpus(write_label(tmp_path, content), kb)
+
+
+# --- Recensement : des crates choisies parce que le détecteur y a vu de la crypto --------------
+
+
+def test_reads_the_census_of_a_label(tmp_path: Path, kb: KnowledgeBase) -> None:
+    content = VALID_LABEL + "census: 2026-12-22\n"
+
+    (label,) = load_corpus(write_label(tmp_path, content), kb)
+
+    assert label.census == date(2026, 12, 22)
+
+
+@pytest.mark.parametrize("census", ["décembre", "2026-12-22 10:00:00", '""'])
+def test_rejects_census_that_is_not_a_date(tmp_path: Path, kb: KnowledgeBase, census: str) -> None:
+    content = VALID_LABEL + f"census: {census}\n"
+
+    with pytest.raises(CorpusError, match="`census`"):
+        load_corpus(write_label(tmp_path, content), kb)
+
+
+def test_rejects_a_label_both_in_a_batch_and_in_the_census(
+    tmp_path: Path, kb: KnowledgeBase
+) -> None:
+    # Un lot est tiré au hasard et étiqueté à l'aveugle, le recensement ni l'un ni l'autre.
+    content = VALID_LABEL + "batch: random-2026-12-10\ncensus: 2026-12-22\n"
+
+    with pytest.raises(CorpusError, match="`batch` et `census`"):
+        load_corpus(write_label(tmp_path, content), kb)
+
+
+def test_the_census_may_hold_another_version_of_a_corpus_crate(
+    tmp_path: Path, kb: KnowledgeBase
+) -> None:
+    # Les deux sont mesurés séparément : aucune crate ne pèse double dans un même tableau.
+    write_label(tmp_path)
+    newer = replace_line("version: 1.2.3", "version: 1.2.4") + "census: 2026-12-22\n"
+    write_label(tmp_path, newer, "demo-1.2.4.yaml")
+
+    labels = load_corpus(tmp_path, kb)
+
+    assert [(label.version, label.census) for label in labels] == [
+        ("1.2.3", None),
+        ("1.2.4", date(2026, 12, 22)),
+    ]
+
+
+def test_rejects_two_versions_of_the_same_crate_in_the_census(
+    tmp_path: Path, kb: KnowledgeBase
+) -> None:
+    census = "census: 2026-12-22\n"
+    write_label(tmp_path, VALID_LABEL + census)
+    newer = replace_line("version: 1.2.3", "version: 1.2.4") + census
+    write_label(tmp_path, newer, "demo-1.2.4.yaml")
+
+    with pytest.raises(CorpusError, match="demo"):
+        load_corpus(tmp_path, kb)
 
 
 def test_labels_are_sorted_by_crate_name(tmp_path: Path, kb: KnowledgeBase) -> None:

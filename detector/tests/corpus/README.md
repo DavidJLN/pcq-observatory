@@ -15,7 +15,7 @@ Nom du fichier : `<crate>-<version>.yaml`, par exemple `jsonwebtoken-10.2.0.yaml
 
 ```yaml
 crate: jsonwebtoken
-version: 10.2.0              # version exacte étiquetée (une seule version par crate)
+version: 10.2.0              # version exacte étiquetée (une seule par crate, recensement à part)
 checksum: 3c5…               # SHA-256 de l'archive .crate, tel que publié dans l'index crates.io
 category: crypto-user        # voir ci-dessous
 labeled_on: 2026-12-09       # date de l'étiquetage
@@ -32,6 +32,7 @@ notes: >                     # facultatif : tout ce qui aidera à relire l'étiq
   …
 
 batch: random-2026-12-10     # facultatif : lot tiré au hasard (voir « Lots tirés au hasard »)
+census: 2026-12-22           # facultatif, exclut `batch` : crate du recensement (voir « Recensement »)
 ```
 
 ### Catégories
@@ -82,10 +83,13 @@ Ces règles définissent ce que « utiliser un algorithme » veut dire. Elles s'
 7. **Dans le doute, `uncertain`.** Un code générique (`D: Digest`), un algorithme choisi à
    l'exécution depuis une configuration… : plutôt que de trancher au hasard, on le range dans
    `uncertain` avec la raison. Ces algorithmes ne comptent ni comme vrais ni comme faux positifs.
+   Même traitement pour un algorithme **compilé mais inatteignable** : son code est livré, mais
+   aucune fonction publique ne permet de l'exécuter (MD5 dans `aws-smithy-checksums` : demander
+   MD5 y donne un CRC-32). Citer dans la raison ce qui prouve qu'on ne peut pas l'atteindre.
 
 ## Ajouter une crate au corpus
 
-Deux façons, complémentaires :
+Deux façons, complémentaires (le recensement, mesuré à part, a sa propre section) :
 
 - **choisie à la main** (sans `batch`) : pour couvrir un cas difficile précis (pièges,
   protocoles…). Le détecteur est ensuite corrigé à partir de ces crates : leurs chiffres
@@ -129,6 +133,20 @@ Deux populations, deux lots, deux estimations publiées séparément :
 
 Une étiquette fausse découverte après coup se corrige (la vérité terrain prime), mais la
 mesure figée du lot ne change pas : le signaler dans `notes`.
+
+## Recensement
+
+Pour le rapport sur l'état de crates.io, on vérifie à la main **toutes** les crates du top
+2 000 où le détecteur voit de la crypto : le rapport s'appuie alors sur des faits lus dans le
+code, pas sur une précision extrapolée. Ces étiquettes suivent les mêmes règles, avec
+`census: AAAA-MM-JJ` (date du dump crates.io recensé).
+
+Elles sont **mesurées à part**, dans la section « Recensement » de `RESULTS.md`, parce
+qu'elles sont choisies d'après les sorties du détecteur et ne sont pas étiquetées à l'aveugle.
+Mélangées au corpus, elles en changeraient la précision sans que le détecteur ait changé.
+
+- Une crate déjà au corpus dans la même version n'est pas étiquetée une seconde fois.
+- Une crate au corpus dans une **autre** version reçoit une seconde étiquette, avec `census`.
 
 ## Cas couverts
 

@@ -63,3 +63,35 @@ négatifs) ; un symbole ambigu de la base désigne plusieurs algorithmes (faux p
 | false-positive-trap | 15 | 15 | 1 | 0 | 0 | 1.00 (0.21–1.00) | 1.00 (0.21–1.00) |
 | no-crypto | 15 | 15 | 0 | 0 | 0 | — | — |
 | **total** | 51 | 48 | 80 | 3 | 29 | 0.96 (0.90–1.00) | 0.73 (0.60–0.85) |
+
+## Recensement (mesuré à part)
+
+Crates du top 2 000 où le détecteur a vu de la crypto, vérifiées à la main une par une pour
+le rapport sur l'état de crates.io (étiquettes avec `census`). Celles que le corpus contenait
+déjà dans la même version n'y sont pas répétées. Ces crates ne comptent dans aucun tableau
+ci-dessus, et leurs chiffres se lisent autrement :
+
+- elles sont choisies **parce que** le détecteur y a vu quelque chose. Le rappel ne porte que
+  sur ces crates : la crypto des crates où il n'a rien vu n'y apparaît pas ;
+- elles ne sont pas étiquetées à l'aveugle, contrairement aux lots tirés au hasard ;
+- si le détecteur est ensuite corrigé grâce à elles, ces chiffres deviendront optimistes.
+
+### N1 sur le recensement
+
+| Catégorie | Crates | Sans FP | VP | FP | FN | Précision (IC 95 %) | Rappel (IC 95 %) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| crypto-library | 0 | 0 | 0 | 0 | 0 | — | — |
+| crypto-user | 5 | 3 | 20 | 18 | 0 | 0.53 (0.37–1.00) | 1.00 (0.84–1.00) |
+| false-positive-trap | 0 | 0 | 0 | 0 | 0 | — | — |
+| no-crypto | 0 | 0 | 0 | 0 | 0 | — | — |
+| **total** | 5 | 3 | 20 | 18 | 0 | 0.53 (0.37–1.00) | 1.00 (0.84–1.00) |
+
+### N2 sur le recensement
+
+| Catégorie | Crates | Sans FP | VP | FP | FN | Précision (IC 95 %) | Rappel (IC 95 %) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| crypto-library | 0 | 0 | 0 | 0 | 0 | — | — |
+| crypto-user | 5 | 5 | 15 | 0 | 5 | 1.00 (0.80–1.00) | 0.75 (0.14–0.93) |
+| false-positive-trap | 0 | 0 | 0 | 0 | 0 | — | — |
+| no-crypto | 0 | 0 | 0 | 0 | 0 | — | — |
+| **total** | 5 | 5 | 15 | 0 | 5 | 1.00 (0.80–1.00) | 0.75 (0.14–0.93) |

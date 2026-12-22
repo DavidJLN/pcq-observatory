@@ -13,7 +13,7 @@ fausserait la précision publiée, sans que personne ne s'en aperçoive.
 
 import re
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime
 from enum import StrEnum
 from pathlib import Path
 from typing import Any
@@ -35,7 +35,7 @@ _CHECKSUM = re.compile(r"[0-9a-f]{64}")
 _EVIDENCE = re.compile(r"\S+:\d+\b.*")
 
 _REQUIRED_FIELDS = {"crate", "version", "checksum", "category", "labeled_on", "used"}
-_OPTIONAL_FIELDS = {"uncertain", "notes", "batch"}
+_OPTIONAL_FIELDS = {"uncertain", "notes", "batch", "census"}
 # Nom d'un lot : minuscules, chiffres et tirets (`random-2026-12-10`).
 _BATCH = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 
@@ -80,6 +80,9 @@ class Label:
     # Lot de première rencontre (voir `corpus/README.md`) ; `None` pour une crate choisie à la
     # main, sur laquelle le détecteur a pu être réglé.
     batch: str | None = None
+    # Date du recensement dont la crate fait partie : elle a été choisie parce que le détecteur
+    # y a vu de la crypto. Mesurée à part du corpus. `None` pour une crate du corpus.
+    census: date | None = None
 
     @property
     def used_ids(self) -> frozenset[str]:
@@ -92,18 +95,23 @@ class CorpusError(ValueError):
 
 
 def load_corpus(directory: Path, kb: KnowledgeBase) -> list[Label]:
-    """Charge et valide toutes les étiquettes `*.yaml` de `directory`, triées par crate."""
-    labels: dict[str, Label] = {}
+    """Charge et valide toutes les étiquettes `*.yaml` de `directory`, triées par crate.
+
+    Le recensement est compris. Corpus et recensement sont mesurés séparément : chacun admet
+    une version par crate, et une crate présente dans les deux sort d'abord pour le corpus.
+    """
+    labels: dict[tuple[str, bool], Label] = {}
     for path in sorted(directory.glob("*.yaml")):
         label = _load_label(path, kb)
-        if label.crate in labels:
+        key = (label.crate, label.census is not None)
+        if key in labels:
             raise CorpusError(
                 f"{path.name} : la crate {label.crate!r} est déjà étiquetée "
-                f"(version {labels[label.crate].version}) ; une seule version par crate"
+                f"(version {labels[key].version}) ; une seule version par crate"
             )
-        labels[label.crate] = label
+        labels[key] = label
 
-    return [labels[crate] for crate in sorted(labels)]
+    return [labels[key] for key in sorted(labels)]
 
 
 def _load_label(path: Path, kb: KnowledgeBase) -> Label:
@@ -186,6 +194,13 @@ def _parse_label(path: Path, kb: KnowledgeBase) -> Label:
     if batch is not None and (not isinstance(batch, str) or not _BATCH.fullmatch(batch)):
         raise CorpusError("`batch` doit être en minuscules, chiffres et tirets (random-2026-12-10)")
 
+    census = entry.get("census")
+    # `datetime` hérite de `date` : une date avec une heure serait acceptée sans ce refus.
+    if census is not None and (not isinstance(census, date) or isinstance(census, datetime)):
+        raise CorpusError("`census` doit être une date AAAA-MM-JJ")
+    if batch is not None and census is not None:
+        raise CorpusError("`batch` et `census` s'excluent (tirée au hasard, ou recensée)")
+
     return Label(
         crate=crate,
         version=version,
@@ -196,6 +211,7 @@ def _parse_label(path: Path, kb: KnowledgeBase) -> Label:
         uncertain=uncertain,
         notes=notes,
         batch=batch,
+        census=census,
     )
 
 

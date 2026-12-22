@@ -103,7 +103,12 @@ def test_renders_a_sentence_when_nothing_is_measured() -> None:
 def test_real_record_matches_the_labels() -> None:
     # Chaque crate d'un lot mesuré doit garder son étiquette, avec ce lot : on ne retire pas
     # une crate gênante d'un lot après coup.
-    labels = {label.crate: label for label in load_corpus(CORPUS_DIR, load_knowledge())}
+    # Le recensement est écarté : il peut contenir une autre version d'une crate d'un lot.
+    labels = {
+        label.crate: label
+        for label in load_corpus(CORPUS_DIR, load_knowledge())
+        if label.census is None
+    }
 
     for contact in load_first_contacts(FIRST_CONTACT_FILE):
         for crate in contact.crates:

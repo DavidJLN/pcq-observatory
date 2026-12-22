@@ -1,0 +1,14 @@
+crate: tungstenite
+version: 0.30.0
+checksum: e48ac77174b19c110a50ab2128b24215ac9cb40e0e12e093fb602d175c569d22
+category: crypto-user
+labeled_on: 2026-12-22
+used:
+  - algorithm: sha-1
+    evidence: "src/handshake/mod.rs:121 — sha1::Sha1, en-tête Sec-WebSocket-Accept"
+notes: >
+  WebSocket. La feature par défaut `handshake` compile derive_accept_key : SHA-1 de la
+  clé du client et d'une constante, imposé par la RFC 6455. Il prouve que le serveur
+  parle WebSocket et ne protège rien : pas une faille. TLS (native-tls, rustls) est
+  optionnel et non activé.
+census: 2026-12-22

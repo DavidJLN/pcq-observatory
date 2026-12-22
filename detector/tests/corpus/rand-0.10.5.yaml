@@ -1,0 +1,14 @@
+crate: rand
+version: 0.10.5
+checksum: c3c39e495a89562f371647a166266ac5e2e5e1734a9961edbf41222eab2697d7
+category: crypto-user
+labeled_on: 2026-12-22
+used:
+  - algorithm: chacha20
+    evidence: "src/rngs/std.rs:78 — chacha20::ChaCha12Rng ; aussi src/rngs/thread.rs (ChaChaCore à 12 tours)"
+notes: >
+  Nombres aléatoires. ChaCha à 12 tours est le générateur par défaut (features std_rng
+  et thread_rng) ; le catalogue range ChaCha8 et ChaCha12 dans l'entrée chacha20. Il
+  sert à produire de l'aléa, pas à chiffrer. Le réexport de ChaCha8Rng et ChaCha20Rng
+  exige la feature `chacha`. Les xoshiro ne sont pas cryptographiques.
+census: 2026-12-22

@@ -1,0 +1,25 @@
+crate: zip
+version: 9.10.0
+checksum: 9fffaf455379727f22cc7e9c3cbb53957829e61d7d92d8462d626e7f9114d304
+category: crypto-user
+labeled_on: 2026-12-22
+used:
+  - algorithm: aes-128
+    evidence: "src/aes_ctr.rs:41 — aes::Aes128, chiffrement WinZip AES en mode CTR"
+  - algorithm: aes-192
+    evidence: "src/aes_ctr.rs:46 — aes::Aes192"
+  - algorithm: aes-256
+    evidence: "src/aes_ctr.rs:51 — aes::Aes256"
+  - algorithm: pbkdf2
+    evidence: "src/aes.rs:180 — pbkdf2::pbkdf2, clé dérivée du mot de passe (1 000 itérations)"
+  - algorithm: hmac
+    evidence: "src/aes.rs:193 — SimpleHmacReset::<Sha1>, code d'authentification"
+  - algorithm: sha-1
+    evidence: "src/aes.rs:180 — sha1::Sha1, sous HMAC et PBKDF2"
+notes: >
+  Archives ZIP. Crypto dans src/aes.rs et src/aes_ctr.rs, sous `aes-crypto`, active par
+  défaut. SHA-1 est imposé par le format WinZip AES, et toujours utilisé sous HMAC : les
+  collisions connues de SHA-1 n'y donnent pas d'attaque. ZipCrypto (src/zipcrypto.rs),
+  l'ancien chiffrement ZIP, cassé, est recodé par la crate et toujours compilé, mais
+  absent du catalogue.
+census: 2026-12-22

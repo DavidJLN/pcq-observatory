@@ -12,7 +12,7 @@ Deux fichiers, une seule mesure : `RESULTS.md` se lit, `RESULTS.json` se lit par
 
 import argparse
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -93,42 +93,74 @@ négatifs) ; un symbole ambigu de la base désigne plusieurs algorithmes (faux p
 """
 
 
+_CENSUS_INTRO = """\
+## Recensement (mesuré à part)
+
+Crates du top 2 000 où le détecteur a vu de la crypto, vérifiées à la main une par une pour
+le rapport sur l'état de crates.io (étiquettes avec `census`). Celles que le corpus contenait
+déjà dans la même version n'y sont pas répétées. Ces crates ne comptent dans aucun tableau
+ci-dessus, et leurs chiffres se lisent autrement :
+
+- elles sont choisies **parce que** le détecteur y a vu quelque chose. Le rappel ne porte que
+  sur ces crates : la crypto des crates où il n'a rien vu n'y apparaît pas ;
+- elles ne sont pas étiquetées à l'aveugle, contrairement aux lots tirés au hasard ;
+- si le détecteur est ensuite corrigé grâce à elles, ces chiffres deviendront optimistes.
+"""
+
+
 def measure_n1(
-    kb: KnowledgeBase, cache_dir: Path = DEFAULT_CACHE_DIR, batch: str | None = None
+    kb: KnowledgeBase,
+    cache_dir: Path = DEFAULT_CACHE_DIR,
+    batch: str | None = None,
+    census: bool = False,
 ) -> dict[str, Score]:
-    """Scores N1 sur le corpus (ou un seul lot). Une détection compte si une piste la propose."""
-    return _measure(
-        kb, cache_dir, batch, lambda root: detect_from_manifest(root / "Cargo.toml", kb)
-    )
+    """Scores N1 sur le corpus, un seul lot ou le recensement. Une détection compte si une
+    piste la propose."""
+    labels = select_labels(load_corpus(CORPUS_DIR, kb), batch, census)
+    return _measure(labels, cache_dir, lambda root: detect_from_manifest(root / "Cargo.toml", kb))
 
 
 def measure_n2(
-    kb: KnowledgeBase, cache_dir: Path = DEFAULT_CACHE_DIR, batch: str | None = None
+    kb: KnowledgeBase,
+    cache_dir: Path = DEFAULT_CACHE_DIR,
+    batch: str | None = None,
+    census: bool = False,
 ) -> dict[str, Score]:
-    """Scores N2 sur le corpus (ou un seul lot). Une détection compte si une occurrence la
-    propose."""
-    return _measure(kb, cache_dir, batch, lambda root: detect_from_source(root, kb))
+    """Scores N2 sur le corpus, un seul lot ou le recensement. Une détection compte si une
+    occurrence la propose."""
+    labels = select_labels(load_corpus(CORPUS_DIR, kb), batch, census)
+    return _measure(labels, cache_dir, lambda root: detect_from_source(root, kb))
 
 
 def _measure(
-    kb: KnowledgeBase, cache_dir: Path, batch: str | None, detect: Callable[[Path], list]
+    labels: list[Label], cache_dir: Path, detect: Callable[[Path], list]
 ) -> dict[str, Score]:
     results = []
-    for label in _labels(kb, batch):
+    for label in labels:
         root = fetch_crate(label.crate, label.version, label.checksum, cache_dir)
         results.append((label, {d.algorithm for d in detect(root)}))
     return score_corpus(results)
 
 
-def _labels(kb: KnowledgeBase, batch: str | None) -> list[Label]:
-    labels = load_corpus(CORPUS_DIR, kb)
-    return labels if batch is None else [label for label in labels if label.batch == batch]
+def select_labels(
+    labels: Iterable[Label], batch: str | None = None, census: bool = False
+) -> list[Label]:
+    """Les étiquettes du corpus (ou d'un seul de ses lots), ou bien celles du recensement.
+
+    Jamais les deux : les crates du recensement sont choisies parce que le détecteur y a vu
+    de la crypto, elles fausseraient la précision du corpus.
+    """
+    return [
+        label
+        for label in labels
+        if (label.census is not None) == census and (batch is None or label.batch == batch)
+    ]
 
 
 def measure_first_contact(batch: str, cache_dir: Path = DEFAULT_CACHE_DIR) -> FirstContact:
     """Mesure un lot tel quel, sans rien corriger : à lancer juste après l'étiquetage."""
     kb = load_knowledge()
-    crates = tuple(label.crate for label in _labels(kb, batch))
+    crates = tuple(label.crate for label in select_labels(load_corpus(CORPUS_DIR, kb), batch))
     if not crates:
         raise SystemExit(f"Aucune étiquette avec `batch: {batch}` dans {CORPUS_DIR}")
     return FirstContact(
@@ -144,12 +176,15 @@ def measure_first_contact(batch: str, cache_dir: Path = DEFAULT_CACHE_DIR) -> Fi
 @dataclass(frozen=True)
 class Measures:
     """Tout ce que publient RESULTS.md et RESULTS.json : les lots figés à leur première
-    rencontre, et les scores du corpus complet par catégorie (et au total) pour chaque niveau.
+    rencontre, et les scores par catégorie (et au total) pour chaque niveau, sur le corpus
+    complet d'une part, sur le recensement d'autre part (RESULTS.md seulement).
     """
 
     first_contacts: list[FirstContact]
     n1: dict[str, Score]
     n2: dict[str, Score]
+    census_n1: dict[str, Score]
+    census_n2: dict[str, Score]
 
 
 def measure_corpus(cache_dir: Path = DEFAULT_CACHE_DIR) -> Measures:
@@ -159,6 +194,8 @@ def measure_corpus(cache_dir: Path = DEFAULT_CACHE_DIR) -> Measures:
         first_contacts=load_first_contacts(FIRST_CONTACT_FILE),
         n1=measure_n1(kb, cache_dir),
         n2=measure_n2(kb, cache_dir),
+        census_n1=measure_n1(kb, cache_dir, census=True),
+        census_n2=measure_n2(kb, cache_dir, census=True),
     )
 
 
@@ -173,12 +210,20 @@ def render_results(measures: Measures) -> str:
             render_markdown(measures.n1),
             _N2_INTRO,
             render_markdown(measures.n2),
+            _CENSUS_INTRO,
+            "### N1 sur le recensement\n",
+            render_markdown(measures.census_n1),
+            "### N2 sur le recensement\n",
+            render_markdown(measures.census_n2),
         ]
     )
 
 
 def render_results_json(measures: Measures) -> str:
-    """Contenu complet de RESULTS.json : les mêmes chiffres que RESULTS.md, sans le texte.
+    """Contenu complet de RESULTS.json : les chiffres de RESULTS.md, sans le texte.
+
+    Le recensement n'y est pas : le tableau de bord affiche la précision du corpus, que ces
+    crates choisies parce que détectées fausseraient.
 
     La première rencontre vient en tête : c'est l'estimation honnête, celle que le tableau
     de bord présente d'abord ; le corpus complet, sur lequel le détecteur a été réglé, est

@@ -10,13 +10,16 @@ Ces tests-ci n'ont pas besoin du réseau : ils assemblent des scores donnés.
 import json
 from datetime import date
 
-from corpus_labels import Category
+from corpus_labels import Category, Label
 from evaluation import TOTAL, Score, score_record
 from first_contact import FirstContact
-from measure import Measures, render_results_json
+from measure import Measures, render_results, render_results_json, select_labels
 
 N1 = Score(crates=2, clean_crates=1, true_positives=3, false_positives=1, per_crate=((3, 1, 0),))
 N2 = Score(crates=2, clean_crates=2, true_positives=2, false_negatives=1, per_crate=((2, 0, 1),))
+
+CENSUS_N1 = Score(crates=7, true_positives=5, false_positives=5, per_crate=((5, 5, 0),))
+CENSUS_N2 = Score(crates=7, clean_crates=7, true_positives=4, per_crate=((4, 0, 0),))
 
 
 def corpus_scores(total: Score) -> dict[str, Score]:
@@ -33,7 +36,13 @@ def measures() -> Measures:
         n1=N1,
         n2=N2,
     )
-    return Measures(first_contacts=[contact], n1=corpus_scores(N1), n2=corpus_scores(N2))
+    return Measures(
+        first_contacts=[contact],
+        n1=corpus_scores(N1),
+        n2=corpus_scores(N2),
+        census_n1=corpus_scores(CENSUS_N1),
+        census_n2=corpus_scores(CENSUS_N2),
+    )
 
 
 def test_first_contact_batches_come_first_with_their_scores() -> None:
@@ -69,3 +78,43 @@ def test_the_file_is_a_readable_diff() -> None:
 
     assert text.endswith("}\n")
     assert len(text.splitlines()) > 1
+
+
+# --- Recensement -------------------------------------------------------------------------------
+# Ses crates sont choisies parce que le détecteur y a vu de la crypto. Mélangées au corpus,
+# elles changeraient les chiffres publiés sans que le détecteur ait changé.
+
+
+def label(crate: str, *, batch: str | None = None, census: date | None = None) -> Label:
+    return Label(
+        crate=crate,
+        version="1.0.0",
+        checksum="a" * 64,
+        category=Category.NO_CRYPTO,
+        labeled_on=date(2026, 12, 22),
+        used=(),
+        batch=batch,
+        census=census,
+    )
+
+
+def test_corpus_and_census_never_share_a_label() -> None:
+    chosen, drawn = label("chosen"), label("drawn", batch="random-2026-12-10")
+    counted = label("counted", census=date(2026, 12, 22))
+    labels = [chosen, counted, drawn]
+
+    assert select_labels(labels) == [chosen, drawn]
+    assert select_labels(labels, batch="random-2026-12-10") == [drawn]
+    assert select_labels(labels, census=True) == [counted]
+
+
+def test_census_has_its_own_section_after_the_corpus() -> None:
+    corpus, census = render_results(measures()).split("## Recensement")
+
+    assert "| **total** | 7 |" not in corpus
+    assert census.count("| **total** | 7 |") == 2  # un tableau par niveau
+
+
+def test_census_stays_out_of_the_json_file() -> None:
+    # Le tableau de bord affiche la précision du corpus : le recensement ne doit pas y entrer.
+    assert list(json.loads(render_results_json(measures()))) == ["first_contact", "corpus"]
