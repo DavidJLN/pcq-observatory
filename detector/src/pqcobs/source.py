@@ -21,7 +21,8 @@ Limites connues, traitées plus tard :
   symbole de la base ;
 - les noms importés par `use` ou déclarés par `mod` valent pour tout le fichier, sans tenir
   compte de la portée (bloc, fonction) : approximation ;
-- les chemins écrits à l'intérieur d'une macro (`vec![…]`, `format!(…)`) ne sont pas lus ;
+- dans les arguments d'une macro (`vec![…]`), on lit les chemins qualifiés, mais ni les `use`
+  groupés, ni ce que la macro ajoute elle-même ;
 - les modules produits par une macro ou un `include!` ne sont pas suivis.
 """
 
@@ -122,7 +123,7 @@ def _scan(source: bytes, features: Set[str]) -> _FileScan:
     tree = Parser(_RUST).parse(source)
     raw_uses: list[tuple[UsePath, Scope]] = []
     modules: list[_ModuleDeclaration] = []
-    path_nodes: list[tuple[Node, Scope]] = []
+    raw_paths: list[tuple[str, int, Scope]] = []  # chemins du code : texte, ligne, portée
     raw_imported: dict[Scope, dict[str, str]] = {}  # nom introduit par un `use` → chemin
     declared: dict[Scope, set[str]] = {}  # modules déclarés (`mod x;`, `mod x { … }`)
     includes: list[str] = []
@@ -134,6 +135,7 @@ def _scan(source: bytes, features: Set[str]) -> _FileScan:
             included = _included_file(node)
             if included is not None:
                 includes.append(included)
+            raw_paths += [(path, line, scope) for path, line in _macro_paths(node, features)]
         elif node.type == "use_declaration":
             argument = node.child_by_field_name("argument")
             if argument is not None:
@@ -146,7 +148,7 @@ def _scan(source: bytes, features: Set[str]) -> _FileScan:
             if node.child_by_field_name("body") is None:  # `mod x;` et non `mod x { … }`
                 modules.append(_module_declaration(node, features))
         elif _is_outermost_code_path(node):
-            path_nodes.append((node, scope))
+            raw_paths.append((_strip_generics(_text(node)), _line(node), scope))
 
     def local(path: str, scope: Scope, excluded: str = "") -> str:
         """Rend explicite la racine d'un chemin quand elle est un nom de la portée (Rust 2018).
@@ -177,15 +179,88 @@ def _scan(source: bytes, features: Set[str]) -> _FileScan:
             globs.setdefault(scope, []).append(use.path.removesuffix("::*"))
 
     code_paths: list[tuple[UsePath, str | None, Scope]] = []
-    for node, scope in path_nodes:
-        path = _strip_generics(_text(node))
+    for path, line, scope in raw_paths:
         root, _, rest = path.partition("::")
         if not root.isidentifier():
             continue
         origin = imported.get(scope, {}).get(root)
         path = _join(origin, rest) if origin is not None else local(path, scope)
-        code_paths.append((UsePath(path, _line(node)), origin, scope))
+        code_paths.append((UsePath(path, line), origin, scope))
     return _FileScan(uses, code_paths, modules, imported, globs, includes)
+
+
+# Macros dont les arguments ne sont pas du code de la crate : `quote!` et ses variantes
+# fabriquent du code destiné à une autre crate, `stringify!` en fait un texte.
+_QUOTING_MACROS = {"quote", "quote_spanned", "parse_quote", "parse_quote_spanned", "stringify"}
+
+_PATH_TOKENS = {"identifier", "self", "super", "crate"}
+
+
+def _macro_paths(invocation: Node, features: Set[str]) -> list[tuple[str, int]]:
+    """Les chemins qualifiés écrits dans les arguments d'un appel de macro, avec leur ligne.
+
+    Le compilateur transmet ces arguments à la macro comme une suite de jetons, et tree-sitter
+    fait de même : pas de nœud pour un chemin, seulement `sha1`, `::`, `Sha1`. On recolle donc
+    les jetons. Ce que la macro en fait reste inconnu, mais un chemin complet comme
+    `sha1::Sha1` n'a guère d'autre raison d'y être que d'être utilisé.
+    """
+    macro = invocation.child_by_field_name("macro")
+    if macro is None or _text(macro).rsplit("::", 1)[-1] in _QUOTING_MACROS:
+        return []
+    trees = [child for child in invocation.children if child.type == "token_tree"]
+    return [found for tree in trees for found in _token_paths(tree, features)]
+
+
+def _token_paths(tree: Node, features: Set[str]) -> list[tuple[str, int]]:
+    """Les chemins d'une suite de jetons, groupes imbriqués compris."""
+    tokens = [token for token in tree.children if token.type not in _COMMENTS]
+    kinds = [token.type for token in tokens]
+    found = []
+    position = 0
+    while position < len(tokens):
+        token = tokens[position]
+        if token.type == "#" and kinds[position + 1 : position + 2] == ["token_tree"]:
+            position += 2
+            if _is_inactive_cfg(tokens[position - 1], features):
+                # La condition porte sur l'élément qui suit, jusqu'à son `;`, sa `,` ou son bloc.
+                while position < len(tokens) and not _ends_item(tokens[position]):
+                    position += 1
+                position += 1
+        elif token.type == "token_tree":
+            quoted = kinds[max(position - 2, 0) : position] == ["identifier", "!"] and (
+                _text(tokens[position - 2]) in _QUOTING_MACROS
+            )
+            if not quoted:
+                found += _token_paths(token, features)
+            position += 1
+        elif token.type in _PATH_TOKENS:
+            segments = [_text(token)]
+            position += 1
+            while kinds[position : position + 2] == ["::", "identifier"]:
+                segments.append(_text(tokens[position + 1]))
+                position += 2
+            if len(segments) > 1:  # un nom seul (`Sha1`) peut être n'importe quoi
+                found.append(("::".join(segments), _line(token)))
+            # Paramètres génériques puis suite du chemin (`E::<T>::new`) : la suite commence
+            # par `::`, donc par un jeton qui n'ouvre pas de chemin ; seul son premier nom
+            # serait relu, et un nom seul est ignoré.
+        else:
+            position += 1
+    return found
+
+
+def _is_inactive_cfg(attribute: Node, features: Set[str]) -> bool:
+    """Vrai pour le groupe `[cfg(prédicat)]` d'un attribut dont le prédicat est faux."""
+    children = attribute.named_children
+    if len(children) != 2 or _text(children[0]) != "cfg" or children[1].text is None:
+        return False
+    return evaluate_cfg(children[1].text.decode("utf-8").strip()[1:-1], features) is False
+
+
+def _ends_item(token: Node) -> bool:
+    return token.type in {";", ","} or (
+        token.type == "token_tree" and token.children[0].type == "{"
+    )
 
 
 def _included_file(node: Node) -> str | None:
@@ -536,8 +611,8 @@ def detect_from_source(root: Path, kb: KnowledgeBase) -> list[Detection]:
     root = root.resolve()
     roots = _crate_roots(root)
 
-    def designates_nothing(path: str) -> bool:
-        return not detect_from_uses([UsePath(path, 0)], kb, None, renamed)
+    def designated(path: str) -> set[str]:
+        return {d.algorithm for d in detect_from_uses([UsePath(path, 0)], kb, None, renamed)}
 
     detections = []
     seen: set[Path] = set()
@@ -554,16 +629,17 @@ def detect_from_source(root: Path, kb: KnowledgeBase) -> list[Detection]:
             ]
             for path, origin, scope in scan.code_paths:
                 current = _in(module, scope)
-                # Un chemin complété par un import ne compte que si l'import lui-même ne
-                # désigne aucun algorithme : sinon, chaque `Sha256::new()` ne serait qu'un
-                # doublon de `use sha2::Sha256;`, déjà détecté.
-                if origin is not None and not all(
-                    designates_nothing(o) for o in _resolve(_absolute(origin, current), exports)
-                ):
-                    continue
+                # Un chemin complété par un import ne compte que s'il en dit plus que l'import
+                # lui-même : `Sha256::new()` n'est qu'un doublon de `use sha2::Sha256;`, déjà
+                # détecté, mais `hmac::HMAC_SHA256` ajoute SHA-256 à `use ring::hmac;`.
+                known: set[str] = set()
+                if origin is not None:
+                    for imported in _resolve(_absolute(origin, current), exports):
+                        known |= designated(imported)
                 paths += [
                     UsePath(resolved, path.line)
                     for resolved in _resolve(_absolute(path.path, current), exports)
+                    if not known or designated(resolved) - known
                 ]
             detections.extend(detect_from_uses(paths, kb, location, renamed))
 
@@ -787,7 +863,8 @@ def detect_from_uses(
 
     Confiance = 1 / nombre d'algorithmes désignés par le symbole, comme pour N1 : un symbole
     précis (`Aes256Gcm`) vaut 1, un symbole ambigu (`RsaPrivateKey` : signer ou déchiffrer)
-    vaut 0,5.
+    vaut 0,5. Un symbole qui nomme plusieurs algorithmes à la fois (`HMAC_SHA256`) vaut 1 pour
+    chacun.
     """
     # Dans le code Rust, une crate s'appelle par le nom de sa bibliothèque (`Crate.rust_name`).
     # Deux paquets peuvent partager ce nom (`md5` et `md-5` s'importent `md5`) : on garde les
@@ -809,7 +886,7 @@ def detect_from_uses(
         symbol = next((found for found in candidates if found is not None), None)
         if symbol is None:
             continue
-        confidence = round(1 / len(symbol.algorithms), 2)
+        confidence = 1.0 if symbol.together else round(1 / len(symbol.algorithms), 2)
         for algorithm in symbol.algorithms:
             detections.append(
                 Detection(algorithm, Level.N2, confidence, use.path, location, use.line)

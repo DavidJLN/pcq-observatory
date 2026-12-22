@@ -19,6 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from pqcobs.cfg import evaluate_cfg
 from pqcobs.detection import Detection, Level
 from pqcobs.knowledge import KnowledgeBase
 
@@ -216,10 +217,18 @@ def _dependency_tables(data: dict[str, Any]) -> list[dict[str, Any]]:
     """Les tables de dépendances livrées : générale et propres à une plateforme.
 
     Les sections `[target.'cfg(unix)'.dependencies]` sont gardées : la dépendance est compilée
-    sur au moins une plateforme. `dev-dependencies` et `build-dependencies` sont ignorées.
+    sur au moins une plateforme. Celles dont la condition est sûrement fausse dans une
+    installation normale (`cfg(fuzzing)`, `cfg(loom)`) sont ignorées, comme les
+    `dev-dependencies` et les `build-dependencies`.
     """
     tables = [data.get("dependencies", {})]
-    for target in data.get("target", {}).values():
+    for name, target in data.get("target", {}).items():
+        # Deux formes : une condition (`cfg(…)`) ou le nom complet d'une plateforme
+        # (`x86_64-pc-windows-msvc`). Cargo n'y évalue pas les features, d'où l'ensemble vide.
+        condition = name.strip()
+        if condition.startswith("cfg(") and condition.endswith(")"):
+            if evaluate_cfg(condition[4:-1], frozenset()) is False:
+                continue
         tables.append(target.get("dependencies", {}))
     return tables
 

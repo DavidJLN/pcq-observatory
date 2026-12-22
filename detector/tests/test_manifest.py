@@ -122,6 +122,30 @@ def test_includes_platform_specific_dependencies(tmp_path: Path) -> None:
     assert read_dependencies(manifest) == ["aws-lc-rs", "ring"]
 
 
+def test_ignores_dependencies_of_a_condition_that_is_never_true_by_default(tmp_path: Path) -> None:
+    # Le cas de rav1e : `rand_chacha` ne sert qu'aux tests de robustesse. `fuzzing`, `loom`…
+    # sont des drapeaux passés à la main au compilateur, absents d'une installation normale.
+    manifest = write_manifest(
+        tmp_path,
+        """
+        [target.'cfg(fuzzing)'.dependencies]
+        rand_chacha = "0.9"
+
+        [target.'cfg(any(loom, test))'.dependencies]
+        sha2 = "0.11"
+
+        [target.'cfg(not(fuzzing))'.dependencies]
+        ring = "0.17"
+
+        [target.x86_64-pc-windows-msvc.dependencies]
+        openssl = "0.10"
+        """,
+    )
+
+    # La dernière table porte un nom de plateforme, pas une condition : gardée.
+    assert read_dependencies(manifest) == ["openssl", "ring"]
+
+
 def test_same_crate_listed_twice_appears_once(tmp_path: Path) -> None:
     manifest = write_manifest(
         tmp_path,

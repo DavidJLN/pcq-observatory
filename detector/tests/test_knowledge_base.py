@@ -29,6 +29,8 @@ EXPECTED_CRATES = {
     "ring", "openssl", "aws-lc-rs", "rustls", "russh", "hpke",
     # Post-quantique
     "ml-kem", "ml-dsa", "slh-dsa", "pqcrypto-mlkem", "pqcrypto-mldsa", "oqs", "libcrux-ml-kem",
+    # Hybride
+    "x-wing",
 }  # fmt: skip
 
 # `oqs` propose une quinzaine de schémas post-quantiques : en dépendre ne dit pas lequel.
@@ -191,7 +193,25 @@ SYMBOL_WITNESSES = [
     ("rsa::Pkcs1v15Sign", {"rsa-signature"}),
     ("p384::ecdsa::SigningKey", {"ecdsa"}),
     ("ed25519_dalek::SigningKey", {"ed25519"}),
-    ("aws_lc_rs::signature::ECDSA_P256_SHA256_FIXED_SIGNING", {"ecdsa"}),
+    # Un nom composé désigne tous ses algorithmes à la fois
+    ("aws_lc_rs::signature::ECDSA_P256_SHA256_FIXED_SIGNING", {"ecdsa", "sha-256"}),
+    ("aws_lc_rs::signature::ECDSA_P521_SHA512_ASN1_SIGNING", {"ecdsa", "sha-512"}),
+    ("aws_lc_rs::signature::ECDSA_P384_SHA3_384_FIXED", {"ecdsa", "sha3-384"}),
+    ("aws_lc_rs::signature::ECDSA_P256K1_SHA3_256_ASN1", {"ecdsa", "sha3-256"}),
+    ("ring::signature::RSA_PSS_SHA256", {"rsa-signature", "sha-256"}),
+    ("ring::signature::RSA_PKCS1_2048_8192_SHA384", {"rsa-signature", "sha-384"}),
+    (
+        "ring::signature::RSA_PKCS1_2048_8192_SHA1_FOR_LEGACY_USE_ONLY",
+        {"rsa-signature", "sha-1"},
+    ),
+    ("ring::hmac::HMAC_SHA256", {"hmac", "sha-256"}),
+    ("ring::hkdf::HKDF_SHA384", {"hkdf", "sha-384"}),
+    ("ring::hkdf::HKDF_SHA1_FOR_LEGACY_USE_ONLY", {"hkdf", "sha-1"}),
+    ("ring::pbkdf2::PBKDF2_HMAC_SHA512", {"pbkdf2", "hmac", "sha-512"}),
+    ("hpke::kem::X25519HkdfSha256", {"x25519", "hkdf", "sha-256"}),
+    ("hpke::kdf::HkdfSha512", {"hkdf", "sha-512"}),
+    ("x_wing::DecapsulationKey", {"x-wing"}),
+    ("x_wing::SharedKey", set()),  # simple tableau d'octets
     ("aws_lc_rs::signature::Ed25519KeyPair", {"ed25519"}),
     ("aws_lc_rs::hmac", {"hmac"}),  # module dédié à HMAC
     # ml-kem

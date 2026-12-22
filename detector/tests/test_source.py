@@ -15,7 +15,7 @@ from textwrap import dedent
 import pytest
 
 from pqcobs.detection import Detection, Level
-from pqcobs.knowledge import Crate, CrateKind, KnowledgeBase, Symbol
+from pqcobs.knowledge import Crate, CrateKind, KnowledgeBase, Symbol, load_knowledge
 from pqcobs.source import (
     UsePath,
     detect_from_source,
@@ -379,6 +379,69 @@ def test_importing_the_crate_itself_does_not_shadow_it() -> None:
     assert code_paths(code) == [("sha2::Sha256::new", 2)]
 
 
+# --- Chemins écrits dans un appel de macro ---------------------------------------------------
+# Pour l'analyseur, les arguments d'une macro sont une suite de jetons, pas du code : la macro
+# en fait ce qu'elle veut. On y relève quand même les chemins qualifiés.
+
+
+def test_paths_in_macro_arguments() -> None:
+    # Les cas d'aws-smithy-checksums et de hpke.
+    code = """\
+        use openssl::hash::MessageDigest;
+        rustcrypto_digest!(Sha1 => sha1::Sha1, ::sha1::Digest);
+        define_mlkem!(
+            mlkem768,
+            ml_kem::MlKem768, // sha2::Sha256
+            "md5::Md5",
+        );
+        fn f() { vec![MessageDigest::sha256(), Some(rsa::Pss::new::<sha2::Sha512>())]; }
+        """
+
+    assert code_paths(code) == [
+        ("sha1::Sha1", 2),
+        ("sha1::Digest", 2),
+        ("ml_kem::MlKem768", 5),
+        ("openssl::hash::MessageDigest::sha256", 8),
+        ("rsa::Pss::new", 8),
+        ("sha2::Sha512", 8),
+    ]
+
+
+def test_macro_arguments_behind_an_inactive_cfg_are_skipped() -> None:
+    # Dans une suite de jetons, `#[cfg(…)]` n'est pas un nœud d'attribut : il faut le
+    # reconnaître. La condition porte jusqu'à la fin de l'élément : `;`, `,` ou bloc `{ … }`.
+    code = """\
+        cfg_if! {
+            if #[cfg(feature = "openssl")] {
+                fn f() { openssl::sha::sha1(b""); }
+            } else {
+                fn f() { sha1::Sha1::new(); }
+            }
+        }
+        items! {
+            #[cfg(test)]
+            #[inline]
+            const A: X = md5::Md5::new();
+            #[cfg(unix)]
+            const B: X = sha2::Sha256::new();
+        }
+        """
+
+    assert code_paths(code) == [("sha1::Sha1::new", 5), ("sha2::Sha256::new", 13)]
+
+
+def test_generated_code_and_macro_definitions_are_not_read() -> None:
+    # `quote!` fabrique du code destiné à une autre crate, et `macro_rules!` définit un
+    # modèle : rien n'est utilisé tant que la macro n'est pas appelée.
+    code = """\
+        macro_rules! digest { () => { md5::Md5::new() }; }
+        fn f() -> TokenStream { quote! { sha2::Sha256::new() } }
+        fn g() { wrap!(syn::parse_quote!(sha1::Sha1)); }
+        """
+
+    assert [path for path, _ in code_paths(code) if path != "syn::parse_quote"] == []
+
+
 def test_code_paths_skip_inactive_code() -> None:
     code = """\
         #[cfg(test)]
@@ -492,6 +555,29 @@ def test_ambiguous_symbol_splits_confidence() -> None:
         ("rsa-encryption", 0.5, "rsa::RsaPrivateKey"),
         ("rsa-signature", 0.5, "rsa::RsaPrivateKey"),
     ]
+
+
+def test_symbol_naming_several_algorithms_together_is_certain() -> None:
+    # `HMAC_SHA256` désigne HMAC *et* SHA-256 : contrairement à un symbole ambigu, qui désigne
+    # l'un *ou* l'autre, la confiance n'est pas partagée.
+    kb = KnowledgeBase(
+        algorithms={},
+        crates={
+            "ring": Crate(
+                "ring",
+                CrateKind.TOOLKIT,
+                ("hmac", "sha-256"),
+                (
+                    Symbol("hmac::HMAC_SHA256", ("hmac", "sha-256"), together=True),
+                    Symbol("hmac", ("hmac",)),
+                ),
+            )
+        },
+    )
+
+    found = detect_from_uses([UsePath("ring::hmac::HMAC_SHA256", 1)], kb)
+
+    assert [(d.algorithm, d.confidence) for d in found] == [("hmac", 1.0), ("sha-256", 1.0)]
 
 
 def test_hyphen_in_crate_name_becomes_underscore() -> None:
@@ -826,6 +912,26 @@ def test_completed_path_is_not_counted_twice(tmp_path: Path) -> None:
 # dans `src/ring_like.rs`), et le reste du code passe par lui (`use crate::ring_like::signature;`).
 # Comme le compilateur, N2 connaît le chemin de module de chaque fichier (`crate::ring_like`) et
 # ses réexports, et résout chaque chemin jusqu'à une crate externe.
+
+
+def test_completed_path_counts_when_it_says_more_than_its_import(tmp_path: Path) -> None:
+    # Le cas de quinn-proto : `use ring::hmac;` désigne déjà HMAC, mais `hmac::HMAC_SHA256`
+    # ajoute SHA-256. Seul un chemin qui n'apprend rien de plus est un doublon.
+    root = write_crate(
+        tmp_path,
+        {
+            "src/lib.rs": (
+                'use ring::hmac;\nfn f(k: &hmac::Key) { hmac::Key::new(hmac::HMAC_SHA256, b""); }\n'
+            )
+        },
+    )
+
+    found = {(d.algorithm, d.source) for d in detect_from_source(root, load_knowledge())}
+    assert found == {
+        ("hmac", "ring::hmac"),
+        ("hmac", "ring::hmac::HMAC_SHA256"),
+        ("sha-256", "ring::hmac::HMAC_SHA256"),
+    }
 
 
 def detections_in(root: Path) -> list[tuple[str, str, str, int]]:

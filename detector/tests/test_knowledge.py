@@ -256,6 +256,26 @@ def test_rejects_symbol_algorithm_not_provided_by_the_crate(tmp_path: Path) -> N
         load_knowledge(write_knowledge(tmp_path, crates=crates))
 
 
+def test_symbol_may_name_several_algorithms_together(tmp_path: Path) -> None:
+    # Une liste veut dire « l'un de ces algorithmes » ; `all` veut dire « tous à la fois ».
+    crates = CRATES_WITH_SYMBOLS.replace(
+        "RsaPrivateKey: [rsa-signature, rsa-encryption]",
+        "RsaPrivateKey: {all: [rsa-signature, rsa-encryption]}",
+    )
+
+    symbols = load_knowledge(write_knowledge(tmp_path, crates=crates)).crates["rsa"].symbols
+
+    assert [symbol.together for symbol in symbols] == [False, False, True]
+    assert symbols[2].algorithms == ("rsa-signature", "rsa-encryption")
+
+
+def test_rejects_symbol_with_another_key_than_all(tmp_path: Path) -> None:
+    crates = CRATES_WITH_SYMBOLS.replace("Oaep: [rsa-encryption]", "Oaep: {any: [rsa-encryption]}")
+
+    with pytest.raises(KnowledgeError, match="Oaep"):
+        load_knowledge(write_knowledge(tmp_path, crates=crates))
+
+
 def test_rejects_symbols_that_are_not_a_mapping(tmp_path: Path) -> None:
     crates = VALID_CRATES.replace(
         "  algorithms: [ml-kem-768]\n", "  algorithms: [ml-kem-768]\n  symbols: [MlKem768]\n"

@@ -107,6 +107,9 @@ class Symbol:
 
     pattern: str
     algorithms: tuple[str, ...]
+    # Plusieurs algorithmes : tous à la fois (`HMAC_SHA256` : HMAC et SHA-256), ou l'un d'eux
+    # sans savoir lequel (`RsaPrivateKey` : signer ou déchiffrer) ?
+    together: bool = False
 
 
 @dataclass(frozen=True)
@@ -294,7 +297,11 @@ def _parse_symbols(
     symbols = []
     for pattern, raw_ids in raw.items():
         symbol_context = f"{context}, symbole {pattern!r}"
-        algorithm_ids = _parse_id_list(raw_ids, context=symbol_context)
+        # Une liste veut dire « l'un de ces algorithmes », `{all: […]}` « tous à la fois ».
+        together = isinstance(raw_ids, dict) and set(raw_ids) == {"all"}
+        algorithm_ids = _parse_id_list(
+            raw_ids["all"] if together else raw_ids, context=symbol_context
+        )
         # Un symbole ne désigne qu'un algorithme que sa crate fournit : N2 affine N1 sans le
         # contredire. Comme `algorithms` est lui-même vérifié contre le catalogue, cette règle
         # garantit aussi que le symbole ne cite que des algorithmes existants.
@@ -304,7 +311,7 @@ def _parse_symbols(
                     f"{symbol_context} : algorithme {algorithm_id!r} absent des `algorithms` "
                     "de la crate"
                 )
-        symbols.append(Symbol(str(pattern), algorithm_ids))
+        symbols.append(Symbol(str(pattern), algorithm_ids, together))
     return tuple(symbols)
 
 

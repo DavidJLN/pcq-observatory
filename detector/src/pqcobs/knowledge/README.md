@@ -41,7 +41,8 @@ sans toucher au détecteur.
   symbols:                   # facultatif : détection N2 dans le code source
     pkcs1v15::SigningKey: [rsa-signature]
     pss: [rsa-signature]     # un module couvre tout ce qui est rangé dessous
-    RsaPrivateKey: [rsa-signature, rsa-encryption]   # ambigu : confiance 1/2
+    RsaPrivateKey: [rsa-signature, rsa-encryption]   # l'un ou l'autre : confiance 1/2
+    # HMAC_SHA256: {all: [hmac, sha-256]}              # les deux à la fois : confiance 1
 ```
 
 ### Symboles (N2)

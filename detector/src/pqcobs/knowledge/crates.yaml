@@ -433,10 +433,17 @@
      sha-1, sha-256, sha-384, sha-512, sha-512-256,
      hmac, hkdf, pbkdf2]
   symbols:
+    # Noms composés : le motif précis, qui nomme aussi le hachage, avant le général.
+    signature::ECDSA_*_SHA256_*: {all: [ecdsa, sha-256]}
+    signature::ECDSA_*_SHA384_*: {all: [ecdsa, sha-384]}
     signature::ECDSA_*: [ecdsa]
     signature::EcdsaKeyPair: [ecdsa]
     signature::ED25519: [ed25519]
     signature::Ed25519KeyPair: [ed25519]
+    signature::RSA_*_SHA1*: {all: [rsa-signature, sha-1]}
+    signature::RSA_*_SHA256*: {all: [rsa-signature, sha-256]}
+    signature::RSA_*_SHA384*: {all: [rsa-signature, sha-384]}
+    signature::RSA_*_SHA512*: {all: [rsa-signature, sha-512]}
     signature::RSA_*: [rsa-signature]
     signature::RsaKeyPair: [rsa-signature]
     aead::AES_128_GCM: [aes-128-gcm]
@@ -455,8 +462,20 @@
     digest::SHA512: [sha-512]
     digest::SHA512_256: [sha-512-256]
     # Modules dédiés à un seul algorithme : les importer suffit.
+    hmac::HMAC_SHA1*: {all: [hmac, sha-1]}
+    hmac::HMAC_SHA256*: {all: [hmac, sha-256]}
+    hmac::HMAC_SHA384*: {all: [hmac, sha-384]}
+    hmac::HMAC_SHA512*: {all: [hmac, sha-512]}
     hmac: [hmac]
+    hkdf::HKDF_SHA1*: {all: [hkdf, sha-1]}
+    hkdf::HKDF_SHA256: {all: [hkdf, sha-256]}
+    hkdf::HKDF_SHA384: {all: [hkdf, sha-384]}
+    hkdf::HKDF_SHA512: {all: [hkdf, sha-512]}
     hkdf: [hkdf]
+    pbkdf2::PBKDF2_HMAC_SHA1: {all: [pbkdf2, hmac, sha-1]}
+    pbkdf2::PBKDF2_HMAC_SHA256: {all: [pbkdf2, hmac, sha-256]}
+    pbkdf2::PBKDF2_HMAC_SHA384: {all: [pbkdf2, hmac, sha-384]}
+    pbkdf2::PBKDF2_HMAC_SHA512: {all: [pbkdf2, hmac, sha-512]}
     pbkdf2: [pbkdf2]
 
 # 1.19.0 — d'après docs.rs. API compatible avec `ring` (masques QUIC compris), plus : ML-KEM
@@ -475,10 +494,23 @@
      sha3-256, sha3-384, sha3-512, keccak-256,
      hmac, cmac, hkdf, pbkdf2]
   symbols:
+    # Noms composés : le motif précis, qui nomme aussi le hachage, avant le général.
+    signature::ECDSA_*_SHA1_*: {all: [ecdsa, sha-1]}
+    signature::ECDSA_*_SHA224_*: {all: [ecdsa, sha-224]}
+    signature::ECDSA_*_SHA256_*: {all: [ecdsa, sha-256]}
+    signature::ECDSA_*_SHA384_*: {all: [ecdsa, sha-384]}
+    signature::ECDSA_*_SHA512_*: {all: [ecdsa, sha-512]}
+    signature::ECDSA_*_SHA3_256_*: {all: [ecdsa, sha3-256]}
+    signature::ECDSA_*_SHA3_384_*: {all: [ecdsa, sha3-384]}
+    signature::ECDSA_*_SHA3_512_*: {all: [ecdsa, sha3-512]}
     signature::ECDSA_*: [ecdsa]
     signature::EcdsaKeyPair: [ecdsa]
     signature::ED25519: [ed25519]
     signature::Ed25519KeyPair: [ed25519]
+    signature::RSA_*_SHA1*: {all: [rsa-signature, sha-1]}
+    signature::RSA_*_SHA256*: {all: [rsa-signature, sha-256]}
+    signature::RSA_*_SHA384*: {all: [rsa-signature, sha-384]}
+    signature::RSA_*_SHA512*: {all: [rsa-signature, sha-512]}
     signature::RSA_*: [rsa-signature]
     signature::RsaKeyPair: [rsa-signature]
     signature::ML_DSA_*: [ml-dsa]
@@ -508,8 +540,21 @@
     digest::SHA3_384: [sha3-384]
     digest::SHA3_512: [sha3-512]
     kem::ML_KEM_*: [ml-kem]
+    hmac::HMAC_SHA1*: {all: [hmac, sha-1]}
+    hmac::HMAC_SHA224*: {all: [hmac, sha-224]}
+    hmac::HMAC_SHA256*: {all: [hmac, sha-256]}
+    hmac::HMAC_SHA384*: {all: [hmac, sha-384]}
+    hmac::HMAC_SHA512*: {all: [hmac, sha-512]}
     hmac: [hmac]
+    hkdf::HKDF_SHA1*: {all: [hkdf, sha-1]}
+    hkdf::HKDF_SHA256: {all: [hkdf, sha-256]}
+    hkdf::HKDF_SHA384: {all: [hkdf, sha-384]}
+    hkdf::HKDF_SHA512: {all: [hkdf, sha-512]}
     hkdf: [hkdf]
+    pbkdf2::PBKDF2_HMAC_SHA1: {all: [pbkdf2, hmac, sha-1]}
+    pbkdf2::PBKDF2_HMAC_SHA256: {all: [pbkdf2, hmac, sha-256]}
+    pbkdf2::PBKDF2_HMAC_SHA384: {all: [pbkdf2, hmac, sha-384]}
+    pbkdf2::PBKDF2_HMAC_SHA512: {all: [pbkdf2, hmac, sha-512]}
     pbkdf2: [pbkdf2]
 
 # 0.10.83 — liaisons vers la bibliothèque C OpenSSL, d'après docs.rs (symm::Cipher,
@@ -647,19 +692,19 @@
      hkdf, sha-256, sha-384, sha-512, shake128, shake256,
      aes-128-gcm, aes-256-gcm, chacha20-poly1305]
   symbols:
-    # Un nom DHKEM désigne à la fois l'échange de clé et la KDF (X25519HkdfSha256). On ne
-    # retient que l'échange de clé, qui définit le KEM : la base ne sait pas encore dire
-    # « tous ces algorithmes à la fois » (une liste veut dire « l'un d'eux »).
-    kem::X25519HkdfSha256: [x25519]
-    kem::DhP256HkdfSha256: [ecdh]
-    kem::DhP384HkdfSha384: [ecdh]
-    kem::DhP521HkdfSha512: [ecdh]
+    # Un nom DHKEM désigne à la fois l'échange de clé, la KDF et son hachage.
+    kem::X25519HkdfSha256: {all: [x25519, hkdf, sha-256]}
+    kem::DhP256HkdfSha256: {all: [ecdh, hkdf, sha-256]}
+    kem::DhP384HkdfSha384: {all: [ecdh, hkdf, sha-384]}
+    kem::DhP521HkdfSha512: {all: [ecdh, hkdf, sha-512]}
     kem::XWing*: [x-wing]   # XWing, XWingRejectNonContrib
     kem::MlKem768P256: [mlkem768-p256]
     kem::MlKem1024P384: [mlkem1024-p384]
     kem::MlKem768: [ml-kem]
     kem::MlKem1024: [ml-kem]
-    kdf::HkdfSha*: [hkdf]
+    kdf::HkdfSha256: {all: [hkdf, sha-256]}
+    kdf::HkdfSha384: {all: [hkdf, sha-384]}
+    kdf::HkdfSha512: {all: [hkdf, sha-512]}
     kdf::KdfShake128: [shake128]
     kdf::KdfShake256: [shake256]
     aead::AesGcm128: [aes-128-gcm]
@@ -716,3 +761,12 @@
   algorithms:
     [ml-kem, kyber, hqc, bike, classic-mceliece, frodokem, sntrup761,
      ml-dsa, dilithium, falcon, sphincs-plus, cross, mayo, uov]
+
+- name: x-wing                   # 0.1.1 — KEM hybride X25519 + ML-KEM-768
+  kind: dedicated
+  algorithms: [x-wing]
+  symbols:
+    XWingKem: [x-wing]
+    DecapsulationKey*: [x-wing]   # DecapsulationKey, DecapsulationKeyRejectNonContrib
+    EncapsulationKey: [x-wing]
+    Ciphertext*: [x-wing]

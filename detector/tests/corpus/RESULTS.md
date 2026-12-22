@@ -59,10 +59,10 @@ négatifs) ; un symbole ambigu de la base désigne plusieurs algorithmes (faux p
 | Catégorie | Crates | Sans FP | VP | FP | FN | Précision (IC 95 %) | Rappel (IC 95 %) |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | crypto-library | 10 | 10 | 15 | 0 | 15 | 1.00 (0.80–1.00) | 0.50 (0.29–0.70) |
-| crypto-user | 11 | 8 | 65 | 3 | 13 | 0.96 (0.88–1.00) | 0.83 (0.74–0.96) |
+| crypto-user | 11 | 8 | 66 | 3 | 12 | 0.96 (0.88–1.00) | 0.85 (0.75–0.96) |
 | false-positive-trap | 15 | 15 | 1 | 0 | 0 | 1.00 (0.21–1.00) | 1.00 (0.21–1.00) |
 | no-crypto | 15 | 15 | 0 | 0 | 0 | — | — |
-| **total** | 51 | 48 | 81 | 3 | 28 | 0.96 (0.90–1.00) | 0.74 (0.61–0.85) |
+| **total** | 51 | 48 | 82 | 3 | 27 | 0.96 (0.90–1.00) | 0.75 (0.61–0.86) |
 
 ## Recensement (mesuré à part)
 
@@ -93,10 +93,10 @@ ci-dessus, et leurs chiffres se lisent autrement :
 | Catégorie | Crates | Sans FP | VP | FP | FN | Précision (IC 95 %) | Rappel (IC 95 %) |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | crypto-library | 23 | 23 | 15 | 0 | 118 | 1.00 (0.80–1.00) | 0.11 (0.03–0.34) |
-| crypto-user | 27 | 27 | 74 | 0 | 13 | 1.00 (0.95–1.00) | 0.85 (0.76–0.92) |
+| crypto-user | 27 | 27 | 82 | 0 | 5 | 1.00 (0.96–1.00) | 0.94 (0.87–0.99) |
 | false-positive-trap | 7 | 7 | 0 | 0 | 0 | — | — |
 | no-crypto | 0 | 0 | 0 | 0 | 0 | — | — |
-| **total** | 57 | 57 | 89 | 0 | 131 | 1.00 (0.96–1.00) | 0.40 (0.22–0.68) |
+| **total** | 57 | 57 | 97 | 0 | 123 | 1.00 (0.96–1.00) | 0.44 (0.24–0.74) |
 
 ## Crates ratées (mesurées à part)
 

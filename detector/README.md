@@ -86,7 +86,7 @@ falls back to the algorithm name and an `unknown` classification for CBOMs from 
 ## Two detection levels
 
 - **N1, manifest**: the declared dependencies (`Cargo.toml`, `Cargo.lock`), linked to
-  algorithms by a knowledge base (50 crates, 71 algorithms). Fast, but depending on a crate
+  algorithms by a knowledge base (51 crates, 71 algorithms). Fast, but depending on a crate
   does not mean using all of its algorithms: N1 overestimates.
 - **N2, source code**: the Rust code actually compiled by a default install, parsed with
   [tree-sitter](https://tree-sitter.github.io/) (`use` statements, paths such as
@@ -101,7 +101,7 @@ On a corpus of 51 hand-labelled crates
 | Level | Precision | Recall |
 |---|---:|---:|
 | N1, manifest | 0.37 (95% CI 0.23–0.50) | 0.97 |
-| N2, source code | 0.96 | 0.74 |
+| N2, source code | 0.96 | 0.75 |
 
 In practice, **N2 is the reliable level**; N1 is a wide net (almost nothing escapes it, but
 it reports far too much). These figures are optimistic, since the detector was tuned on part
