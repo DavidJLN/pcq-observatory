@@ -8,14 +8,17 @@
 übrige Dokumentation des Repositorys (Unter-READMEs, Code-Kommentare, `RESULTS.md`) ist auf
 Französisch verfasst.*
 
-**Status: im Aufbau. Der Detektor (Phase 1), die Scan-Pipeline für crates.io (Phase 2) und das
-Data Warehouse (Phase 3) sind fertig: Die 2.000 meistheruntergeladenen Crates werden gescannt,
-danach bei jeder wöchentlichen Aktualisierung nur noch ihre neuen Versionen, und das Warehouse
-speichert die Historie ihres Post-Quanten-Status, Dump für Dump. Phase 4 ist abgeschlossen: Der
-Detektor ist auf PyPI veröffentlicht, die GitHub Action ist verfügbar, und das Dashboard auf
-Französisch, Englisch und Deutsch ist online:
+**Erster Bericht: [Zustand von crates.io, Dezember 2026](reports/2026-12-etat-crates-io-deutsch.md).
+Von den 2.000 meistheruntergeladenen Crates enthalten 77 Kryptographie in ihrem Rust-Code, und 6
+davon Post-Quanten-Algorithmen. Der Übergang entscheidet sich vor allem in `rustls`.**
+
+**Status: Die fünf geplanten Phasen sind abgeschlossen.** Die Pipeline scannt die 2.000
+meistheruntergeladenen Crates, danach bei jeder wöchentlichen Aktualisierung nur noch ihre neuen
+Versionen, und das Warehouse speichert die Historie ihres Post-Quanten-Status, Dump für Dump. Der
+Detektor ist auf PyPI veröffentlicht, die GitHub Action ist verfügbar, und das Dashboard ist auf
+Französisch, Englisch und Deutsch online:
 [davidjln.github.io/pcq-observatory](https://davidjln.github.io/pcq-observatory/). Nächster
-Schritt: ein erster Bericht „Zustand von crates.io“.**
+Schritt: die indirekten Abhängigkeiten (Ebene N3) verfolgen, für den nächsten Bericht.
 
 Die Migration zur Post-Quanten-Kryptographie beginnt mit einer **Bestandsaufnahme**: Welche
 Algorithmen werden wo verwendet, und welche davon wird ein Quantencomputer brechen (RSA, ECDSA,
@@ -145,7 +148,7 @@ veröffentlicht.
 | 2 | Pipeline: Scan von ~2.000 Crates von crates.io | fertig |
 | 3 | Data Warehouse und Historie | fertig |
 | 4 | Dashboard, GitHub Action, Veröffentlichung auf PyPI | fertig |
-| 5 | Erster Bericht „Zustand von crates.io“ | offen |
+| 5 | Erster Bericht „Zustand von crates.io“ | fertig |
 
 Was der Detektor bereits kann:
 
@@ -244,10 +247,8 @@ crates.io ──► pipeline/ ──ruft auf──► detector/ ──► data/ 
 | `warehouse/` | Modellierung der Ergebnisse (dbt + DuckDB), Historie | 3 | fertig |
 | `dashboard/` | Öffentliches Dashboard (statische Website, dreisprachig) und lokale Konsole | 4 | fertig |
 | `action/` | GitHub Action: die CBOM einer Crate bei jedem Workflow-Lauf | 4 | fertig |
-| `reports/` | Veröffentlichte Berichte („Zustand von crates.io“) | 5 | geplant |
+| `reports/` | Veröffentlichte Berichte („Zustand von crates.io“) in drei Sprachen und ihre Zahlen | 5 | fertig |
 | `data/` | Heruntergeladene und erzeugte Daten, **von git ignoriert** | — | — |
-
-Die „geplanten“ Ordner enthalten vorerst nur eine README, die ihre Rolle beschreibt.
 
 ### `detector/` — der Detektor (`pqcobs`)
 
@@ -313,6 +314,7 @@ pipeline/
 │   ├── knowledge_export.py Export der Wissensbasis für das Warehouse
 │   ├── warehouse.py        Aktualität des dbt-Manifests (neu erzeugt, wenn sich das Projekt geändert hat) und der Daten
 │   ├── pass_report.py      Zahlen eines Durchlaufs außerhalb des Warehouse: Dauern, Abhängigkeiten außerhalb der Basis
+│   ├── report_export.py    Zahlen eines Berichts: Warehouse, verknüpft mit den von Hand überprüften Crates
 │   └── definitions.py      Assets (inklusive dbt), Jobs, Sensoren, Ressourcen
 └── tests/
     └── support/fakes.py    gefälschtes crates.io (Mini-Dump, .crate-Archive), über file:// bereitgestellt
@@ -355,7 +357,7 @@ Eine React-+-TypeScript-Anwendung (Vite, Diagramme mit Observable Plot), in zwei
   Authentifizierung), was der Build der Website prüft.
 
 Bekannte Einschränkungen, bewusst gewählt, um Phase 4 abzuschließen: noch keine Seite
-„Entwicklung“ (zu wenige Dumps für eine aussagekräftige Kurve; mit dem Bericht geplant),
+„Entwicklung“ (zu wenige Dumps für eine aussagekräftige Kurve; auf einen späteren Bericht verschoben),
 keine Seite pro Crate, keine Seite „Methode“; die veröffentlichten Zahlen ändern sich erst,
 wenn der Export committet ist. Details: [`dashboard/README.md`](dashboard/README.md) (auf
 Französisch).

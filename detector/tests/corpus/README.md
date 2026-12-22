@@ -225,5 +225,6 @@ restent dans la liste, sans étiquette.
   installée avec ses features par défaut. `cookie` est étiquetée sans crypto, mais les
   frameworks web qui en dépendent activent souvent ses features `secure` ou `private`
   (AES-256-GCM, HMAC-SHA-256). Additionner les CBOM des crates prises une à une
-  **sous-estimerait** donc la crypto réellement livrée. Le rapport sur l'écosystème (phase 5)
-  devra résoudre les features activées par les dépendants avant d'agréger.
+  **sous-estimerait** donc la crypto réellement livrée. Le premier rapport (décembre
+  2026) n'agrège donc rien par dépendance : il compte des crates prises une à une. Le prochain,
+  qui suivra N3, devra d'abord résoudre les features activées par les dépendants.

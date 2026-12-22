@@ -126,7 +126,7 @@ Choisies en connaissance de cause pour clore la phase 4 (périmètre minimal) :
 
 - **Pas de page « Évolution »** : l'historique existe dans l'entrepôt
   (`fct_status_transitions`), mais avec quelques dumps à peine une courbe ne dirait rien.
-  Prévue avec le premier rapport (phase 5).
+  Reportée à un prochain rapport : le premier (décembre 2026) est une photo à une date.
 - **Ni fiche par crate, ni page « Méthode »** : la méthode est décrite dans les README et
   dans `detector/tests/corpus/RESULTS.md`, vers lesquels le pied de page renvoie.
 - **Publication par commit** : l'export écrit `public/data/`, qu'il faut relire puis

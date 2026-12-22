@@ -1,7 +1,11 @@
 # reports — phase 5
 
-Rapports publiés, un fichier par édition (ex. `2027-03-etat-crates-io.md`), avec la méthodologie
-et les chiffres de précision/rappel du détecteur.
+Rapports publiés, un fichier par édition et par langue, avec la méthodologie et les chiffres de
+précision/rappel du détecteur. Le français fait référence.
+
+| Édition | Versions |
+|---|---|
+| Décembre 2026 | [français](2026-12-etat-crates-io.md) · [anglais](2026-12-etat-crates-io-english.md) · [allemand](2026-12-etat-crates-io-deutsch.md) |
 
 ## D'où viennent les chiffres
 

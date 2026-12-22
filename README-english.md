@@ -8,14 +8,16 @@
 rest of the repository's documentation (sub-READMEs, code comments, `RESULTS.md`) is written
 in French.*
 
-**Status: under construction. The detector (phase 1), the crates.io scanning pipeline
-(phase 2) and the data warehouse (phase 3) are done: the 2,000 most downloaded crates are
-scanned, then only their new versions are scanned at each weekly refresh, and the warehouse
-keeps the history of their post-quantum status, dump after dump. Phase 4 is done: the
-detector is published on PyPI, the GitHub Action is available, and the dashboard, in French,
-English and German, is online:
+**First report: [State of crates.io, December 2026](reports/2026-12-etat-crates-io-english.md).
+Of the 2,000 most downloaded crates, 77 contain cryptography in their Rust code, and 6 of those
+have post-quantum algorithms. The transition is mostly being decided in `rustls`.**
+
+**Status: the five planned phases are done.** The pipeline scans the 2,000 most downloaded
+crates, then only their new versions at each weekly refresh, and the warehouse keeps the history
+of their post-quantum status, dump after dump. The detector is published on PyPI, the GitHub
+Action is available, and the dashboard is online in French, English and German:
 [davidjln.github.io/pcq-observatory](https://davidjln.github.io/pcq-observatory/). Next step:
-a first "State of crates.io" report.**
+following indirect dependencies (level N3), for the next report.
 
 Migrating to post-quantum cryptography starts with an **inventory**: knowing which algorithms
 are used, where, and which ones a quantum computer will break (RSA, ECDSA, ECDH…). This project
@@ -136,7 +138,7 @@ confidence, and precision is measured and published on a hand-labeled corpus.
 | 2 | Pipeline: scanning ~2,000 crates from crates.io | done |
 | 3 | Data warehouse and history | done |
 | 4 | Dashboard, GitHub Action, PyPI release | done |
-| 5 | First "State of crates.io" report | to do |
+| 5 | First "State of crates.io" report | done |
 
 What the detector can already do:
 
@@ -229,10 +231,8 @@ crates.io ──► pipeline/ ──calls──► detector/ ──► data/ ─
 | `warehouse/` | Modeling of the results (dbt + DuckDB), history | 3 | done |
 | `dashboard/` | Public dashboard (static site, trilingual) and local console | 4 | done |
 | `action/` | GitHub Action: a crate's CBOM on every workflow run | 4 | done |
-| `reports/` | Published reports ("State of crates.io") | 5 | upcoming |
+| `reports/` | Published reports ("State of crates.io"), in three languages, and their figures | 5 | done |
 | `data/` | Downloaded and produced data, **ignored by git** | — | — |
-
-The "upcoming" folders currently contain only a README describing their role.
 
 ### `detector/` — the detector (`pqcobs`)
 
@@ -298,6 +298,7 @@ pipeline/
 │   ├── knowledge_export.py knowledge base export for the warehouse
 │   ├── warehouse.py        freshness of the dbt manifest (regenerated if the project changed) and of the data
 │   ├── pass_report.py      run figures outside the warehouse: durations, dependencies not in the base
+│   ├── report_export.py    report figures: the warehouse combined with the hand-verified crates
 │   └── definitions.py      assets (dbt included), jobs, sensors, resources
 └── tests/
     └── support/fakes.py    fake crates.io (mini dump, .crate archives) served over file://
@@ -338,7 +339,7 @@ A React + TypeScript application (Vite, Observable Plot charts), in two parts:
   authentication), which the site build checks.
 
 Known limitations, chosen to close phase 4: no "Evolution" page yet (too few dumps for a
-meaningful curve; planned with the report), no per-crate page, no "Method" page; the
+meaningful curve; postponed to a future report), no per-crate page, no "Method" page; the
 published figures only change once the export is committed. Details:
 [`dashboard/README.md`](dashboard/README.md) (in French).
 

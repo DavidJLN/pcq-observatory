@@ -4,14 +4,17 @@
 
 > Observatoire de la préparation post-quantique de l'écosystème open source.
 
-**Statut : en construction. Le détecteur (phase 1), le pipeline de scan de crates.io
-(phase 2) et l'entrepôt de données (phase 3) sont terminés : les 2 000 crates les plus
-téléchargées sont scannées, puis seules leurs nouvelles versions le sont à chaque
-rafraîchissement hebdomadaire, et l'entrepôt historise leur statut post-quantique, dump après
-dump. Phase 4 terminée : le détecteur est publié sur PyPI, la GitHub Action est disponible,
-et le tableau de bord, en français, anglais et allemand, est en ligne :
+**Premier rapport : [État de crates.io, décembre 2026](reports/2026-12-etat-crates-io.md).
+Sur les 2 000 crates les plus téléchargées, 77 contiennent de la cryptographie dans leur code
+Rust, et 6 d'entre elles du post-quantique. La transition se joue surtout dans `rustls`.**
+
+**Statut : les cinq phases prévues sont terminées.** Le pipeline scanne les 2 000 crates les
+plus téléchargées, puis seulement leurs nouvelles versions à chaque rafraîchissement
+hebdomadaire, et l'entrepôt historise leur statut post-quantique, dump après dump. Le détecteur
+est publié sur PyPI, la GitHub Action est disponible, et le tableau de bord est en ligne en
+français, anglais et allemand :
 [davidjln.github.io/pcq-observatory](https://davidjln.github.io/pcq-observatory/). Prochaine
-étape : un premier rapport « État de crates.io ».**
+étape : suivre les dépendances indirectes (niveau N3), pour le prochain rapport.
 
 La migration vers la cryptographie post-quantique commence par un **inventaire** : savoir quels
 algorithmes sont utilisés, où, et lesquels seront cassés par un ordinateur quantique (RSA, ECDSA,
@@ -139,7 +142,7 @@ main.
 | 2 | Pipeline : scan de ~2 000 crates de crates.io | terminé |
 | 3 | Entrepôt de données et historique | terminé |
 | 4 | Tableau de bord, GitHub Action, publication PyPI | terminé |
-| 5 | Premier rapport « État de crates.io » | à faire |
+| 5 | Premier rapport « État de crates.io » | terminé |
 
 Ce que le détecteur sait déjà faire :
 
@@ -238,10 +241,8 @@ crates.io ──► pipeline/ ──appelle──► detector/ ──► data/ �
 | `warehouse/` | Modélisation des résultats (dbt + DuckDB), historique | 3 | terminé |
 | `dashboard/` | Tableau de bord public (site statique, trilingue) et console locale | 4 | terminé |
 | `action/` | GitHub Action : le CBOM d'une crate à chaque exécution d'un workflow | 4 | terminé |
-| `reports/` | Rapports publiés (« État de crates.io ») | 5 | à venir |
+| `reports/` | Rapports publiés (« État de crates.io »), en trois langues, et leurs chiffres | 5 | terminé |
 | `data/` | Données téléchargées et produites, **ignorées par git** | — | — |
-
-Les dossiers « à venir » ne contiennent pour l'instant qu'un README qui décrit leur rôle.
 
 ### `detector/` — le détecteur (`pqcobs`)
 
@@ -307,6 +308,7 @@ pipeline/
 │   ├── knowledge_export.py export de la base de connaissances pour l'entrepôt
 │   ├── warehouse.py        fraîcheur du manifeste dbt (régénéré si le projet a changé) et des données
 │   ├── pass_report.py      chiffres d'un passage hors entrepôt : durées, dépendances hors base
+│   ├── report_export.py    chiffres d'un rapport : entrepôt croisé avec les crates vérifiées à la main
 │   └── definitions.py      assets (dbt compris), jobs, sensors, ressources
 └── tests/
     └── support/fakes.py    faux crates.io (mini-dump, archives .crate) servis en file://
@@ -347,7 +349,7 @@ Une application React + TypeScript (Vite, graphiques Observable Plot), en deux p
   d'authentification), ce que la construction du site vérifie.
 
 Limites connues, choisies pour clore la phase 4 : pas encore de page « Évolution » (trop peu
-de dumps pour une courbe parlante ; prévue avec le rapport), ni de fiche par crate, ni de
+de dumps pour une courbe parlante ; reportée à un prochain rapport), ni de fiche par crate, ni de
 page « Méthode » ; les chiffres publiés ne changent qu'après le commit de l'export. Détails :
 [`dashboard/README.md`](dashboard/README.md).
 

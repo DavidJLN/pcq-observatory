@@ -62,6 +62,8 @@ action/      GitHub Action composite qui produit le CBOM d'un dépôt           
              dans le job summary ; pas de `fail-on` en v1 ; tags `action-vX`, distincts des
              tags `vX.Y.Z` de PyPI ; pas de Marketplace)
 reports/     rapports publiés (« État de crates.io, <mois> <année> »)                 [phase 5]
+             (trilingues, le français fait référence ; une édition est figée sur son dump ;
+             chiffres dans reports/data/<édition>/, tirés des crates vérifiées à la main)
 ```
 
 ## Niveaux de détection
@@ -167,6 +169,6 @@ dbt se lance toujours depuis `warehouse/` : il y trouve `profiles.yml`, et les c
 | 2 | Pipeline Dagster : dump crates.io, scan ~2 000 crates, incrémental | terminé |
 | 3 | Entrepôt dbt/DuckDB, tests de qualité, historique | terminé |
 | 4 | Dashboard (tableau de bord public + console locale) + GitHub Action + publication PyPI | terminé le 2026-12-17 (PyPI : 0.1.0 le 2026-12-14, 0.2.0 avec `pqcobs summary` le 2026-12-15, 0.3.0 avec la base élargie le 2026-12-22 ; GitHub Action composite le 2026-12-15 ; tableau de bord trilingue en ligne sur GitHub Pages, pages « État du dernier passage » et « Algorithmes », et console locale le 2026-12-17 ; limites connues : dashboard/README.md) |
-| 5 | Premier rapport « État de crates.io » | à faire |
+| 5 | Premier rapport « État de crates.io » | terminé le 2026-12-22 (édition de décembre 2026, en français, anglais et allemand : `reports/2026-12-etat-crates-io*.md` ; 87 crates vérifiées à la main ; chiffres produits par `pqcobs_pipeline.report_export` ; reportés : dépendances indirectes N3, annoncées pour le prochain rapport, et page « Évolution » du tableau de bord) |
 
 Mettre à jour ce tableau à la fin de chaque phase.
