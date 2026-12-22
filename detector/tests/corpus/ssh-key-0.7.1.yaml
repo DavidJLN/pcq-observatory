@@ -1,0 +1,18 @@
+crate: ssh-key
+version: 0.7.1
+checksum: 4d3568b7d177c15e3bfe93292648d8178e02069367a4a59721a921e98b993260
+category: crypto-user
+labeled_on: 2026-12-22
+used:
+  - algorithm: sha-256
+    evidence: "src/fingerprint.rs:70 — empreinte de clé ; aussi src/algorithm.rs (HashAlg::digest)"
+  - algorithm: sha-512
+    evidence: "src/fingerprint.rs:77 — empreinte de clé ; aussi src/algorithm.rs (HashAlg::digest)"
+notes: >
+  Lecture et écriture des clés et certificats OpenSSH. La version 0.7.0 est au corpus ;
+  mêmes conclusions ici. Features par défaut : ecdsa, rand_core, sha2, std. La feature
+  ecdsa n'active que sec1 (codage des points) : aucune signature ECDSA n'est compilée.
+  Ed25519, RSA, DSA, ML-DSA et ses hybrides, le chiffrement des clés (bcrypt-pbkdf, AES,
+  ChaCha20) et PPK (Argon2, HMAC, SHA-1) sont optionnels. Les noms d'algorithmes SSH
+  sont des identifiants de protocole (règle 4).
+census: 2026-12-22

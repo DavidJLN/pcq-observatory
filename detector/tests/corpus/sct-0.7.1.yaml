@@ -1,0 +1,19 @@
+crate: sct
+version: 0.7.1
+checksum: da046153aa2352493d6cb7da4b6e5c0c057d8a1d0a9aa8560baffdd945acd414
+category: crypto-user
+labeled_on: 2026-12-22
+used:
+  - algorithm: ecdsa
+    evidence: "src/lib.rs:164 — ring::signature, clés P-256 et P-384"
+  - algorithm: rsa-signature
+    evidence: "src/lib.rs:166 — ring::signature, RSA PKCS#1 v1.5"
+  - algorithm: sha-256
+    evidence: "src/lib.rs:164 — hachage choisi par le nom de l'algorithme"
+  - algorithm: sha-384
+    evidence: "src/lib.rs:165 — hachage choisi par le nom de l'algorithme"
+notes: >
+  Vérifie les preuves de publication des certificats TLS (Certificate Transparency, RFC
+  6962). La crate ne fait que vérifier : elle ne signe pas. Les quatre algorithmes sont
+  choisis d'après le champ sig_alg du SCT.
+census: 2026-12-22

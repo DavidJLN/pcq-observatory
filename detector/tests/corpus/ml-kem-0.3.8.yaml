@@ -1,0 +1,21 @@
+crate: ml-kem
+version: 0.3.8
+checksum: 9925a4d0a6f32ee14147ecbc92a268e7caf4d763225c7c71241d2bae0ac61d4c
+category: crypto-library
+labeled_on: 2026-12-22
+used:
+  - algorithm: ml-kem
+    evidence: "src/lib.rs:159 — type public MlKem768 (aussi MlKem512 et MlKem1024)"
+  - algorithm: sha3-512
+    evidence: "src/crypto.rs:9 — fonction G de FIPS 203"
+  - algorithm: sha3-256
+    evidence: "src/crypto.rs:24 — fonction H de FIPS 203"
+  - algorithm: shake256
+    evidence: "src/crypto.rs:36 — fonctions J et PRF de FIPS 203"
+  - algorithm: shake128
+    evidence: "src/crypto.rs:64 — XOF de FIPS 203"
+notes: >
+  Échange de clé post-quantique ML-KEM (FIPS 203), sans partie classique. Feature par
+  défaut : alloc. La version 0.3.7 est au corpus ; mêmes algorithmes ici. Piège N1 : la
+  dépendance sha3 fournit aussi des variantes qui ne servent pas.
+census: 2026-12-22

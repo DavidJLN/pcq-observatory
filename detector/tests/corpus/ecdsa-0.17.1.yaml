@@ -1,0 +1,14 @@
+crate: ecdsa
+version: 0.17.1
+checksum: b31635845eb6b8be1cc614f7362b617641f5cac177e88da15cc759461c832d53
+category: crypto-library
+labeled_on: 2026-12-22
+used: []
+notes: >
+  Aucun algorithme n'est compilé par défaut. La seule feature par défaut est digest ;
+  SigningKey, VerifyingKey et le module hazmat (signature et vérification) exigent la
+  feature algorithm (src/lib.rs). Il ne reste que le type Signature, qui range et relit
+  les nombres r et s, et des identifiants d'objet (ECDSA avec SHA-2 : noms seulement
+  déclarés, règle 4). Même traitement qu'ECDH dans p256. En pratique, les crates de
+  courbes (p256, p384, p521, k256) activent algorithm : ECDSA est étiqueté chez elles.
+census: 2026-12-22

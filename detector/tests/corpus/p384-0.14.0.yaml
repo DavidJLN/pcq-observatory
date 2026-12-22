@@ -1,0 +1,14 @@
+crate: p384
+version: 0.14.0
+checksum: d17b851e6b3e378ab4ecb07fa2ed23f4d15f075735f8fec9fa1e7bdce5f8301f
+category: crypto-library
+labeled_on: 2026-12-22
+used:
+  - algorithm: ecdsa
+    evidence: "src/ecdsa.rs:62 — ecdsa_core::SigningKey<NistP384>"
+  - algorithm: sha-384
+    evidence: "src/ecdsa.rs:70 — hachage par défaut d'ECDSA P-384"
+notes: >
+  Courbe NIST P-384 : arithmétique et ECDSA, activées par défaut. ECDH exige la feature
+  optionnelle `ecdh` (src/lib.rs) : non étiqueté. SHA-256 n'apparaît que dans les tests.
+census: 2026-12-22

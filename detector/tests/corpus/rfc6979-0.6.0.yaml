@@ -1,0 +1,13 @@
+crate: rfc6979
+version: 0.6.0
+checksum: b4a459cddafb3fe76b31fd8f1108007566c40301feb64dc7b54656eb7388172b
+category: crypto-library
+labeled_on: 2026-12-22
+used:
+  - algorithm: hmac
+    evidence: "src/hmac_drbg.rs:78 — hmac::SimpleHmac, cœur du générateur HMAC_DRBG"
+notes: >
+  Calcule le nombre secret k des signatures DSA et ECDSA de façon déterministe (RFC
+  6979). La crate ne signe pas : ni DSA ni ECDSA ne sont étiquetés. HMAC_DRBG est absent
+  du catalogue. Générique sur le hachage ; sha2 n'apparaît que dans les tests.
+census: 2026-12-22

@@ -1,0 +1,12 @@
+crate: x25519-dalek
+version: 3.0.0
+checksum: e7e8131a03190127fb2263afc72b322ecadae46b6ff8c6f399ff5d02f5559af6
+category: crypto-library
+labeled_on: 2026-12-22
+used:
+  - algorithm: x25519
+    evidence: "src/x25519.rs:84 — EphemeralSecret::diffie_hellman ; aussi la fonction x25519 (RFC 7748)"
+notes: >
+  Échange de clé X25519. Les secrets réutilisables et statiques sont optionnels, pas
+  l'échange lui-même. L'arithmétique de la courbe vient de curve25519-dalek.
+census: 2026-12-22

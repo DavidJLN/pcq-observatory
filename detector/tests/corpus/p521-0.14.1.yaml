@@ -1,0 +1,14 @@
+crate: p521
+version: 0.14.1
+checksum: 8e6634cd83c1e13e476d1ffefb06c9c070ec60c3f556cd6f5191fe495759dc08
+category: crypto-library
+labeled_on: 2026-12-22
+used:
+  - algorithm: ecdsa
+    evidence: "src/ecdsa.rs:62 — ecdsa_core::SigningKey<NistP521>"
+  - algorithm: sha-512
+    evidence: "src/ecdsa.rs:70 — hachage par défaut d'ECDSA P-521"
+notes: >
+  Courbe NIST P-521 : arithmétique et ECDSA, activées par défaut. ECDH exige la feature
+  optionnelle `ecdh` (src/lib.rs) : non étiqueté.
+census: 2026-12-22

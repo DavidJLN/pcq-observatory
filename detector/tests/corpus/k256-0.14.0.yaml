@@ -1,0 +1,17 @@
+crate: k256
+version: 0.14.0
+checksum: 93f50113171a713f4a4231ef82eb26703607139b35dcb56241f0ceab2ae1f7d8
+category: crypto-library
+labeled_on: 2026-12-22
+used:
+  - algorithm: ecdsa
+    evidence: "src/ecdsa.rs:110 — ecdsa_core::SigningKey<Secp256k1>"
+  - algorithm: schnorr-bip340
+    evidence: "src/schnorr/signing.rs:129 — signature Schnorr BIP340, implémentée ici"
+  - algorithm: sha-256
+    evidence: "src/ecdsa.rs:118 — hachage d'ECDSA ; aussi src/schnorr.rs (tagged_hash)"
+notes: >
+  Courbe secp256k1 (Bitcoin, Ethereum). Features par défaut : arithmetic, ecdsa, pkcs8,
+  precomputed-tables, schnorr, std. ECDH exige la feature optionnelle `ecdh`
+  (src/lib.rs) : non étiqueté. Keccak-256 n'apparaît que dans les tests.
+census: 2026-12-22

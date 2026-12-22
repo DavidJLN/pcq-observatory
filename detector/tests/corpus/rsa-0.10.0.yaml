@@ -1,0 +1,18 @@
+crate: rsa
+version: 0.10.0
+checksum: 23e77fd77e0dea28b3011fd62d15445b7de7959333b0276d930e03be0f755699
+category: crypto-library
+labeled_on: 2026-12-22
+used:
+  - algorithm: rsa-signature
+    evidence: "src/pss.rs:371 — signature RSA-PSS (module pss, compilé par défaut)"
+  - algorithm: rsa-encryption
+    evidence: "src/oaep.rs:298 — chiffrement RSA-OAEP (module oaep, compilé par défaut)"
+notes: >
+  Implémente RSA. Features par défaut : std, encoding, getrandom. Depuis la 0.10, PKCS#1
+  v1.5 (signature et chiffrement) est derrière la feature optionnelle pkcs1v15, seul
+  endroit où la crate choisit HMAC et SHA-256
+  (src/algorithms/pkcs1v15/implicit_rejection.rs) : non étiquetés, bien que hmac et sha2
+  soient des dépendances obligatoires (piège N1). PSS et OAEP sont génériques sur le
+  hachage ; `pub use sha2` n'est qu'un réexport.
+census: 2026-12-22
