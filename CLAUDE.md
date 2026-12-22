@@ -140,6 +140,7 @@ cp pipeline/dagster.yaml "$DAGSTER_HOME/"   # config versionnée de l'instance (
 (cd warehouse && dbt build)    # entrepôt : construit les modèles et lance tous les tests
 (cd warehouse && dbt test --select test_type:unit)   # tests unitaires seuls, comme en CI
 python -m pqcobs_pipeline.dashboard_export   # entrepôt → dashboard/public/data/ (à commiter)
+python -m pqcobs_pipeline.report_export 2026-12   # chiffres du rapport → reports/data/2026-12/ (à commiter)
 (cd dashboard && npm ci)       # tableau de bord (phase 4) : Node.js ≥ 26
 (cd dashboard && npm test && npm run typecheck)   # tests et types, comme en CI
 (cd dashboard && npm run dev)  # serveur de développement sur http://localhost:5173

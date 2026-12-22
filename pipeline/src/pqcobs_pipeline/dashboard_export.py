@@ -65,16 +65,10 @@ def export(
     supprimé, sinon il resterait publié, figé à sa dernière valeur.
     """
     out_dir.mkdir(parents=True, exist_ok=True)
-    written = []
     # Lecture seule : une requête qui tenterait d'écrire échoue, et l'entrepôt reste celui
     # que dbt a construit et testé.
     with duckdb.connect(str(warehouse), read_only=True) as db:
-        for query in sorted(queries.glob("*.sql")):
-            relation = db.sql(query.read_text(encoding="utf-8"))
-            records = [dict(zip(relation.columns, row, strict=True)) for row in relation.fetchall()]
-            path = out_dir / f"{query.stem}.json"
-            path.write_text(_to_json(records), encoding="utf-8")
-            written.append(path)
+        written = write_results(db, sorted(queries.glob("*.sql")), out_dir)
 
     for name, source in copies.items():
         # copyfile lève FileNotFoundError si la source manque : pas de publication sans
@@ -83,6 +77,23 @@ def export(
 
     for stale in set(out_dir.glob("*.json")) - set(written):
         stale.unlink()
+    return written
+
+
+def write_results(
+    db: duckdb.DuckDBPyConnection, queries: Sequence[Path], out_dir: Path
+) -> list[Path]:
+    """Écrit le résultat de chaque requête dans `out_dir`, en `<nom de la requête>.json`.
+
+    Partagé avec les rapports (`report_export.py`) : même format, mêmes diffs lisibles.
+    """
+    written = []
+    for query in queries:
+        relation = db.sql(query.read_text(encoding="utf-8"))
+        records = [dict(zip(relation.columns, row, strict=True)) for row in relation.fetchall()]
+        path = out_dir / f"{query.stem}.json"
+        path.write_text(_to_json(records), encoding="utf-8")
+        written.append(path)
     return written
 
 

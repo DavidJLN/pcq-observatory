@@ -1,0 +1,1242 @@
+[
+  {
+    "rank": 5,
+    "crate": "rand",
+    "version": "0.10.5",
+    "recent_downloads": 832504015,
+    "role": "uses",
+    "missed": false,
+    "algorithms": [
+      "chacha20"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 27,
+    "crate": "sha2",
+    "version": "0.11.3",
+    "recent_downloads": 528282109,
+    "role": "provides",
+    "missed": false,
+    "algorithms": [
+      "sha-224",
+      "sha-256",
+      "sha-384",
+      "sha-512",
+      "sha-512-224",
+      "sha-512-256"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 31,
+    "crate": "rand_chacha",
+    "version": "0.10.1",
+    "recent_downloads": 510135474,
+    "role": "provides",
+    "missed": true,
+    "algorithms": [
+      "chacha20"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 86,
+    "crate": "rustls",
+    "version": "0.23.49",
+    "recent_downloads": 366845300,
+    "role": "uses",
+    "missed": false,
+    "algorithms": [
+      "aes-128",
+      "aes-128-gcm",
+      "aes-256",
+      "aes-256-gcm",
+      "chacha20",
+      "chacha20-poly1305",
+      "ecdh",
+      "ecdsa",
+      "ed25519",
+      "hkdf",
+      "hmac",
+      "ml-dsa",
+      "ml-kem",
+      "rsa-signature",
+      "secp256r1-mlkem768",
+      "sha-256",
+      "sha-384",
+      "sha-512",
+      "x25519",
+      "x25519-mlkem768"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 120,
+    "crate": "reqwest",
+    "version": "0.13.5",
+    "recent_downloads": 340067996,
+    "role": "none",
+    "missed": false,
+    "algorithms": [],
+    "uncertain": []
+  },
+  {
+    "rank": 150,
+    "crate": "hmac",
+    "version": "0.13.0",
+    "recent_downloads": 318553758,
+    "role": "provides",
+    "missed": false,
+    "algorithms": [
+      "hmac"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 160,
+    "crate": "tokio-rustls",
+    "version": "0.26.6",
+    "recent_downloads": 311758490,
+    "role": "none",
+    "missed": false,
+    "algorithms": [],
+    "uncertain": []
+  },
+  {
+    "rank": 163,
+    "crate": "ring",
+    "version": "0.17.14",
+    "recent_downloads": 309467534,
+    "role": "provides",
+    "missed": false,
+    "algorithms": [
+      "aes-128",
+      "aes-128-gcm",
+      "aes-256",
+      "aes-256-gcm",
+      "chacha20",
+      "chacha20-poly1305",
+      "ecdh",
+      "ecdsa",
+      "ed25519",
+      "hkdf",
+      "hmac",
+      "pbkdf2",
+      "rsa-signature",
+      "sha-1",
+      "sha-256",
+      "sha-384",
+      "sha-512",
+      "sha-512-256",
+      "x25519"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 166,
+    "crate": "sha1",
+    "version": "0.11.0",
+    "recent_downloads": 307215897,
+    "role": "provides",
+    "missed": false,
+    "algorithms": [
+      "sha-1"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 170,
+    "crate": "chacha20",
+    "version": "0.10.2",
+    "recent_downloads": 304383986,
+    "role": "provides",
+    "missed": false,
+    "algorithms": [
+      "chacha20"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 183,
+    "crate": "hyper-rustls",
+    "version": "0.27.11",
+    "recent_downloads": 290038478,
+    "role": "none",
+    "missed": false,
+    "algorithms": [],
+    "uncertain": []
+  },
+  {
+    "rank": 255,
+    "crate": "windows-core",
+    "version": "0.101.0",
+    "recent_downloads": 215636634,
+    "role": "uses",
+    "missed": true,
+    "algorithms": [
+      "sha-1"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 270,
+    "crate": "quinn-proto",
+    "version": "0.11.19",
+    "recent_downloads": 205817214,
+    "role": "uses",
+    "missed": false,
+    "algorithms": [
+      "aes-128-gcm",
+      "aes-256-gcm",
+      "hkdf",
+      "hmac",
+      "sha-256"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 273,
+    "crate": "md-5",
+    "version": "0.11.0",
+    "recent_downloads": 204442438,
+    "role": "provides",
+    "missed": false,
+    "algorithms": [
+      "md5"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 277,
+    "crate": "quinn",
+    "version": "0.11.12",
+    "recent_downloads": 203112326,
+    "role": "none",
+    "missed": false,
+    "algorithms": [],
+    "uncertain": []
+  },
+  {
+    "rank": 308,
+    "crate": "aes",
+    "version": "0.9.4",
+    "recent_downloads": 177098558,
+    "role": "provides",
+    "missed": false,
+    "algorithms": [
+      "aes-128",
+      "aes-192",
+      "aes-256"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 324,
+    "crate": "tungstenite",
+    "version": "0.30.0",
+    "recent_downloads": 168190394,
+    "role": "uses",
+    "missed": false,
+    "algorithms": [
+      "sha-1"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 326,
+    "crate": "hkdf",
+    "version": "0.13.0",
+    "recent_downloads": 165679853,
+    "role": "provides",
+    "missed": false,
+    "algorithms": [
+      "hkdf",
+      "hmac"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 335,
+    "crate": "aws-lc-rs",
+    "version": "1.20.0",
+    "recent_downloads": 162209166,
+    "role": "provides",
+    "missed": false,
+    "algorithms": [
+      "3des",
+      "aes-128",
+      "aes-128-gcm",
+      "aes-128-gcm-siv",
+      "aes-192",
+      "aes-192-gcm",
+      "aes-256",
+      "aes-256-gcm",
+      "aes-256-gcm-siv",
+      "chacha20",
+      "chacha20-poly1305",
+      "cmac",
+      "ecdh",
+      "ecdsa",
+      "ed25519",
+      "hkdf",
+      "hmac",
+      "ml-dsa",
+      "ml-kem",
+      "pbkdf2",
+      "rsa-encryption",
+      "rsa-signature",
+      "sha-1",
+      "sha-224",
+      "sha-256",
+      "sha-384",
+      "sha-512",
+      "sha-512-256",
+      "sha3-256",
+      "sha3-384",
+      "sha3-512",
+      "x25519"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 345,
+    "crate": "rustls-platform-verifier",
+    "version": "0.7.1",
+    "recent_downloads": 155665131,
+    "role": "none",
+    "missed": false,
+    "algorithms": [],
+    "uncertain": []
+  },
+  {
+    "rank": 381,
+    "crate": "zip",
+    "version": "9.10.0",
+    "recent_downloads": 136051411,
+    "role": "uses",
+    "missed": false,
+    "algorithms": [
+      "aes-128",
+      "aes-192",
+      "aes-256",
+      "hmac",
+      "pbkdf2",
+      "sha-1"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 420,
+    "crate": "ecdsa",
+    "version": "0.17.1",
+    "recent_downloads": 119179971,
+    "role": "none",
+    "missed": false,
+    "algorithms": [],
+    "uncertain": []
+  },
+  {
+    "rank": 426,
+    "crate": "ed25519-dalek",
+    "version": "3.0.0",
+    "recent_downloads": 117680981,
+    "role": "provides",
+    "missed": false,
+    "algorithms": [
+      "ed25519",
+      "sha-512"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 427,
+    "crate": "rfc6979",
+    "version": "0.6.0",
+    "recent_downloads": 117333742,
+    "role": "provides",
+    "missed": false,
+    "algorithms": [
+      "hmac"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 430,
+    "crate": "ureq",
+    "version": "3.6.0",
+    "recent_downloads": 116507004,
+    "role": "none",
+    "missed": false,
+    "algorithms": [],
+    "uncertain": []
+  },
+  {
+    "rank": 460,
+    "crate": "aes-gcm",
+    "version": "0.11.1",
+    "recent_downloads": 107661237,
+    "role": "provides",
+    "missed": false,
+    "algorithms": [
+      "aes-128",
+      "aes-128-gcm",
+      "aes-256",
+      "aes-256-gcm"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 463,
+    "crate": "proptest",
+    "version": "1.12.0",
+    "recent_downloads": 107203535,
+    "role": "uses",
+    "missed": false,
+    "algorithms": [
+      "chacha20"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 468,
+    "crate": "p256",
+    "version": "0.14.0",
+    "recent_downloads": 105619231,
+    "role": "provides",
+    "missed": false,
+    "algorithms": [
+      "ecdsa",
+      "sha-256"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 469,
+    "crate": "openssl",
+    "version": "0.10.83",
+    "recent_downloads": 104177272,
+    "role": "provides",
+    "missed": false,
+    "algorithms": [
+      "3des",
+      "aes-128",
+      "aes-128-gcm",
+      "aes-192",
+      "aes-192-gcm",
+      "aes-256",
+      "aes-256-gcm",
+      "argon2",
+      "chacha20",
+      "chacha20-poly1305",
+      "cmac",
+      "des",
+      "dh",
+      "dsa",
+      "ecdh",
+      "ecdsa",
+      "ed25519",
+      "ed448",
+      "hkdf",
+      "hmac",
+      "md5",
+      "ml-dsa",
+      "pbkdf2",
+      "rc4",
+      "rsa-encryption",
+      "rsa-signature",
+      "scrypt",
+      "sha-1",
+      "sha-224",
+      "sha-256",
+      "sha-384",
+      "sha-512",
+      "sha3-224",
+      "sha3-256",
+      "sha3-384",
+      "sha3-512",
+      "shake128",
+      "shake256",
+      "x25519",
+      "x448"
+    ],
+    "uncertain": [
+      "ml-kem"
+    ]
+  },
+  {
+    "rank": 499,
+    "crate": "sha1_smol",
+    "version": "1.0.1",
+    "recent_downloads": 98690881,
+    "role": "provides",
+    "missed": true,
+    "algorithms": [
+      "sha-1"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 511,
+    "crate": "pbkdf2",
+    "version": "0.13.0",
+    "recent_downloads": 96160832,
+    "role": "provides",
+    "missed": false,
+    "algorithms": [
+      "hmac",
+      "pbkdf2"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 524,
+    "crate": "rsa",
+    "version": "0.10.0",
+    "recent_downloads": 93624579,
+    "role": "provides",
+    "missed": false,
+    "algorithms": [
+      "rsa-encryption",
+      "rsa-signature"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 547,
+    "crate": "rcgen",
+    "version": "0.14.12",
+    "recent_downloads": 88524141,
+    "role": "uses",
+    "missed": false,
+    "algorithms": [
+      "ecdsa",
+      "ed25519",
+      "rsa-signature",
+      "sha-256",
+      "sha-384",
+      "sha-512"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 569,
+    "crate": "native-tls",
+    "version": "0.2.18",
+    "recent_downloads": 85592081,
+    "role": "uses",
+    "missed": false,
+    "algorithms": [
+      "sha-256"
+    ],
+    "uncertain": [
+      "sha-224",
+      "sha-384",
+      "sha-512"
+    ]
+  },
+  {
+    "rank": 580,
+    "crate": "blake3",
+    "version": "1.8.9",
+    "recent_downloads": 84194902,
+    "role": "provides",
+    "missed": false,
+    "algorithms": [
+      "blake3"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 602,
+    "crate": "blake2",
+    "version": "0.11.0",
+    "recent_downloads": 79206301,
+    "role": "provides",
+    "missed": false,
+    "algorithms": [
+      "blake2b",
+      "blake2s"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 607,
+    "crate": "sha3",
+    "version": "0.12.0",
+    "recent_downloads": 78556912,
+    "role": "provides",
+    "missed": false,
+    "algorithms": [
+      "keccak-256",
+      "sha3-224",
+      "sha3-256",
+      "sha3-384",
+      "sha3-512"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 635,
+    "crate": "sqlx-macros-core",
+    "version": "0.9.1",
+    "recent_downloads": 74492108,
+    "role": "none",
+    "missed": false,
+    "algorithms": [],
+    "uncertain": []
+  },
+  {
+    "rank": 642,
+    "crate": "sqlx-postgres",
+    "version": "0.9.1",
+    "recent_downloads": 72878118,
+    "role": "uses",
+    "missed": false,
+    "algorithms": [
+      "hkdf",
+      "hmac",
+      "md5",
+      "pbkdf2",
+      "sha-256"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 648,
+    "crate": "const-random-macro",
+    "version": "0.1.18",
+    "recent_downloads": 71375900,
+    "role": "uses",
+    "missed": true,
+    "algorithms": [
+      "shake256"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 666,
+    "crate": "sqlx-mysql",
+    "version": "0.9.1",
+    "recent_downloads": 69370808,
+    "role": "uses",
+    "missed": false,
+    "algorithms": [
+      "sha-1",
+      "sha-256"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 670,
+    "crate": "aws-sigv4",
+    "version": "1.7.1",
+    "recent_downloads": 68721001,
+    "role": "uses",
+    "missed": false,
+    "algorithms": [
+      "hmac",
+      "sha-256"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 713,
+    "crate": "jsonschema",
+    "version": "0.67.0",
+    "recent_downloads": 63593757,
+    "role": "none",
+    "missed": false,
+    "algorithms": [],
+    "uncertain": []
+  },
+  {
+    "rank": 718,
+    "crate": "chacha20poly1305",
+    "version": "0.11.0",
+    "recent_downloads": 62944760,
+    "role": "provides",
+    "missed": false,
+    "algorithms": [
+      "chacha20",
+      "chacha20-poly1305"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 742,
+    "crate": "p384",
+    "version": "0.14.0",
+    "recent_downloads": 60457373,
+    "role": "provides",
+    "missed": false,
+    "algorithms": [
+      "ecdsa",
+      "sha-384"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 743,
+    "crate": "aws-config",
+    "version": "1.15.0",
+    "recent_downloads": 60195420,
+    "role": "uses",
+    "missed": false,
+    "algorithms": [
+      "sha-1"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 756,
+    "crate": "md5",
+    "version": "0.8.1",
+    "recent_downloads": 58068742,
+    "role": "provides",
+    "missed": true,
+    "algorithms": [
+      "md5"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 786,
+    "crate": "x25519-dalek",
+    "version": "3.0.0",
+    "recent_downloads": 52354919,
+    "role": "provides",
+    "missed": false,
+    "algorithms": [
+      "x25519"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 854,
+    "crate": "redis",
+    "version": "1.8.5",
+    "recent_downloads": 45382596,
+    "role": "uses",
+    "missed": true,
+    "algorithms": [
+      "sha-1"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 886,
+    "crate": "argon2",
+    "version": "0.6.0",
+    "recent_downloads": 43455360,
+    "role": "provides",
+    "missed": false,
+    "algorithms": [
+      "argon2",
+      "blake2b"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 896,
+    "crate": "aws-sdk-s3",
+    "version": "1.166.0",
+    "recent_downloads": 42271334,
+    "role": "uses",
+    "missed": false,
+    "algorithms": [
+      "hmac",
+      "sha-256"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 898,
+    "crate": "sct",
+    "version": "0.7.1",
+    "recent_downloads": 41948884,
+    "role": "uses",
+    "missed": false,
+    "algorithms": [
+      "ecdsa",
+      "rsa-signature",
+      "sha-256",
+      "sha-384"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 899,
+    "crate": "aws-smithy-checksums",
+    "version": "0.65.2",
+    "recent_downloads": 41776391,
+    "role": "uses",
+    "missed": false,
+    "algorithms": [
+      "sha-1",
+      "sha-256"
+    ],
+    "uncertain": [
+      "md5"
+    ]
+  },
+  {
+    "rank": 908,
+    "crate": "rmcp",
+    "version": "3.16.0",
+    "recent_downloads": 41159823,
+    "role": "uses",
+    "missed": false,
+    "algorithms": [
+      "sha-256"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 927,
+    "crate": "postgres-protocol",
+    "version": "0.6.13",
+    "recent_downloads": 40057868,
+    "role": "uses",
+    "missed": false,
+    "algorithms": [
+      "hmac",
+      "md5",
+      "pbkdf2",
+      "sha-256"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 949,
+    "crate": "headers",
+    "version": "0.4.2",
+    "recent_downloads": 38402532,
+    "role": "uses",
+    "missed": false,
+    "algorithms": [
+      "sha-1"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 953,
+    "crate": "scrypt",
+    "version": "0.12.0",
+    "recent_downloads": 38120912,
+    "role": "provides",
+    "missed": false,
+    "algorithms": [
+      "hmac",
+      "pbkdf2",
+      "scrypt",
+      "sha-256"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 1015,
+    "crate": "secp256k1",
+    "version": "0.33.1",
+    "recent_downloads": 33469109,
+    "role": "provides",
+    "missed": true,
+    "algorithms": [
+      "ecdh",
+      "ecdsa",
+      "schnorr-bip340",
+      "sha-256"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 1045,
+    "crate": "k256",
+    "version": "0.14.0",
+    "recent_downloads": 32111823,
+    "role": "provides",
+    "missed": false,
+    "algorithms": [
+      "ecdsa",
+      "schnorr-bip340",
+      "sha-256"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 1158,
+    "crate": "wry",
+    "version": "0.58.2",
+    "recent_downloads": 27137095,
+    "role": "uses",
+    "missed": false,
+    "algorithms": [
+      "sha-256"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 1188,
+    "crate": "rust-embed-utils",
+    "version": "8.14.0",
+    "recent_downloads": 26229623,
+    "role": "uses",
+    "missed": false,
+    "algorithms": [
+      "sha-256"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 1211,
+    "crate": "tauri-codegen",
+    "version": "2.8.1",
+    "recent_downloads": 25635808,
+    "role": "uses",
+    "missed": false,
+    "algorithms": [
+      "sha-256"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 1283,
+    "crate": "oauth2",
+    "version": "5.0.0",
+    "recent_downloads": 23359499,
+    "role": "uses",
+    "missed": false,
+    "algorithms": [
+      "sha-256"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 1287,
+    "crate": "p521",
+    "version": "0.14.1",
+    "recent_downloads": 23267657,
+    "role": "provides",
+    "missed": false,
+    "algorithms": [
+      "ecdsa",
+      "sha-512"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 1291,
+    "crate": "sha-1",
+    "version": "0.10.1",
+    "recent_downloads": 23222456,
+    "role": "provides",
+    "missed": true,
+    "algorithms": [
+      "sha-1"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 1336,
+    "crate": "bitcoin_hashes",
+    "version": "1.2.0",
+    "recent_downloads": 22269359,
+    "role": "provides",
+    "missed": true,
+    "algorithms": [
+      "hkdf",
+      "hmac",
+      "sha-1",
+      "sha-256",
+      "sha-384",
+      "sha-512",
+      "sha-512-256",
+      "sha3-256"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 1358,
+    "crate": "google-cloud-auth",
+    "version": "1.20.0",
+    "recent_downloads": 21867857,
+    "role": "uses",
+    "missed": false,
+    "algorithms": [
+      "hmac",
+      "rsa-signature",
+      "sha-256"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 1363,
+    "crate": "lzma-rust2",
+    "version": "0.27.0",
+    "recent_downloads": 21669771,
+    "role": "uses",
+    "missed": false,
+    "algorithms": [
+      "sha-256"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 1364,
+    "crate": "lopdf",
+    "version": "0.48.0",
+    "recent_downloads": 21664840,
+    "role": "uses",
+    "missed": false,
+    "algorithms": [
+      "aes-128",
+      "aes-256",
+      "md5",
+      "rc4",
+      "sha-256",
+      "sha-384",
+      "sha-512"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 1375,
+    "crate": "metrics-exporter-prometheus",
+    "version": "0.19.0",
+    "recent_downloads": 21358802,
+    "role": "none",
+    "missed": false,
+    "algorithms": [],
+    "uncertain": []
+  },
+  {
+    "rank": 1411,
+    "crate": "hpke",
+    "version": "0.15.3",
+    "recent_downloads": 20532303,
+    "role": "uses",
+    "missed": false,
+    "algorithms": [
+      "chacha20-poly1305",
+      "hkdf",
+      "ml-kem",
+      "sha-256",
+      "sha-384",
+      "sha-512",
+      "shake128",
+      "shake256",
+      "x-wing",
+      "x25519"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 1448,
+    "crate": "des",
+    "version": "0.9.0",
+    "recent_downloads": 19943148,
+    "role": "provides",
+    "missed": true,
+    "algorithms": [
+      "3des",
+      "des"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 1453,
+    "crate": "wezterm-blob-leases",
+    "version": "0.1.1",
+    "recent_downloads": 19819063,
+    "role": "uses",
+    "missed": false,
+    "algorithms": [
+      "sha-256"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 1496,
+    "crate": "termwiz",
+    "version": "0.23.3",
+    "recent_downloads": 19124892,
+    "role": "uses",
+    "missed": false,
+    "algorithms": [
+      "sha-256"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 1522,
+    "crate": "lalrpop",
+    "version": "0.23.2",
+    "recent_downloads": 18335902,
+    "role": "uses",
+    "missed": false,
+    "algorithms": [
+      "sha3-256"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 1553,
+    "crate": "ml-kem",
+    "version": "0.3.8",
+    "recent_downloads": 17644350,
+    "role": "provides",
+    "missed": false,
+    "algorithms": [
+      "ml-kem",
+      "sha3-256",
+      "sha3-512",
+      "shake128",
+      "shake256"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 1679,
+    "crate": "minisign-verify",
+    "version": "0.3.2",
+    "recent_downloads": 15459240,
+    "role": "uses",
+    "missed": true,
+    "algorithms": [
+      "blake2b",
+      "ed25519",
+      "sha-256",
+      "sha-512",
+      "slh-dsa"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 1728,
+    "crate": "nanorand",
+    "version": "0.8.0",
+    "recent_downloads": 14755895,
+    "role": "provides",
+    "missed": true,
+    "algorithms": [
+      "chacha20"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 1750,
+    "crate": "symphonia-core",
+    "version": "0.6.1",
+    "recent_downloads": 14514702,
+    "role": "uses",
+    "missed": true,
+    "algorithms": [
+      "md5"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 1762,
+    "crate": "google-cloud-storage",
+    "version": "1.23.0",
+    "recent_downloads": 14393200,
+    "role": "uses",
+    "missed": false,
+    "algorithms": [
+      "md5",
+      "sha-256"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 1771,
+    "crate": "shake",
+    "version": "0.1.0",
+    "recent_downloads": 14315856,
+    "role": "provides",
+    "missed": false,
+    "algorithms": [
+      "shake128",
+      "shake256"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 1825,
+    "crate": "aes-gcm-siv",
+    "version": "0.12.1",
+    "recent_downloads": 13613612,
+    "role": "provides",
+    "missed": false,
+    "algorithms": [
+      "aes-128",
+      "aes-128-gcm-siv",
+      "aes-256",
+      "aes-256-gcm-siv"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 1842,
+    "crate": "ssh-key",
+    "version": "0.7.1",
+    "recent_downloads": 13258297,
+    "role": "uses",
+    "missed": false,
+    "algorithms": [
+      "sha-256",
+      "sha-512"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 1851,
+    "crate": "blake2b_simd",
+    "version": "1.0.5",
+    "recent_downloads": 12998871,
+    "role": "provides",
+    "missed": true,
+    "algorithms": [
+      "blake2b"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 1860,
+    "crate": "tokio-postgres-rustls",
+    "version": "0.14.0",
+    "recent_downloads": 12855096,
+    "role": "uses",
+    "missed": false,
+    "algorithms": [
+      "sha-256",
+      "sha-384",
+      "sha-512"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 1900,
+    "crate": "sha1-checked",
+    "version": "0.10.0",
+    "recent_downloads": 12448342,
+    "role": "provides",
+    "missed": false,
+    "algorithms": [
+      "sha-1"
+    ],
+    "uncertain": []
+  },
+  {
+    "rank": 1956,
+    "crate": "cmac",
+    "version": "0.8.0",
+    "recent_downloads": 11660210,
+    "role": "provides",
+    "missed": true,
+    "algorithms": [
+      "cmac"
+    ],
+    "uncertain": []
+  }
+]

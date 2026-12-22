@@ -1,0 +1,22 @@
+[
+  {
+    "role": "provides",
+    "crates": 40,
+    "quantum_vulnerable": 11,
+    "post_quantum": 3,
+    "vulnerable_without_post_quantum": 9,
+    "classically_broken": 11,
+    "quantum_weakened": 10,
+    "only_safe_symmetric": 14
+  },
+  {
+    "role": "uses",
+    "crates": 37,
+    "quantum_vulnerable": 6,
+    "post_quantum": 3,
+    "vulnerable_without_post_quantum": 3,
+    "classically_broken": 13,
+    "quantum_weakened": 5,
+    "only_safe_symmetric": 17
+  }
+]

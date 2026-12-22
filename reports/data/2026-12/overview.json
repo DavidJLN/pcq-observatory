@@ -1,0 +1,18 @@
+[
+  {
+    "dump_date": "2026-12-22",
+    "census_detector": "0.2.0-248757165fa4",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "population_count": 2000,
+    "detected_by_census": 72,
+    "detected_now": 84,
+    "verified": 87,
+    "missed": 15,
+    "provides": 40,
+    "uses": 37,
+    "no_crypto": 10,
+    "embedded_c": 9,
+    "sample_size": 60,
+    "sample_with_crypto": 1
+  }
+]
