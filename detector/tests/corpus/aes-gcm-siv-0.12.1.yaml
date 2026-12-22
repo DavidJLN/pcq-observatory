@@ -1,0 +1,19 @@
+crate: aes-gcm-siv
+version: 0.12.1
+checksum: 4c32325128cb24de2a2d14d92da7569dae7073f9e47334521d494747fa94d902
+category: crypto-library
+labeled_on: 2026-12-22
+used:
+  - algorithm: aes-128-gcm-siv
+    evidence: "src/lib.rs:121 — type public Aes128GcmSiv"
+  - algorithm: aes-256-gcm-siv
+    evidence: "src/lib.rs:125 — type public Aes256GcmSiv"
+  - algorithm: aes-128
+    evidence: "src/lib.rs:102 — aes::Aes128, paramètre de Aes128GcmSiv"
+  - algorithm: aes-256
+    evidence: "src/lib.rs:102 — aes::Aes256, paramètre de Aes256GcmSiv"
+notes: >
+  Implémente le mode GCM-SIV au-dessus de la crate aes (feature par défaut). AES-128 et
+  AES-256 comptent comme paramètres nommés, comme dans aes-gcm. POLYVAL est absent du
+  catalogue.
+census: 2026-12-22

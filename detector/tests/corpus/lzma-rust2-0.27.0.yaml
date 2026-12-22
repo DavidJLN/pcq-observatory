@@ -1,0 +1,13 @@
+crate: lzma-rust2
+version: 0.27.0
+checksum: 20067898f0c218545f6e00c366a15d9e266ef4214de13dd68923f4d57a62ce9f
+category: crypto-user
+labeled_on: 2026-12-22
+used:
+  - algorithm: sha-256
+    evidence: "src/xz.rs:614 — sha2::Sha256, contrôle des blocs XZ"
+notes: >
+  Compression LZMA et XZ. SHA-256 est l'une des sommes de contrôle prévues par le format
+  XZ, choisie dans le fichier : elle détecte les erreurs, pas les modifications
+  volontaires. Les features par défaut comprennent xz et sha2.
+census: 2026-12-22

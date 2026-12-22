@@ -1,0 +1,13 @@
+crate: lalrpop
+version: 0.23.2
+checksum: 6d315a5ee87f679f2e7caead474b08ec8de60de01a08c942248d4e3c2754565d
+category: crypto-user
+labeled_on: 2026-12-22
+used:
+  - algorithm: sha3-256
+    evidence: "src/build/mod.rs:49 — sha3::Sha3_256, empreinte d'une grammaire"
+notes: >
+  Générateur d'analyseurs syntaxiques. SHA3-256 sert à savoir si une grammaire a changé
+  et s'il faut la recompiler : pas un usage de sécurité. ChaCha20Rng n'apparaît que dans
+  des modules de test.
+census: 2026-12-22

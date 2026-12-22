@@ -1,0 +1,13 @@
+crate: sha1-checked
+version: 0.10.0
+checksum: 89f599ac0c323ebb1c6082821a54962b839832b03984598375bff3975b804423
+category: crypto-library
+labeled_on: 2026-12-22
+used:
+  - algorithm: sha-1
+    evidence: "src/lib.rs:47 — type public Sha1, avec détection des collisions"
+notes: >
+  SHA-1 avec détection des attaques par collision connues, utile là où SHA-1 est imposé
+  (Git par exemple). L'algorithme reste SHA-1, classé « déjà cassé » : la détection
+  réduit le risque sans le supprimer.
+census: 2026-12-22

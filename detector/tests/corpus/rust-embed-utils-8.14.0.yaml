@@ -1,0 +1,13 @@
+crate: rust-embed-utils
+version: 8.14.0
+checksum: 915e33dccbe7deb2b8a342dc4c517503fe85e0230ddbae40a4fb0220493dad9b
+category: crypto-user
+labeled_on: 2026-12-22
+used:
+  - algorithm: sha-256
+    evidence: "src/lib.rs:148 — sha2::Sha256, empreinte d'un fichier embarqué"
+notes: >
+  Outils de rust-embed, qui intègre des fichiers dans un exécutable. L'empreinte est
+  mise à disposition de l'application, par exemple pour un cache HTTP : pas un usage de
+  sécurité en soi.
+census: 2026-12-22

@@ -1,0 +1,12 @@
+crate: headers
+version: 0.4.2
+checksum: fc2700e3fe555c3310aa7286cac6167449f2c87e0eb58769c9208a1c58a1d106
+category: crypto-user
+labeled_on: 2026-12-22
+used:
+  - algorithm: sha-1
+    evidence: "src/common/sec_websocket_accept.rs:40 — sha1::Sha1, réponse d'ouverture WebSocket"
+notes: >
+  En-têtes HTTP typés. SHA-1 est imposé par le protocole WebSocket (RFC 6455) pour
+  l'en-tête Sec-WebSocket-Accept, sans rôle de sécurité : même cas que tungstenite.
+census: 2026-12-22

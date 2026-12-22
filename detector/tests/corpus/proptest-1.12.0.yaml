@@ -1,0 +1,13 @@
+crate: proptest
+version: 1.12.0
+checksum: b8530004ccb15eae51c7e40009fbe317f341f804db54dc033eec1c50be28cfa0
+category: crypto-user
+labeled_on: 2026-12-22
+used:
+  - algorithm: chacha20
+    evidence: "src/test_runner/rng.rs:450 — chacha20::ChaCha20Rng, générateur choisi par défaut"
+notes: >
+  Tests par génération de cas aléatoires. ChaCha20 sert de générateur pseudo-aléatoire
+  reproductible, pas à chiffrer : ce n'est pas un usage de sécurité. XorShift, l'autre
+  générateur, n'est pas cryptographique.
+census: 2026-12-22

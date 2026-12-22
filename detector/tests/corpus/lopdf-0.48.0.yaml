@@ -1,0 +1,26 @@
+crate: lopdf
+version: 0.48.0
+checksum: e32d92ba4102ffe82657c3a174078dac23c6ba3190357ff0dd4e8c10585a3328
+category: crypto-user
+labeled_on: 2026-12-22
+used:
+  - algorithm: rc4
+    evidence: "src/encryption/rc4.rs:3 — RC4 écrit dans la crate"
+  - algorithm: md5
+    evidence: "src/encryption/algorithms.rs:140 — md5::Md5, dérivation de clé des anciennes versions"
+  - algorithm: aes-128
+    evidence: "src/encryption/crypt_filters.rs:8 — aes::Aes128 en mode CBC (AESV2)"
+  - algorithm: aes-256
+    evidence: "src/encryption/crypt_filters.rs:9 — aes::Aes256 en mode CBC (AESV3)"
+  - algorithm: sha-256
+    evidence: "src/encryption/algorithms.rs:511 — sha2::Sha256, dérivation de clé des révisions 5 et 6"
+  - algorithm: sha-384
+    evidence: "src/encryption/algorithms.rs:563 — sha2::Sha384, révision 6"
+  - algorithm: sha-512
+    evidence: "src/encryption/algorithms.rs:564 — sha2::Sha512, révision 6"
+notes: >
+  Lecture et écriture de fichiers PDF, y compris chiffrés par mot de passe. Les
+  algorithmes sont ceux du format PDF : RC4 et MD5 pour les anciens documents, AES-256
+  et SHA-2 pour les récents. RC4 et MD5 servent aussi à chiffrer si l'application
+  choisit une ancienne version. Les signatures PDF ne sont pas traitées.
+census: 2026-12-22

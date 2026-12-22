@@ -1,0 +1,12 @@
+crate: wezterm-blob-leases
+version: 0.1.1
+checksum: 692daff6d93d94e29e4114544ef6d5c942a7ed998b37abdc19b17136ea428eb7
+category: crypto-user
+labeled_on: 2026-12-22
+used:
+  - algorithm: sha-256
+    evidence: "src/content_id.rs:13 — sha2::Sha256, identifiant d'un contenu"
+notes: >
+  Stockage temporaire de données pour le terminal WezTerm. SHA-256 identifie un contenu
+  pour éviter les doublons : pas un usage de sécurité.
+census: 2026-12-22

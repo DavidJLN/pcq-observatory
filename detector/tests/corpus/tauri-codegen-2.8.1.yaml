@@ -1,0 +1,13 @@
+crate: tauri-codegen
+version: 2.8.1
+checksum: 9c8908ff0e39e23bcec88b9a4690378b1065b33e087d2fbf1d36c2401afab899
+category: crypto-user
+labeled_on: 2026-12-22
+used:
+  - algorithm: sha-256
+    evidence: "src/context.rs:54 — sha2::Sha256, empreinte des scripts pour la Content Security Policy"
+notes: >
+  Génération de code de Tauri, à la compilation. Les empreintes SHA-256 limitent les
+  scripts que la page peut exécuter : c'est un usage de sécurité. Un autre usage
+  (map_isolation) exige la feature isolation.
+census: 2026-12-22

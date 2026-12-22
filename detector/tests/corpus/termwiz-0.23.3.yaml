@@ -1,0 +1,13 @@
+crate: termwiz
+version: 0.23.3
+checksum: 4676b37242ccbd1aabf56edb093a4827dc49086c0ffd764a5705899e0f35f8f7
+category: crypto-user
+labeled_on: 2026-12-22
+used:
+  - algorithm: sha-256
+    evidence: "src/image.rs:299 — sha2::Sha256, identifiant d'une image"
+notes: >
+  Outils pour terminaux, du projet WezTerm. SHA-256 identifie une image déjà chargée :
+  pas un usage de sécurité. SipHash (siphasher) est absent du catalogue. Les SHA-1 de
+  src/widechar_width.rs ne sont que des commentaires.
+census: 2026-12-22
