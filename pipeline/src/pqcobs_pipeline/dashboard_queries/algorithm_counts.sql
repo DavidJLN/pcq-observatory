@@ -1,5 +1,9 @@
--- Nombre de crates où chaque algorithme est détecté, pour chaque dump, détecteur et niveau
+-- Nombre de crates où chaque algorithme est détecté au dernier passage, pour chaque niveau
 -- (tableau de bord, page « Algorithmes »).
+--
+-- Un seul passage, contrairement à status_counts.sql : c'est le seul que la page affiche, et
+-- toute la base de connaissances y figure (~70 algorithmes par niveau). Tout garder ferait
+-- grossir un fichier commité et téléchargé par chaque visiteur, dump après dump.
 --
 -- Règles reprises de l'entrepôt (warehouse/README.md) et de status_counts.sql :
 -- - N1 et N2 restent séparés : une ligne par niveau ;
@@ -12,11 +16,26 @@
 -- - aucun seuil de confiance (le cadrage exclut tout seuil non calibré) : la précision du
 --   niveau, affichée à côté, dit ce que vaut une détection.
 
-with passes as (
-    -- Les combinaisons (dump, détecteur, niveau) présentes dans l'entrepôt, comme pour
-    -- status_counts : les deux pages parlent des mêmes passages.
+with latest_pass as (
+    -- Même choix que la page (`selectLatestPass`, dashboard/src/data/latestPass.ts) : le dump
+    -- le plus récent, puis le détecteur qui en a scanné le plus de crates (un détecteur neuf,
+    -- au scan partiel, ne remplace pas des chiffres complets), puis la plus grande version.
+    -- dashboard/src/data/published.test.ts vérifie que les deux choix s'accordent.
+    select dump_date, detector_version
+    from fct_crate_status
+    group by all
+    order by
+        dump_date desc,
+        count(*) filter (where status <> 'not-scanned') desc,
+        detector_version desc
+    limit 1
+),
+
+passes as (
+    -- Les niveaux de ce passage.
     select distinct dump_date, detector_version, level
     from fct_crate_status
+    inner join latest_pass using (dump_date, detector_version)
 ),
 
 population as (

@@ -343,6 +343,65 @@ def test_algorithm_counts_only_count_the_version_of_the_dump(
     assert counts[("N2", "sha-1")]["crate_count"] == 1
 
 
+def add_pass(warehouse: Path, dump: str, detector: str, scanned: str) -> None:
+    """Ajoute un passage sur a, b et c : `detector` n'y a scanné que les crates de `scanned`."""
+    with duckdb.connect(str(warehouse)) as db:
+        db.execute(
+            f"""
+            insert into fct_population
+            select date '{dump}', '{detector}', crate_name, '1.0.0',
+                contains('{scanned}', crate_name)
+            from (values ('a'), ('b'), ('c')) t(crate_name)
+            """
+        )
+        db.execute(
+            f"""
+            insert into fct_crate_status
+            select date '{dump}', '{detector}', crate_name, '1.0.0', level,
+                if(contains('{scanned}', crate_name), 'no-crypto-detected', 'not-scanned')
+            from (values ('a'), ('b'), ('c')) t(crate_name), (values ('N1'), ('N2')) l(level)
+            """
+        )
+        if detector != DETECTOR:
+            db.execute(
+                f"insert into dim_algorithm select '{detector}', * exclude (detector_version) "
+                f"from dim_algorithm where detector_version = '{DETECTOR}'"
+            )
+
+
+@pytest.mark.parametrize(
+    ("dump", "detector", "scanned", "expected"),
+    [
+        # Un dump plus ancien : la page n'affiche que le dernier, le fichier aussi.
+        ("2026-12-04", DETECTOR, "abc", ("2026-12-11", DETECTOR)),
+        # Un dump plus récent, même à moitié scanné, l'emporte.
+        ("2026-12-18", DETECTOR, "a", ("2026-12-18", DETECTOR)),
+        # Sur un même dump, un nouveau détecteur ne l'emporte qu'une fois aussi complet.
+        ("2026-12-11", "0.0.2-new", "ab", ("2026-12-11", DETECTOR)),
+        ("2026-12-11", "0.0.2-new", "abc", ("2026-12-11", "0.0.2-new")),
+    ],
+)
+def test_algorithm_counts_only_keep_the_latest_pass(
+    warehouse: Path,
+    tmp_path: Path,
+    dump: str,
+    detector: str,
+    scanned: str,
+    expected: tuple[str, str],
+) -> None:
+    # Le fichier garderait sinon tous les algorithmes de chaque passage (~90 ko par dump et
+    # par semaine), alors que la page n'en lit qu'un. Le choix est celui de la page
+    # (dashboard/src/data/latestPass.ts) : s'ils divergeaient, elle serait vide.
+    add_pass(warehouse, dump, detector, scanned)
+
+    # Les lignes brutes, pas `algorithm_counts` : son dictionnaire masquerait un passage en trop.
+    export(warehouse, tmp_path / "out")
+    rows = read(tmp_path / "out" / "algorithm_counts.json")
+
+    assert {(r["dump_date"], r["detector_version"]) for r in rows} == {expected}
+    assert len(rows) == 6  # 3 algorithmes, 2 niveaux
+
+
 def test_algorithm_counts_are_ordered_by_frequency(warehouse: Path, tmp_path: Path) -> None:
     # Ordre stable : niveau, puis du plus fréquent au plus rare, puis l'identifiant.
     export(warehouse, tmp_path / "out")

@@ -42,6 +42,9 @@ function scannedCount(rows: StatusCountRow[]): number {
  * combinaison (dump, détecteur) à part (historique à détecteur constant) : un détecteur
  * tout neuf, dont le scan n'a couvert qu'une partie du dump, ne doit pas remplacer des
  * chiffres complets. À égalité, l'ordre des versions départage, pour un résultat stable.
+ *
+ * algorithm_counts.sql applique la même règle pour ne publier que ce passage : modifier les
+ * deux ensemble (published.test.ts vérifie leur accord).
  */
 export function selectLatestPass(rows: StatusCountRow[]): Pass | null {
   if (rows.length === 0) {

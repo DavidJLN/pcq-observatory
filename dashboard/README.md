@@ -131,9 +131,6 @@ Choisies en connaissance de cause pour clore la phase 4 (périmètre minimal) :
   dans `detector/tests/corpus/RESULTS.md`, vers lesquels le pied de page renvoie.
 - **Publication par commit** : l'export écrit `public/data/`, qu'il faut relire puis
   commiter ; le site ne montre un nouveau passage qu'après ce commit et son push.
-- **`algorithm_counts.json` grossit** à chaque dump et à chaque détecteur (tous les
-  algorithmes de la base, pour chaque combinaison : environ 270 ko pour 3 dumps et 2
-  détecteurs). Si besoin, n'exporter que le dernier passage, le seul que la page lit.
 - **Poids du site** : environ 510 ko de JavaScript (165 ko compressés), presque tout pour
   Observable Plot et d3.
 - **Console** : elle lance les deux jobs manuels et montre l'état ; pour le reste (arrêter
@@ -159,7 +156,7 @@ Ces fichiers sont produits par l'export du pipeline (`pqcobs_pipeline.dashboard_
 | Fichier | Contenu |
 |---|---|
 | `status_counts.json` | nombre de crates par statut, pour chaque dump, détecteur et niveau ; chaque statut du catalogue figure, avec 0 s'il n'est pas observé |
-| `algorithm_counts.json` | nombre de crates où chaque algorithme est détecté (une crate compte une fois, quel que soit le nombre de détections), pour chaque dump, détecteur et niveau ; chaque algorithme de la base du détecteur figure, avec 0 s'il n'est pas détecté |
+| `algorithm_counts.json` | nombre de crates où chaque algorithme est détecté (une crate compte une fois, quel que soit le nombre de détections), au dernier passage seulement (le seul que la page affiche), pour chaque niveau ; chaque algorithme de la base du détecteur figure, avec 0 s'il n'est pas détecté |
 | `corpus_measures.json` | première rencontre de chaque lot (estimation honnête), puis corpus complet par niveau et par catégorie |
 
 Pour les régénérer :
