@@ -29,7 +29,7 @@ inputs:
       Version of pqcobs to install from PyPI. The dependency versions pinned by the action
       are tested with the default one.
     required: false
-    default: "0.2.0"
+    default: "0.3.0"
   artifact-name:
     description: >-
       Name of the uploaded artifact. Must be unique within a workflow run: set it when the

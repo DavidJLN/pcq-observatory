@@ -49,11 +49,19 @@ jobs:
       # Le CBOM est reproductible : il doit être identique au CBOM cible. `--strip-trailing-cr`
       # ignore les fins de ligne Windows (CRLF), que Python écrit en mode texte sous Windows et
       # que git peut produire à l'extraction.
+      # Seule différence admise : le numéro de version de pqcobs. Quand il change, le CBOM cible
+      # l'annonce aussitôt, mais l'action installe encore l'ancienne version, tant que la
+      # nouvelle n'est pas sur PyPI. `sed` le masque donc des deux côtés : sur la ligne qui suit
+      # `"name": "pqcobs"`, et nulle part ailleurs.
       - name: Le CBOM produit est le CBOM cible
         shell: bash
         env:
           CBOM: ${{ steps.demo.outputs.cbom }}
-        run: diff --strip-trailing-cr detector/tests/fixtures/demo-signer/expected.cbom.json "$CBOM"
+        run: |
+          mask() { sed -E '/"name": "pqcobs"/{n;s/"version": "[^"]*"/"version": "*"/;}' "$1"; }
+          mask detector/tests/fixtures/demo-signer/expected.cbom.json > "$RUNNER_TEMP/expected.json"
+          mask "$CBOM" > "$RUNNER_TEMP/actual.json"
+          diff --strip-trailing-cr "$RUNNER_TEMP/expected.json" "$RUNNER_TEMP/actual.json"
       # Un dossier sans Cargo.toml doit faire échouer l'action, pas produire un CBOM vide.
       - name: Action sur un dossier sans Cargo.toml
         id: no-crate

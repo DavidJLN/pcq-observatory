@@ -24,7 +24,7 @@ jobs:
 | Entrée | Défaut | Rôle |
 |---|---|---|
 | `path` | `.` | dossier de la crate à analyser |
-| `pqcobs-version` | `0.2.0` | version de pqcobs installée depuis PyPI |
+| `pqcobs-version` | `0.3.0` | version de pqcobs installée depuis PyPI |
 | `artifact-name` | `cbom` | nom de l'artefact ; unique dans un run (plusieurs crates, matrice) |
 
 | Sortie | Rôle |
@@ -64,4 +64,5 @@ des publications PyPI du détecteur. Elle n'est pas publiée sur la Marketplace.
 
 Le job `action` de la CI ([`ci.yml`](../.github/workflows/ci.yml)) l'utilise comme un dépôt
 tiers (`uses: ./action`) sous Linux, macOS et Windows : le CBOM de `demo-signer` doit être
-identique au CBOM cible, et un dossier sans `Cargo.toml` doit faire échouer l'action.
+identique au CBOM cible, au numéro de version de pqcobs près (le code du dépôt a une version
+d'avance entre un changement de version et sa publication sur PyPI), et un dossier sans `Cargo.toml` doit faire échouer l'action.
