@@ -1,0 +1,19 @@
+crate: scrypt
+version: 0.12.0
+checksum: d87af57419b594aa23fa95f09f0e06d80d84ba01c26148c43844cad6ff4485f0
+category: crypto-library
+labeled_on: 2026-12-22
+used:
+  - algorithm: scrypt
+    evidence: "src/lib.rs:100 — implémentation de scrypt (RFC 7914), cœur dans src/romix.rs"
+  - algorithm: pbkdf2
+    evidence: "src/lib.rs:120 — pbkdf2::pbkdf2_hmac, première et dernière étapes de scrypt"
+  - algorithm: hmac
+    evidence: "src/lib.rs:120 — pbkdf2_hmac nomme HMAC comme fonction interne de PBKDF2"
+  - algorithm: sha-256
+    evidence: "src/lib.rs:120 — sha2::Sha256, choisi pour HMAC"
+notes: >
+  PBKDF2, HMAC et SHA-256 sont imposés par la RFC 7914. Salsa20 à 8 tours
+  (src/block_mix/) est absent du catalogue. Aucune feature par défaut : les formats de
+  mots de passe (mcf, phc) sont optionnels.
+census: 2026-12-22

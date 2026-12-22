@@ -80,18 +80,18 @@ ci-dessus, et leurs chiffres se lisent autrement :
 
 | Catégorie | Crates | Sans FP | VP | FP | FN | Précision (IC 95 %) | Rappel (IC 95 %) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| crypto-library | 0 | 0 | 0 | 0 | 0 | — | — |
+| crypto-library | 10 | 8 | 20 | 7 | 1 | 0.74 (0.55–1.00) | 0.95 (0.77–1.00) |
 | crypto-user | 5 | 3 | 20 | 18 | 0 | 0.53 (0.37–1.00) | 1.00 (0.84–1.00) |
 | false-positive-trap | 0 | 0 | 0 | 0 | 0 | — | — |
 | no-crypto | 0 | 0 | 0 | 0 | 0 | — | — |
-| **total** | 5 | 3 | 20 | 18 | 0 | 0.53 (0.37–1.00) | 1.00 (0.84–1.00) |
+| **total** | 15 | 11 | 40 | 25 | 1 | 0.62 (0.49–0.91) | 0.98 (0.87–1.00) |
 
 ### N2 sur le recensement
 
 | Catégorie | Crates | Sans FP | VP | FP | FN | Précision (IC 95 %) | Rappel (IC 95 %) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| crypto-library | 0 | 0 | 0 | 0 | 0 | — | — |
+| crypto-library | 10 | 10 | 2 | 0 | 19 | 1.00 (0.34–1.00) | 0.10 (0.00–0.29) |
 | crypto-user | 5 | 5 | 15 | 0 | 5 | 1.00 (0.80–1.00) | 0.75 (0.14–0.93) |
 | false-positive-trap | 0 | 0 | 0 | 0 | 0 | — | — |
 | no-crypto | 0 | 0 | 0 | 0 | 0 | — | — |
-| **total** | 5 | 5 | 15 | 0 | 5 | 1.00 (0.80–1.00) | 0.75 (0.14–0.93) |
+| **total** | 15 | 15 | 17 | 0 | 24 | 1.00 (0.82–1.00) | 0.41 (0.06–0.65) |

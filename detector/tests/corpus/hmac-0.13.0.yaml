@@ -1,0 +1,13 @@
+crate: hmac
+version: 0.13.0
+checksum: 6303bc9732ae41b04cb554b844a762b4115a61bfaa81e3e83050991eeb56863f
+category: crypto-library
+labeled_on: 2026-12-22
+used:
+  - algorithm: hmac
+    evidence: "src/block_api.rs:79 — HmacCore, implémentation de HMAC (RFC 2104) ; types publics dans src/lib.rs"
+notes: >
+  Générique sur la fonction de hachage (`Hmac<D>`) : le choix revient à l'appelant. Les
+  crates de hachage (md-5, sha1, sha2, streebog) sont des dev-dependencies : aucun
+  hachage n'est étiqueté, comme pour hkdf.
+census: 2026-12-22

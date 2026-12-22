@@ -1,0 +1,11 @@
+crate: md-5
+version: 0.11.0
+checksum: 69b6441f590336821bb897fb28fc622898ccceb1d6cea3fde5ea86b090c4de98
+category: crypto-library
+labeled_on: 2026-12-22
+used:
+  - algorithm: md5
+    evidence: "src/compress.rs:15 — fonction de compression de MD5 (src/compress/) ; type public Md5 dans src/lib.rs"
+notes: >
+  Implémente MD5 et rien d'autre. La bibliothèque s'appelle `md5` dans le code.
+census: 2026-12-22

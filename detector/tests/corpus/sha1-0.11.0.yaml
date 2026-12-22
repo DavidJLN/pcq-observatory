@@ -1,0 +1,13 @@
+crate: sha1
+version: 0.11.0
+checksum: aacc4cc499359472b4abe1bf11d0b12e688af9a805fa5e3016f9a386dc2d0214
+category: crypto-library
+labeled_on: 2026-12-22
+used:
+  - algorithm: sha-1
+    evidence: "src/compress.rs:61 — fonction de compression de SHA-1 (src/compress/) ; type public Sha1 dans src/lib.rs"
+notes: >
+  Implémente SHA-1 et rien d'autre. Les variantes par processeur (SHA-NI, ARMv8,
+  LoongArch) calculent la même fonction : le module aarch64_sha2 tient son nom de
+  l'extension matérielle, pas de l'algorithme SHA-2.
+census: 2026-12-22

@@ -1,0 +1,17 @@
+crate: aes
+version: 0.9.4
+checksum: fc0fc36d7440d015b45468ba08a21e80e056ebbd014c611c6298bb7503e04bd1
+category: crypto-library
+labeled_on: 2026-12-22
+used:
+  - algorithm: aes-128
+    evidence: "src/lib.rs:528 — define_aes_impl!, crée le type public Aes128"
+  - algorithm: aes-192
+    evidence: "src/lib.rs:536 — define_aes_impl!, crée le type public Aes192"
+  - algorithm: aes-256
+    evidence: "src/lib.rs:544 — define_aes_impl!, crée le type public Aes256"
+notes: >
+  Implémente AES seul, en logiciel (fixslice) et par les instructions du processeur
+  (AES-NI, VAES, ARMv8). C'est un chiffrement par bloc sans mode : GCM, CTR et les
+  autres modes sont dans d'autres crates. Types créés par une macro.
+census: 2026-12-22

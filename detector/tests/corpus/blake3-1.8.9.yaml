@@ -1,0 +1,14 @@
+crate: blake3
+version: 1.8.9
+checksum: 68fe79e887dd9b3d00ffb29973ff39df3d99b81e6fefbde49636989bd56264d6
+category: crypto-library
+labeled_on: 2026-12-22
+used:
+  - algorithm: blake3
+    evidence: "src/lib.rs:967 — fonction publique hash ; compression dans src/portable.rs et ses variantes SIMD"
+notes: >
+  BLAKE3 en trois usages : hachage, hachage à clé (keyed_hash) et dérivation de clé
+  (derive_key), tous étiquetés blake3. chacha20, hmac et rand sont des dev-dependencies.
+  Du C et de l'assembleur sont compilés par build.rs sur certaines plateformes : même
+  algorithme.
+census: 2026-12-22

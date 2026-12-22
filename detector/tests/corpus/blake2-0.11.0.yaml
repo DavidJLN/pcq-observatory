@@ -1,0 +1,14 @@
+crate: blake2
+version: 0.11.0
+checksum: 5b5d4d889834ee8ecfc0f8426ad30faf7cdcb10f741a8e6d7224d95325479f6f
+category: crypto-library
+labeled_on: 2026-12-22
+used:
+  - algorithm: blake2b
+    evidence: "src/lib.rs:41 — blake2_impl!, implémentation de BLAKE2b (RFC 7693)"
+  - algorithm: blake2s
+    evidence: "src/lib.rs:89 — blake2_impl!, implémentation de BLAKE2s (RFC 7693)"
+notes: >
+  Les deux variantes de BLAKE2, avec ou sans clé (Blake2bMac, Blake2sMac : un MAC propre
+  à BLAKE2, pas HMAC). La taille de sortie se choisit. Types créés par des macros.
+census: 2026-12-22

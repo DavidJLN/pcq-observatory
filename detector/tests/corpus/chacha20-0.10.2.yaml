@@ -1,0 +1,14 @@
+crate: chacha20
+version: 0.10.2
+checksum: 65c35e4b699c7e15ccbe7ee35c005e4fc0a278d22238a2857e6ce2dadeda1b06
+category: crypto-library
+labeled_on: 2026-12-22
+used:
+  - algorithm: chacha20
+    evidence: "src/chacha.rs:22 — type public ChaCha20 (RFC 8439), sur ChaChaCore de src/lib.rs"
+notes: >
+  Feature par défaut : cipher. ChaCha8 et ChaCha12 (tours réduits) sont compilés aussi ;
+  le catalogue les range dans l'entrée chacha20. XChaCha, la variante historique et les
+  générateurs aléatoires (rng) sont optionnels. Pas de Poly1305 : la crate chiffre sans
+  authentifier.
+census: 2026-12-22

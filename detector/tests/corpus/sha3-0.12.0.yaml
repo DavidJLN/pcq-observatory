@@ -1,0 +1,22 @@
+crate: sha3
+version: 0.12.0
+checksum: bc9bad02c26382724b2d2692c6f179285e4b54eeecd7968f52a50059c3c11759
+category: crypto-library
+labeled_on: 2026-12-22
+used:
+  - algorithm: sha3-224
+    evidence: "src/lib.rs:147 — impl_sha3_variants!, crée le type public Sha3_224"
+  - algorithm: sha3-256
+    evidence: "src/lib.rs:149 — impl_sha3_variants!, crée le type public Sha3_256"
+  - algorithm: sha3-384
+    evidence: "src/lib.rs:151 — impl_sha3_variants!, crée le type public Sha3_384"
+  - algorithm: sha3-512
+    evidence: "src/lib.rs:153 — impl_sha3_variants!, crée le type public Sha3_512"
+  - algorithm: keccak-256
+    evidence: "src/lib.rs:158 — impl_sha3_variants!, crée le type public Keccak256"
+notes: >
+  Les quatre SHA-3 (FIPS 202) et Keccak d'avant la normalisation (autre remplissage).
+  Keccak224, 384, 512 et Keccak256Full sont absents du catalogue. La permutation vient
+  de la crate keccak. SHAKE n'est plus ici : il est passé dans la crate shake. Types
+  créés par une macro.
+census: 2026-12-22
