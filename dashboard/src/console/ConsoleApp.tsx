@@ -163,7 +163,7 @@ function Automations({ overview }: { overview: Overview }) {
     <section>
       <h2>Automatisation</h2>
       <p className="muted small">
-        Les schedules et le sensor ne tournent que si le démon de <code>dagster dev</code> tourne.
+        Ces automatismes ne tournent que si le démon de <code>dagster dev</code> tourne.
       </p>
       <ul className="automations">
         {overview.automations.map((automation) => (

@@ -281,10 +281,10 @@ asset of the same graph, downstream of the first four, and each dbt test is a ch
 check*) of its model. In the UI, you can thus trace an indicator back to the dump and the
 scans it comes from.
 
-Three automations run it unattended: a *schedule* recomputes the dump, the population and the
-knowledge base export every Monday, a *sensor* launches the scan of crates that do not yet
-have one with the current detector, and a second *schedule* rebuilds the warehouse afterwards
-(see "Running the pipeline").
+Three *sensors* run it unattended: one recomputes the dump, the population and the knowledge
+base export as soon as the latest dump is a week old, the second launches the scan of crates
+that do not yet have one with the current detector, and the third rebuilds the warehouse once
+the scans are finished (see "Running the pipeline").
 
 ```
 pipeline/
@@ -293,11 +293,11 @@ pipeline/
 ├── src/pqcobs_pipeline/
 │   ├── crates_io.py        crates.io dump: extraction, population, dated snapshot
 │   ├── scan.py             scanning a crate, detector fingerprint, crates left to scan
-│   ├── automation.py       sensor decision: which scans to launch, safeguards
+│   ├── automation.py       sensor decisions: refresh, scan, rebuild; safeguards
 │   ├── knowledge_export.py knowledge base export for the warehouse
-│   ├── warehouse.py        freshness of the dbt manifest (regenerated if the project changed)
+│   ├── warehouse.py        freshness of the dbt manifest (regenerated if the project changed) and of the data
 │   ├── pass_report.py      run figures outside the warehouse: durations, dependencies not in the base
-│   └── definitions.py      assets (dbt included), jobs, schedules, sensor, resources
+│   └── definitions.py      assets (dbt included), jobs, sensors, resources
 └── tests/
     └── support/fakes.py    fake crates.io (mini dump, .crate archives) served over file://
 ```
@@ -318,7 +318,7 @@ database (`data/warehouse.duckdb`):
 Quality is checked at every build: consistency tests between sources, data tests, unit tests
 of each business rule (proven by deliberately breaking the models). The warehouse is plugged
 into Dagster: each model is an asset there, downstream of the dump and the scans, each test a
-check, and it is rebuilt every Monday. Details, choices and first findings:
+check, and it is rebuilt after each series of scans. Details, choices and first findings:
 [`warehouse/README.md`](warehouse/README.md) (in French).
 
 ### `dashboard/` — the dashboard (React + TypeScript)
@@ -460,23 +460,25 @@ checksum, archive) is retried twice, 30 s apart: it may come from a failed trans
 
 ### What runs on its own
 
-As long as `dagster dev` is running, three automations (*Automation* tab, enabled by default):
+As long as `dagster dev` is running, three sensors (*Automation* tab, enabled by default). None
+depends on the time of day: they check whether the data is overdue, and catch up as soon as
+Dagster starts if the machine was off. When a sensor does nothing, the UI shows why.
 
-- **`weekly_refresh`** (schedule): every Monday at 04:00, Paris time, downloads the dump
+- **`refresh_sensor`**: as soon as the latest dump is 7 days old, downloads the new one
   (~2.5 GB) and recomputes the population. Its metadata gives the number of crates still to be
-  scanned with the current detector (`pending`).
-- **`scan_sensor`** (sensor): every minute, launches the scan of the crates in the latest
-  population that have no result with the current detector. This is the incremental part:
-  after a new dump, the new versions; after a change to the detector, the whole population.
-  The results on disk are the source of truth, not Dagster's history.
-- **`weekly_warehouse`** (schedule): every Monday at 06:00, two hours after the refresh,
-  rebuilds the warehouse (`dbt build`: models, history and tests). A crate not yet scanned
-  appears there as `not-scanned`, and everything is recomputed from the files at each build:
-  rerunning it by hand (`build_warehouse` job) only takes a few seconds. If the tests pass,
-  the same job then exports the dashboard data (`dashboard_data` asset, into
-  `dashboard/public/data/`), to be reviewed and then committed.
+  scanned with the current detector (`pending`). After a failure, it tries again the next day.
+- **`scan_sensor`**: every minute, launches the scan of the crates in the latest population that
+  have no result with the current detector. This is the incremental part: after a new dump, the
+  new versions; after a change to the detector, the whole population. The results on disk are
+  the source of truth, not Dagster's history.
+- **`warehouse_sensor`**: when the data has changed since the last successful build and all scans
+  are finished, rebuilds the warehouse (`dbt build`: models, history and tests). A crate whose
+  scan failed appears there as `not-scanned`. If the tests pass, the same job then exports the
+  dashboard data (`dashboard_data` asset, into `dashboard/public/data/`), to be reviewed and
+  then committed. If the build fails, it is not retried on the same data: fix the problem, then
+  launch `build_warehouse` by hand.
 
-Sensor safeguards (`automation.py`):
+`scan_sensor` safeguards (`automation.py`):
 - **no duplicates**: a crate already requested for the current detector is not requested
   again, even if it failed; a failure is retried by hand, from the partition's page;
 - **bounded queue**: at most 100 scans queued or in progress;
@@ -484,8 +486,8 @@ Sensor safeguards (`automation.py`):
   says so (crates.io down, broken detector…). It resumes once the failed partitions have been
   successfully retried by hand.
 
-The first launch does not wait for Monday: materialize `population` in the UI
-(*Materialize*), and the sensor takes over.
+The first launch is manual, so as not to download ~2.5 GB without being asked: launch the
+`refresh_population` job in the UI, and the sensors take over.
 
 ## Using the dashboard
 
@@ -526,9 +528,10 @@ npm run console                     # opens http://localhost:5173/console.html
 The site does not read the warehouse: it reads the JSON files in `dashboard/public/data/`,
 which are committed. To publish a new pass:
 
-1. run `build_warehouse` (from the console, from Dagster, or every Monday at 06:00 through
-   the schedule): it rebuilds the warehouse, then rewrites these files if the tests pass.
-   Without Dagster, after a `dbt build`: `python -m pqcobs_pipeline.dashboard_export`;
+1. let `warehouse_sensor` launch `build_warehouse` after the scans, or launch it by hand
+   (from the console or Dagster): it rebuilds the warehouse, then rewrites these files if the
+   tests pass. Without Dagster, after a `dbt build`:
+   `python -m pqcobs_pipeline.dashboard_export`;
 2. review the diff of `dashboard/public/data/`, then commit and push to `main`;
 3. the "Tableau de bord" workflow (*Actions* tab) checks, builds and republishes the site within
    a few minutes.
@@ -625,7 +628,7 @@ Details (pages, translations, data, publishing):
 | **Partition** | In Dagster, a slice of an asset tracked separately: here, the scan of one crate (`ring@0.17.14`). Each partition can be launched, retried or backfilled on its own. |
 | **Resource** | In Dagster, an object provided to assets (a service URL, a storage folder): it can be swapped in tests without touching the assets. |
 | **Run key** | Key attached by a sensor to a requested run: Dagster never launches two requests with the same key. |
-| **Schedule** | In Dagster, triggering of a *job* (set of assets to produce) at a fixed time, described by a cron expression (`0 4 * * 1`: Mondays at 04:00). |
+| **Schedule** | In Dagster, triggering of a *job* (set of assets to produce) at a fixed time, described by a cron expression (`0 4 * * 1`: Mondays at 04:00). The project uses none: its sensors catch up when the machine was off. |
 | **Seed** | In dbt, a small reference table written by hand as CSV and versioned with the code (here, the catalog of statuses and their order of urgency): a project decision, not a measurement. |
 | **Sensor** | In Dagster, a function called at regular intervals that looks at the state of the world (files, past runs) and decides which runs to request. |
 | **Staging** | First layer of a warehouse: one table (or view) per raw source, renamed, typed and cleaned, with no business rules. Subsequent layers never read the raw data directly. |

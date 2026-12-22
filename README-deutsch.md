@@ -295,10 +295,10 @@ Asset desselben Graphen, den ersten vier nachgelagert, und jeder dbt-Test eine P
 check*) seines Modells. So lässt sich in der Oberfläche ein Indikator bis zum Dump und zu den
 Scans zurückverfolgen, aus denen er stammt.
 
-Drei Automatismen lassen sie selbstständig laufen: Ein *Schedule* berechnet jeden Montag den
-Dump, die Population und den Export der Wissensbasis neu, ein *Sensor* startet den Scan der
-Crates, die mit dem aktuellen Detektor noch keinen haben, und ein zweiter *Schedule* baut danach
-das Warehouse neu (siehe „Die Pipeline starten“).
+Drei *Sensoren* lassen sie selbstständig laufen: Der erste berechnet den Dump, die Population
+und den Export der Wissensbasis neu, sobald der letzte Dump eine Woche alt ist, der zweite
+startet den Scan der Crates, die mit dem aktuellen Detektor noch keinen haben, und der dritte
+baut das Warehouse neu, sobald die Scans abgeschlossen sind (siehe „Die Pipeline starten“).
 
 ```
 pipeline/
@@ -307,11 +307,11 @@ pipeline/
 ├── src/pqcobs_pipeline/
 │   ├── crates_io.py        Dump von crates.io: Extraktion, Population, datierter Snapshot
 │   ├── scan.py             Scan einer Crate, Fingerabdruck des Detektors, noch zu scannende Crates
-│   ├── automation.py       Entscheidung des Sensors: welche Scans starten, Schutzmechanismen
+│   ├── automation.py       Entscheidungen der Sensoren: aktualisieren, scannen, neu bauen; Schutzmechanismen
 │   ├── knowledge_export.py Export der Wissensbasis für das Warehouse
-│   ├── warehouse.py        Aktualität des dbt-Manifests (neu erzeugt, wenn sich das Projekt geändert hat)
+│   ├── warehouse.py        Aktualität des dbt-Manifests (neu erzeugt, wenn sich das Projekt geändert hat) und der Daten
 │   ├── pass_report.py      Zahlen eines Durchlaufs außerhalb des Warehouse: Dauern, Abhängigkeiten außerhalb der Basis
-│   └── definitions.py      Assets (inklusive dbt), Jobs, Schedules, Sensor, Ressourcen
+│   └── definitions.py      Assets (inklusive dbt), Jobs, Sensoren, Ressourcen
 └── tests/
     └── support/fakes.py    gefälschtes crates.io (Mini-Dump, .crate-Archive), über file:// bereitgestellt
 ```
@@ -332,7 +332,7 @@ DuckDB-Datenbank (`data/warehouse.duckdb`) Analysetabellen aufbaut:
 Die Qualität wird bei jedem Build geprüft: Konsistenztests zwischen Quellen, Datentests,
 Unit-Tests jeder Geschäftsregel (erprobt, indem die Modelle absichtlich verfälscht wurden). Das
 Warehouse ist an Dagster angebunden: Jedes Modell ist dort ein Asset, dem Dump und den Scans
-nachgelagert, jeder Test eine Prüfung, und es wird jeden Montag neu gebaut. Details,
+nachgelagert, jeder Test eine Prüfung, und es wird nach jeder Scan-Serie neu gebaut. Details,
 Entscheidungen und erste Befunde: [`warehouse/README.md`](warehouse/README.md) (auf
 Französisch).
 
@@ -479,25 +479,29 @@ wiederholt: Er kann von einer fehlgeschlagenen Übertragung herrühren.
 
 ### Was von selbst läuft
 
-Solange `dagster dev` läuft, drei Automatismen (Reiter *Automation*, standardmäßig aktiv):
+Solange `dagster dev` läuft, drei Sensoren (Reiter *Automation*, standardmäßig aktiv). Keiner
+hängt von der Uhrzeit ab: Sie prüfen, ob die Daten überfällig sind, und holen den Rückstand
+gleich beim Start auf, wenn der Rechner ausgeschaltet war. Tut ein Sensor nichts, zeigt die
+Oberfläche den Grund an.
 
-- **`weekly_refresh`** (Schedule): jeden Montag um 04:00 Uhr Pariser Zeit; lädt den Dump
-  herunter (~2,5 GB) und berechnet die Population neu. Seine Metadaten geben die Zahl der
-  Crates an, die mit dem aktuellen Detektor noch zu scannen sind (`pending`).
-- **`scan_sensor`** (Sensor): startet jede Minute den Scan der Crates der neuesten Population,
-  die mit dem aktuellen Detektor kein Ergebnis haben. Das ist die inkrementelle Verarbeitung:
-  nach einem neuen Dump die neuen Versionen, nach einer Änderung des Detektors die gesamte
+- **`refresh_sensor`**: lädt den neuen Dump herunter (~2,5 GB), sobald der letzte 7 Tage alt
+  ist, und berechnet die Population neu. Ihre Metadaten geben die Zahl der Crates an, die mit
+  dem aktuellen Detektor noch zu scannen sind (`pending`). Nach einem Fehlschlag folgt am
+  nächsten Tag ein neuer Versuch.
+- **`scan_sensor`**: startet jede Minute den Scan der Crates der neuesten Population, die mit
+  dem aktuellen Detektor kein Ergebnis haben. Das ist die inkrementelle Verarbeitung: nach
+  einem neuen Dump die neuen Versionen, nach einer Änderung des Detektors die gesamte
   Population. Maßgeblich sind die Ergebnisse auf der Festplatte, nicht die Historie von
   Dagster.
-- **`weekly_warehouse`** (Schedule): jeden Montag um 06:00 Uhr, zwei Stunden nach der
-  Aktualisierung; baut das Warehouse neu (`dbt build`: Modelle, Historie und Tests). Eine noch
-  nicht gescannte Crate erscheint dort als `not-scanned`, und bei jedem Build wird alles aus den
-  Dateien neu berechnet: Ein manueller Neustart (Job `build_warehouse`) kostet nur wenige
-  Sekunden. Sind die Tests bestanden, exportiert derselbe Job anschließend die Daten des
+- **`warehouse_sensor`**: baut das Warehouse neu (`dbt build`: Modelle, Historie und Tests),
+  wenn sich die Daten seit dem letzten erfolgreichen Build geändert haben und alle Scans
+  abgeschlossen sind. Eine Crate, deren Scan fehlgeschlagen ist, erscheint dort als
+  `not-scanned`. Sind die Tests bestanden, exportiert derselbe Job anschließend die Daten des
   Dashboards (Asset `dashboard_data`, nach `dashboard/public/data/`), die geprüft und dann
-  committet werden.
+  committet werden. Schlägt der Build fehl, wird er mit denselben Daten nicht wiederholt:
+  Problem beheben, dann `build_warehouse` von Hand starten.
 
-Schutzmechanismen des Sensors (`automation.py`):
+Schutzmechanismen von `scan_sensor` (`automation.py`):
 - **keine Duplikate**: Eine für den aktuellen Detektor bereits angeforderte Crate wird nicht
   erneut angefordert, auch nicht nach einem Fehlschlag; ein Fehlschlag wird von Hand über die
   Seite der Partition neu gestartet;
@@ -506,8 +510,8 @@ Schutzmechanismen des Sensors (`automation.py`):
   zeigt dies an (crates.io ausgefallen, Detektor defekt…). Er läuft wieder an, sobald die
   fehlgeschlagenen Partitionen von Hand erfolgreich neu gestartet wurden.
 
-Der erste Start muss nicht auf Montag warten: `population` in der Oberfläche materialisieren
-(*Materialize*), und der Sensor übernimmt.
+Der erste Start erfolgt von Hand, um nicht ungefragt ~2,5 GB herunterzuladen: den Job
+`refresh_population` in der Oberfläche starten, und die Sensoren übernehmen.
 
 ## Das Dashboard nutzen
 
@@ -550,9 +554,9 @@ npm run console                     # öffnet http://localhost:5173/console.html
 Die Website liest nicht das Warehouse, sondern die JSON-Dateien in
 `dashboard/public/data/`, die committet werden. Um einen neuen Durchlauf zu veröffentlichen:
 
-1. `build_warehouse` starten (aus der Konsole, aus Dagster oder jeden Montag um 06:00 Uhr
-   über den Schedule): Es baut das Warehouse neu und schreibt danach diese Dateien neu, wenn
-   die Tests bestehen. Ohne Dagster, nach einem `dbt build`:
+1. `warehouse_sensor` nach den Scans `build_warehouse` starten lassen oder den Job von Hand
+   starten (aus der Konsole oder aus Dagster): Er baut das Warehouse neu und schreibt danach
+   diese Dateien neu, wenn die Tests bestehen. Ohne Dagster, nach einem `dbt build`:
    `python -m pqcobs_pipeline.dashboard_export`;
 2. den Diff von `dashboard/public/data/` prüfen, dann committen und nach `main` pushen;
 3. der Workflow „Tableau de bord“ (Reiter *Actions*) prüft, baut und veröffentlicht die
@@ -650,7 +654,7 @@ Details (Seiten, Übersetzungen, Daten, Veröffentlichung):
 | **Partition** | In Dagster ein Teil eines Assets, der separat verfolgt wird: hier der Scan einer Crate (`ring@0.17.14`). Jede Partition lässt sich einzeln starten, neu starten oder nachholen. |
 | **Ressource** | In Dagster ein Objekt, das den Assets bereitgestellt wird (URL eines Dienstes, Speicherordner): In Tests lässt es sich ersetzen, ohne die Assets anzufassen. |
 | **Run Key** | Schlüssel, den ein Sensor einer angeforderten Ausführung beifügt: Dagster startet nie zwei Anforderungen mit demselben Schlüssel. |
-| **Schedule** | In Dagster das Auslösen eines *Jobs* (Menge zu erzeugender Assets) zu einer festen Zeit, beschrieben durch einen Cron-Ausdruck (`0 4 * * 1`: montags um 04:00 Uhr). |
+| **Schedule** | In Dagster das Auslösen eines *Jobs* (Menge zu erzeugender Assets) zu einer festen Zeit, beschrieben durch einen Cron-Ausdruck (`0 4 * * 1`: montags um 04:00 Uhr). Das Projekt verwendet keine: Seine Sensoren holen den Rückstand auf, wenn der Rechner ausgeschaltet war. |
 | **Seed** | In dbt eine kleine, von Hand als CSV geschriebene Referenztabelle, die mit dem Code versioniert wird (hier der Katalog der Status und ihrer Dringlichkeitsreihenfolge): eine Entscheidung des Projekts, keine Messung. |
 | **Sensor** | In Dagster eine Funktion, die in regelmäßigen Abständen aufgerufen wird, den Zustand der Welt betrachtet (Dateien, vergangene Ausführungen) und entscheidet, welche Ausführungen angefordert werden. |
 | **Staging** | Erste Schicht eines Warehouse: eine Tabelle (oder View) pro Rohquelle, umbenannt, typisiert und bereinigt, ohne Geschäftsregeln. Die folgenden Schichten lesen die Rohdaten nie direkt. |

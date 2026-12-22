@@ -68,8 +68,8 @@ passe par un artefact, et le dépôt ne contient que les sources.
 Une page à part, `console.html`, pour piloter le pipeline sans ouvrir l'interface de Dagster :
 
 - **voir l'état** : dernière production du dump de crates.io, de la population (avec le
-  nombre de crates qui restent à scanner) et de l'export du tableau de bord ; schedules et
-  sensor actifs ou non ; les 15 dernières exécutions, avec leur statut et leur durée.
+  nombre de crates qui restent à scanner) et de l'export du tableau de bord ; sensors
+  actifs ou non ; les 15 dernières exécutions, avec leur statut et leur durée.
   L'état est relu toutes les 5 secondes ;
 - **lancer les jobs manuels** `refresh_population` et `build_warehouse`, après confirmation,
   et pas pendant qu'une exécution du même job est en cours. `crate_scan_job` n'y figure
@@ -137,7 +137,7 @@ Choisies en connaissance de cause pour clore la phase 4 (périmètre minimal) :
 - **Poids du site** : environ 510 ko de JavaScript (165 ko compressés), presque tout pour
   Observable Plot et d3.
 - **Console** : elle lance les deux jobs manuels et montre l'état ; pour le reste (arrêter
-  une exécution, relancer un scan précis, activer ou couper un schedule), l'interface de
+  une exécution, relancer un scan précis, activer ou couper un sensor), l'interface de
   Dagster.
 
 ## Données publiées (`public/data/`)
@@ -164,7 +164,7 @@ Ces fichiers sont produits par l'export du pipeline (`pqcobs_pipeline.dashboard_
 
 Pour les régénérer :
 
-- **avec Dagster** : le job `build_warehouse` (et le schedule `weekly_warehouse`) enchaîne
+- **avec Dagster** : le job `build_warehouse` (lancé par `warehouse_sensor` ou à la main) enchaîne
   `dbt build` et l'asset `dashboard_data`. L'export n'a lieu que si les tests dbt des
   tables qu'il lit passent : un entrepôt invalide n'atteint pas le tableau de bord ;
 - **à la main**, après un `dbt build`, depuis la racine du dépôt (venv activé) :

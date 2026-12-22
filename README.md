@@ -290,10 +290,10 @@ asset du même graphe, en aval des quatre premiers, et chaque test dbt un contr�
 check*) de son modèle. On suit ainsi, dans l'interface, un indicateur jusqu'au dump et aux
 scans dont il vient.
 
-Trois automatismes le font tourner seul : un *schedule* recalcule le dump, la population et
-l'export de la base chaque lundi, un *sensor* lance le scan des crates qui n'en ont pas encore
-avec le détecteur courant, et un second *schedule* reconstruit l'entrepôt ensuite (voir
-« Lancer le pipeline »).
+Trois *sensors* le font tourner seul : l'un recalcule le dump, la population et l'export de la
+base dès que le dernier dump a une semaine, le deuxième lance le scan des crates qui n'en ont
+pas encore avec le détecteur courant, et le troisième reconstruit l'entrepôt une fois les scans
+finis (voir « Lancer le pipeline »).
 
 ```
 pipeline/
@@ -302,11 +302,11 @@ pipeline/
 ├── src/pqcobs_pipeline/
 │   ├── crates_io.py        dump de crates.io : extraction, population, instantané daté
 │   ├── scan.py             scan d'une crate, empreinte du détecteur, crates restant à scanner
-│   ├── automation.py       décision du sensor : quels scans lancer, garde-fous
+│   ├── automation.py       décisions des sensors : rafraîchir, scanner, reconstruire ; garde-fous
 │   ├── knowledge_export.py export de la base de connaissances pour l'entrepôt
-│   ├── warehouse.py        fraîcheur du manifeste dbt (régénéré si le projet a changé)
+│   ├── warehouse.py        fraîcheur du manifeste dbt (régénéré si le projet a changé) et des données
 │   ├── pass_report.py      chiffres d'un passage hors entrepôt : durées, dépendances hors base
-│   └── definitions.py      assets (dbt compris), jobs, schedules, sensor, ressources
+│   └── definitions.py      assets (dbt compris), jobs, sensors, ressources
 └── tests/
     └── support/fakes.py    faux crates.io (mini-dump, archives .crate) servis en file://
 ```
@@ -327,8 +327,8 @@ Un projet dbt qui lit sur place les fichiers du pipeline et construit, dans une 
 La qualité est vérifiée à chaque build : tests de cohérence entre sources, tests de données,
 tests unitaires de chaque règle métier (éprouvés en faussant volontairement les modèles).
 L'entrepôt est branché à Dagster : chaque modèle y est un asset, en aval du dump et des
-scans, chaque test un contrôle, et il est reconstruit chaque lundi. Détails, choix et
-premiers constats : [`warehouse/README.md`](warehouse/README.md).
+scans, chaque test un contrôle, et il est reconstruit après chaque série de scans. Détails,
+choix et premiers constats : [`warehouse/README.md`](warehouse/README.md).
 
 ### `dashboard/` — le tableau de bord (React + TypeScript)
 
@@ -470,24 +470,26 @@ venir d'un transfert raté.
 
 ### Ce qui tourne tout seul
 
-Tant que `dagster dev` tourne, trois automatismes (onglet *Automation*, actifs d'office) :
+Tant que `dagster dev` tourne, trois sensors (onglet *Automation*, actifs d'office). Aucun ne
+dépend de l'heure : ils regardent si les données sont en retard, et le rattrapent dès le
+lancement si la machine était éteinte. Quand un sensor ne fait rien, l'interface affiche
+pourquoi.
 
-- **`weekly_refresh`** (schedule) : chaque lundi à 04 h, heure de Paris, télécharge le dump
-  (~2,5 Go) et recalcule la population. Ses métadonnées donnent le nombre de crates qui
-  restent à scanner avec le détecteur courant (`pending`).
-- **`scan_sensor`** (sensor) : chaque minute, lance le scan des crates de la dernière
-  population qui n'ont pas de résultat avec le détecteur courant. C'est l'incrémental : après
-  un nouveau dump, les nouvelles versions ; après une modification du détecteur, toute la
-  population. Les résultats sur disque font foi, pas l'historique de Dagster.
-- **`weekly_warehouse`** (schedule) : chaque lundi à 06 h, deux heures après le
-  rafraîchissement, reconstruit l'entrepôt (`dbt build` : modèles, historique et tests). Une
-  crate pas encore scannée y figure comme `not-scanned`, et tout est recalculé depuis les
-  fichiers à chaque build : le relancer à la main (job `build_warehouse`) ne coûte que
-  quelques secondes. Si les tests passent, le même job exporte ensuite les données du
-  tableau de bord (asset `dashboard_data`, dans `dashboard/public/data/`), à relire puis
-  commiter.
+- **`refresh_sensor`** : dès que le dernier dump a 7 jours, télécharge le nouveau (~2,5 Go) et
+  recalcule la population. Ses métadonnées donnent le nombre de crates qui restent à scanner
+  avec le détecteur courant (`pending`). En cas d'échec, nouvel essai le lendemain.
+- **`scan_sensor`** : chaque minute, lance le scan des crates de la dernière population qui
+  n'ont pas de résultat avec le détecteur courant. C'est l'incrémental : après un nouveau dump,
+  les nouvelles versions ; après une modification du détecteur, toute la population. Les
+  résultats sur disque font foi, pas l'historique de Dagster.
+- **`warehouse_sensor`** : quand les données ont changé depuis la dernière construction réussie
+  et que tous les scans sont finis, reconstruit l'entrepôt (`dbt build` : modèles, historique
+  et tests). Une crate dont le scan a échoué y figure comme `not-scanned`. Si les tests
+  passent, le même job exporte ensuite les données du tableau de bord (asset `dashboard_data`,
+  dans `dashboard/public/data/`), à relire puis commiter. Si la construction échoue, elle
+  n'est pas retentée sur les mêmes données : corriger, puis lancer `build_warehouse` à la main.
 
-Garde-fous du sensor (`automation.py`) :
+Garde-fous de `scan_sensor` (`automation.py`) :
 - **pas de doublon** : une crate déjà demandée pour le détecteur courant n'est pas redemandée,
   même en échec ; un échec se relance à la main, depuis la page de la partition ;
 - **file bornée** : au plus 100 scans en attente ou en cours ;
@@ -495,8 +497,8 @@ Garde-fous du sensor (`automation.py`) :
   et l'affiche (crates.io en panne, détecteur cassé…). Il repart quand les partitions en échec
   ont été relancées à la main avec succès.
 
-Le premier lancement n'attend pas le lundi : matérialiser `population` dans l'interface
-(*Materialize*), et le sensor prend le relais.
+Le premier lancement se fait à la main, pour ne pas télécharger ~2,5 Go sans qu'on l'ait
+demandé : lancer le job `refresh_population` dans l'interface, et les sensors prennent le relais.
 
 ## Utiliser le tableau de bord
 
@@ -538,9 +540,10 @@ npm run console                     # ouvre http://localhost:5173/console.html
 Le site ne lit pas l'entrepôt : il lit les fichiers JSON de `dashboard/public/data/`,
 commités. Pour publier un nouveau passage :
 
-1. lancer `build_warehouse` (depuis la console, depuis Dagster, ou chaque lundi à 06 h par
-   le schedule) : il reconstruit l'entrepôt, puis réécrit ces fichiers si les tests passent.
-   Sans Dagster, après un `dbt build` : `python -m pqcobs_pipeline.dashboard_export` ;
+1. laisser `warehouse_sensor` lancer `build_warehouse` après les scans, ou le lancer à la
+   main (depuis la console ou Dagster) : il reconstruit l'entrepôt, puis réécrit ces fichiers
+   si les tests passent. Sans Dagster, après un `dbt build` :
+   `python -m pqcobs_pipeline.dashboard_export` ;
 2. relire le diff de `dashboard/public/data/`, puis commiter et pousser sur `main` ;
 3. le workflow « Tableau de bord » (onglet *Actions*) vérifie, construit et republie le site
    en quelques minutes.
@@ -637,7 +640,7 @@ Détails (pages, traductions, données, publication) :
 | **Partition** | Dans Dagster, une tranche d'un asset suivie séparément : ici, le scan d'une crate (`ring@0.17.14`). On peut lancer, relancer ou rattraper chaque partition seule. |
 | **Ressource** | Dans Dagster, un objet fourni aux assets (URL d'un service, dossier de stockage) : on la remplace dans les tests sans toucher aux assets. |
 | **Run key** | Clé attachée par un sensor à une exécution demandée : Dagster ne lance jamais deux fois une demande de même clé. |
-| **Schedule** | Dans Dagster, déclenchement d'un *job* (ensemble d'assets à produire) à heure fixe, décrit par une expression cron (`0 4 * * 1` : le lundi à 04 h). |
+| **Schedule** | Dans Dagster, déclenchement d'un *job* (ensemble d'assets à produire) à heure fixe, décrit par une expression cron (`0 4 * * 1` : le lundi à 04 h). Le projet n'en utilise pas : ses sensors rattrapent le retard quand la machine était éteinte. |
 | **Seed** | Dans dbt, petite table de référence écrite à la main en CSV et versionnée avec le code (ici, le catalogue des statuts et leur ordre d'urgence) : une décision du projet, pas une mesure. |
 | **Sensor** | Dans Dagster, fonction appelée à intervalle régulier qui regarde l'état du monde (fichiers, exécutions passées) et décide quelles exécutions demander. |
 | **Staging** | Première couche d'un entrepôt : une table (ou une vue) par source brute, renommée, typée et nettoyée, sans règle métier. Les couches suivantes ne lisent jamais les données brutes directement. |
