@@ -1,0 +1,66 @@
+# Lot undetected-2026-12-22 : 60 crates tirées parmi les crates sans aucune détection, hors
+# crates déjà au corpus à cette date (`sample.py draw undetected-2026-12-22 -k 60
+# --population samples/undetected-top2000-2026-12-22.txt`), dans l'ordre du tirage.
+# Format : crate-version | cryptographie utilisée, selon les règles du corpus.
+# Vérification : recherche dans src/ des noms d'algorithmes et des constantes connues (SHA,
+# MD5, AES, ChaCha20), examen des dépendances, puis lecture du code des cas suspects.
+icu_segmenter_data-2.4.0 | aucun
+integer-encoding-4.1.0 | aucun
+tower-layer-0.3.3 | aucun
+tauri-winres-0.3.7 | aucun
+imagesize-0.15.0 | aucun
+syntect-5.3.0 | aucun
+directories-6.0.0 | aucun
+tower-0.5.3 | aucun
+jsonpath-rust-1.0.13 | aucun
+type-map-0.5.1 | aucun
+intl-memoizer-0.5.3 | aucun
+gix-protocol-0.69.0 | aucun : noms du protocole Git, hachage fait par gix-hash (N3)
+testcontainers-modules-0.16.0 | aucun par défaut : chaque module est une feature optionnelle ; ring vient de testcontainers (N3)
+nonempty-0.12.0 | aucun
+lock_api-0.5.0 | aucun
+synstructure-0.14.0 | aucun
+schemars_derive-1.2.3 | aucun
+jni-sys-0.4.1 | aucun
+kem-0.3.0 | aucun : interfaces génériques d'encapsulation de clé, sans algorithme
+av1-grain-0.5.0 | aucun
+humansize-2.1.3 | aucun
+clap_builder-4.6.10 | aucun
+thiserror-impl-2.0.21 | aucun
+assert_matches-1.5.0 | aucun
+tls_codec_derive-0.5.0 | aucun
+opentelemetry-semantic-conventions-0.33.1 | aucun : noms d'attributs et documentation
+openssl-src-400.1.0+4.1.0 | à trancher : livre le code C complet d'OpenSSL (openssl/), rien dans src/
+regex-automata-0.4.19 | aucun
+diesel_migrations-2.4.0 | aucun
+async-fs-2.3.0 | aucun
+wgpu-types-31.0.1 | aucun
+writeable-0.6.4 | aucun
+kube-runtime-5.3.0 | aucun
+r-efi-7.2.0 | aucun : identifiants du protocole UEFI
+term-1.2.1 | aucun
+ab_glyph-0.2.33 | aucun
+kube-client-5.3.0 | aucun par défaut : TLS, OAuth et OIDC sont des features optionnelles
+sqlx-0.9.1 | aucun : les pilotes font la cryptographie (N3)
+nb-1.1.0 | aucun
+endi-1.1.1 | aucun
+gtk3-macros-0.19.0 | aucun
+sqlx-macros-0.9.1 | aucun : délègue à sqlx-macros-core
+cbindgen-0.29.4 | aucun
+pin-project-lite-0.2.19 | aucun
+epaint_default_fonts-0.38.1 | aucun
+pulldown-cmark-to-cmark-23.0.3 | aucun
+remove_dir_all-1.0.0 | aucun
+openssl-macros-0.1.2 | aucun
+tempfile-3.27.0 | aucun
+egui-winit-0.38.1 | aucun
+valuable-0.1.1 | aucun
+jni-0.22.5 | aucun
+dispatch2-0.3.1 | aucun
+rpassword-7.5.5 | aucun
+cranelift-assembler-x64-meta-0.139.0 | aucun
+arrow-select-60.2.0 | aucun : StdRng seulement dans les tests
+signal-hook-registry-1.4.9 | aucun
+android_system_properties-0.1.7 | aucun
+unicode-normalization-0.1.26 | aucun
+toml_parser-1.1.7+spec-1.1.0 | aucun
