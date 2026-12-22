@@ -22,6 +22,7 @@ import os
 from collections.abc import Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import date
 from functools import cache
 from pathlib import Path
 
@@ -29,6 +30,7 @@ from dagster import (
     AssetExecutionContext,
     AssetKey,
     ConfigurableResource,
+    DagsterRun,
     DagsterRunStatus,
     DefaultScheduleStatus,
     DefaultSensorStatus,
@@ -59,7 +61,7 @@ from dagster_dbt import (
 from pqcobs.fetch import CRATES_IO, SourceError
 from pqcobs.knowledge import KnowledgeBase, load_knowledge
 
-from pqcobs_pipeline.automation import plan_scans
+from pqcobs_pipeline.automation import plan_scans, refresh_skip_reason
 from pqcobs_pipeline.crates_io import (
     DUMP_URL,
     POPULATION_COLUMNS,
@@ -67,6 +69,7 @@ from pqcobs_pipeline.crates_io import (
     CrateRelease,
     download,
     extract_tables,
+    latest_dump_date,
     latest_population,
     read_population,
     write_population,
@@ -391,22 +394,11 @@ refresh_population_job = define_asset_job(
 # du partitionnement de l'asset `crate_scan`.
 crate_scan_job = define_asset_job("crate_scan_job", selection=[crate_scan])
 
-# Chaque lundi à 04 h, heure de Paris (le dump quotidien sort vers 03 h) : la population suit
-# l'écosystème semaine après semaine, pour ~2,5 Go téléchargés.
-weekly_refresh = ScheduleDefinition(
-    name="weekly_refresh",
-    job=refresh_population_job,
-    cron_schedule="0 4 * * 1",
-    execution_timezone="Europe/Paris",
-    default_status=DefaultScheduleStatus.RUNNING,
-)
-
 # L'entrepôt, reconstruit en entier depuis les fichiers (modèles et tests dbt), puis l'export
 # du tableau de bord, qui n'a lieu que si les tests de ses tables passent.
 warehouse_job = define_asset_job("build_warehouse", selection=[warehouse_models, dashboard_data])
 
-# Le lundi à 06 h, deux heures après le rafraîchissement : les scans des nouvelles versions
-# (quelques dizaines par semaine) ont eu le temps de passer. Rien ne se perd à construire
+# Le lundi à 06 h. Rien ne se perd à construire
 # trop tôt : une crate pas encore scannée a le statut not-scanned, et le build suivant (ou
 # un lancement à la main depuis l'interface) recalcule tout, l'historique compris.
 weekly_warehouse = ScheduleDefinition(
@@ -422,6 +414,58 @@ weekly_warehouse = ScheduleDefinition(
 DETECTOR_TAG = "pqcobs/detector"
 
 _FINISHED = {DagsterRunStatus.SUCCESS, DagsterRunStatus.FAILURE, DagsterRunStatus.CANCELED}
+_UNFINISHED = [status for status in DagsterRunStatus if status not in _FINISHED]
+
+# Étiquette où Dagster range la `run_key` d'une exécution demandée par un sensor.
+RUN_KEY_TAG = "dagster/run_key"
+
+
+def _today() -> date:
+    """La date du jour, isolée ici pour que les tests la choisissent."""
+    return date.today()
+
+
+def _is_refresh(run: DagsterRun) -> bool:
+    """L'exécution recalcule la population : par le job, ou en matérialisant l'asset dans
+    l'interface (Dagster nomme alors le job `__ASSET_JOB` et note les assets choisis)."""
+    return run.job_name == refresh_population_job.name or population.key in (
+        run.asset_selection or ()
+    )
+
+
+# Toutes les 10 minutes : l'âge du dump se compte en jours. Le premier passage a lieu dès le
+# lancement de `dagster dev`.
+@sensor(
+    job=refresh_population_job,
+    minimum_interval_seconds=600,
+    default_status=DefaultSensorStatus.RUNNING,
+)
+def refresh_sensor(
+    context: SensorEvaluationContext, data_directory: DataDirectory
+) -> SensorResult | SkipReason:
+    """Rafraîchit la population quand le dernier dump a une semaine.
+
+    Un sensor plutôt qu'un schedule : à heure fixe, il faudrait que `dagster dev` tourne à
+    cette heure-là. La décision est dans `automation.refresh_skip_reason`.
+    """
+    today = _today()
+    run_key = f"refresh/{today}"  # une demande par jour au plus
+    reason = refresh_skip_reason(
+        latest_dump_date(data_directory.root / "populations"),
+        today=today,
+        in_flight=any(
+            _is_refresh(run) for run in context.instance.get_runs(RunsFilter(statuses=_UNFINISHED))
+        ),
+        attempted=bool(
+            context.instance.get_runs(
+                RunsFilter(job_name=refresh_population_job.name, tags={RUN_KEY_TAG: run_key}),
+                limit=1,
+            )
+        ),
+    )
+    if reason:
+        return SkipReason(reason)
+    return SensorResult(run_requests=[RunRequest(run_key=run_key)])
 
 
 @sensor(
@@ -434,7 +478,7 @@ def scan_sensor(
 ) -> SensorResult | SkipReason:
     """Lance le scan des crates du dernier dump qui n'en ont pas avec le détecteur courant.
 
-    C'est l'incrémental en marche : après le rafraîchissement hebdomadaire, les nouvelles
+    C'est l'incrémental en marche : après chaque rafraîchissement, les nouvelles
     versions ; après une modification du détecteur, toute la population. La décision et ses
     garde-fous sont dans `automation.plan_scans`.
     """
@@ -483,8 +527,8 @@ defs = Definitions(
         dashboard_data,
     ],
     jobs=[refresh_population_job, crate_scan_job, warehouse_job],
-    schedules=[weekly_refresh, weekly_warehouse],
-    sensors=[scan_sensor],
+    schedules=[weekly_warehouse],
+    sensors=[refresh_sensor, scan_sensor],
     resources={
         "crates_io": CratesIo(),
         "data_directory": DataDirectory(path=str(DEFAULT_DATA_DIR)),

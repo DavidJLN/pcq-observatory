@@ -26,6 +26,7 @@ import urllib.request
 from collections import defaultdict
 from collections.abc import Iterator, Mapping, Sequence
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 from typing import IO
 
@@ -205,6 +206,12 @@ def latest_population(snapshots: Path) -> list[CrateRelease]:
         CrateRelease(row["crate"], row["version"], row["checksum"], row["recent_downloads"])
         for row in map(json.loads, paths[-1].read_text(encoding="utf-8").splitlines())
     ]
+
+
+def latest_dump_date(snapshots: Path) -> date | None:
+    """La date du dernier dump, lue dans le nom de son instantané (`None` s'il n'y en a aucun)."""
+    names = [path.stem for path in snapshots.glob("*.jsonl")]
+    return date.fromisoformat(max(names)) if names else None
 
 
 def _rows(path: Path) -> Iterator[dict[str, str]]:

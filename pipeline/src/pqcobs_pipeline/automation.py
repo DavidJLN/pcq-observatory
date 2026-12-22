@@ -1,7 +1,12 @@
 """Automatisation du pipeline : quand rafraîchir la population, quelles crates scanner.
 
-La décision du sensor de scan est une fonction pure (`plan_scans`), testée sans Dagster ; le
-sensor de `definitions.py` lui fournit l'état de l'instance. Trois garde-fous :
+Chaque décision est une fonction pure, testée sans Dagster ; les sensors de `definitions.py`
+leur fournissent l'état de l'instance.
+
+Rafraîchir (`refresh_skip_reason`) : dès que le dernier dump a `REFRESH_AFTER` jours. On
+regarde l'âge des données plutôt que l'heure : peu importe quand `dagster dev` tourne.
+
+Scanner (`plan_scans`), avec trois garde-fous :
 
 - **pas de doublon** : une partition déjà demandée pour le détecteur courant n'est pas
   redemandée (et chaque demande porte une `run_key`, que Dagster ne lance qu'une fois) ;
@@ -14,10 +19,36 @@ sensor de `definitions.py` lui fournit l'état de l'instance. Trois garde-fous :
 
 from collections.abc import Collection, Sequence
 from dataclasses import dataclass
+from datetime import date, timedelta
 
 MAX_QUEUED = 100
 BREAKER_WINDOW = 20
 BREAKER_FAILURES = 10
+
+# Âge à partir duquel le dernier dump est remplacé : un point par semaine dans l'historique,
+# pour ~2,5 Go téléchargés à chaque fois.
+REFRESH_AFTER = timedelta(days=7)
+
+
+def refresh_skip_reason(
+    latest_dump: date | None, *, today: date, in_flight: bool, attempted: bool
+) -> str | None:
+    """Pourquoi ne pas rafraîchir la population maintenant ; `None` s'il faut le faire.
+
+    - `latest_dump` : la date du dernier dump utilisé (`None` s'il n'y en a aucun) ;
+    - `in_flight` : un rafraîchissement est en attente ou en cours, quelle que soit son origine ;
+    - `attempted` : le sensor en a déjà demandé un aujourd'hui, quel que soit son sort.
+    """
+    if latest_dump is None:
+        return "Aucun dump : lancer refresh_population à la main la première fois (~2,5 Go)."
+    due = latest_dump + REFRESH_AFTER
+    if today < due:
+        return f"Dump du {latest_dump} encore récent : prochain rafraîchissement le {due}."
+    if in_flight:
+        return "Rafraîchissement déjà en attente ou en cours."
+    if attempted:
+        return "Rafraîchissement déjà tenté aujourd'hui : examiner l'échec, nouvel essai demain."
+    return None
 
 
 @dataclass(frozen=True)

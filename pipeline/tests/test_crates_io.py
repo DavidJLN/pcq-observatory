@@ -7,6 +7,7 @@ mini-dump avec les mêmes en-têtes (voir `support/fakes.py`) et quelques lignes
 
 import csv
 import json
+from datetime import date
 from pathlib import Path
 
 from fakes import (
@@ -26,6 +27,7 @@ from pqcobs_pipeline.crates_io import (
     POPULATION_COLUMNS,
     CrateRelease,
     extract_tables,
+    latest_dump_date,
     latest_population,
     read_population,
     write_population,
@@ -193,3 +195,13 @@ def test_latest_population_reads_back_the_most_recent_snapshot(tmp_path: Path) -
 
 def test_latest_population_is_empty_before_the_first_dump(tmp_path: Path) -> None:
     assert latest_population(tmp_path / "populations") == []
+
+
+def test_latest_dump_date_is_the_date_of_the_most_recent_snapshot(tmp_path: Path) -> None:
+    # Ce que lit le sensor de rafraîchissement pour connaître l'âge des données. La date est
+    # celle du dump (le nom du fichier), pas celle du téléchargement.
+    write_population([], tmp_path / "2026-12-11.jsonl", TIMESTAMP)
+    write_population([], tmp_path / "2026-12-04.jsonl", TIMESTAMP)
+
+    assert latest_dump_date(tmp_path) == date(2026, 12, 11)
+    assert latest_dump_date(tmp_path / "missing") is None

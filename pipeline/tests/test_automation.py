@@ -1,25 +1,34 @@
-"""La décision du sensor de scan : quelles partitions lancer à chaque passage, ou pourquoi aucune.
+"""Les décisions des sensors : quoi lancer à chaque passage, ou pourquoi ne rien lancer.
 
 Un *sensor* Dagster est une fonction appelée à intervalle régulier (ici chaque minute) par le
-démon de `dagster dev` : elle regarde l'état du monde et demande des exécutions. La décision
+démon de `dagster dev` : elle regarde l'état du monde et demande des exécutions. Chaque décision
 est une fonction pure, testée ici sans Dagster ; le sensor ne fait que lui fournir l'état.
 """
 
+from datetime import date, timedelta
 from pathlib import Path
 
+import pytest
 from dagster import (
+    AssetKey,
     DagsterInstance,
     DagsterRun,
     DagsterRunStatus,
-    DefaultScheduleStatus,
     DefaultSensorStatus,
     SensorResult,
     SkipReason,
     build_sensor_context,
 )
 
+import pqcobs_pipeline.definitions as definitions
 from fakes import TIMESTAMP
-from pqcobs_pipeline.automation import BREAKER_FAILURES, MAX_QUEUED, plan_scans
+from pqcobs_pipeline.automation import (
+    BREAKER_FAILURES,
+    MAX_QUEUED,
+    REFRESH_AFTER,
+    plan_scans,
+    refresh_skip_reason,
+)
 from pqcobs_pipeline.crates_io import CrateRelease, write_population
 from pqcobs_pipeline.definitions import (
     DETECTOR,
@@ -27,8 +36,9 @@ from pqcobs_pipeline.definitions import (
     DataDirectory,
     crate_scan_job,
     defs,
+    refresh_population_job,
+    refresh_sensor,
     scan_sensor,
-    weekly_refresh,
 )
 
 PENDING = [f"crate{i}@1.0.0" for i in range(500)]
@@ -94,7 +104,48 @@ def test_a_few_failures_do_not_pause_the_scans() -> None:
     assert plan.keys == PENDING[:MAX_QUEUED]
 
 
-# --- Le sensor et le schedule, branchés dans Dagster -----------------------------------------
+# --- Rafraîchir la population quand le dernier dump a vieilli --------------------------------
+
+TODAY = date(2026, 12, 22)
+
+
+def test_old_dump_is_refreshed() -> None:
+    # Le seuil est atteint dès le 7ᵉ jour : rafraîchi un mardi, on recommence le mardi suivant.
+    assert REFRESH_AFTER == timedelta(days=7)
+    latest = TODAY - REFRESH_AFTER
+
+    assert refresh_skip_reason(latest, today=TODAY, in_flight=False, attempted=False) is None
+
+
+def test_recent_dump_is_kept() -> None:
+    latest = TODAY - REFRESH_AFTER + timedelta(days=1)
+
+    reason = refresh_skip_reason(latest, today=TODAY, in_flight=False, attempted=False)
+
+    # La raison s'affiche dans l'interface : elle dit quand aura lieu le prochain.
+    assert reason is not None
+    assert "2026-12-23" in reason
+
+
+def test_first_download_is_left_to_the_user() -> None:
+    # Un dépôt fraîchement cloné ne télécharge pas ~2,5 Go sans qu'on l'ait demandé.
+    assert refresh_skip_reason(None, today=TODAY, in_flight=False, attempted=False) is not None
+
+
+def test_running_refresh_is_not_doubled() -> None:
+    old = TODAY - timedelta(days=30)
+
+    assert refresh_skip_reason(old, today=TODAY, in_flight=True, attempted=False) is not None
+
+
+def test_failed_refresh_waits_for_the_next_day() -> None:
+    # crates.io en panne : une tentative par jour, pas une à chaque passage du sensor.
+    old = TODAY - timedelta(days=30)
+
+    assert refresh_skip_reason(old, today=TODAY, in_flight=False, attempted=True) is not None
+
+
+# --- Les sensors, branchés dans Dagster ------------------------------------------------------
 
 
 def scan_sensor_on(
@@ -172,13 +223,67 @@ def test_unfixed_failures_trip_the_breaker(tmp_path: Path) -> None:
     assert "échec" in (result.skip_message or "")
 
 
+def refresh_sensor_on(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, today: date, runs: list[DagsterRun]
+) -> SensorResult | SkipReason:
+    """Évalue le sensor de rafraîchissement, un jour donné : dernier dump le 2026-12-11."""
+    data = tmp_path / "data"
+    write_population(RELEASES, data / "populations" / "2026-12-11.jsonl", TIMESTAMP)
+    monkeypatch.setattr(definitions, "_today", lambda: today)
+    instance = DagsterInstance.ephemeral()
+    for run in runs:
+        instance.add_run(run)
+    context = build_sensor_context(
+        instance=instance, resources={"data_directory": DataDirectory(path=str(data))}
+    )
+    return refresh_sensor(context)
+
+
+def test_refresh_sensor_requests_one_run_per_day(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    result = refresh_sensor_on(tmp_path, monkeypatch, TODAY, runs=[])
+
+    assert isinstance(result, SensorResult)
+    (request,) = result.run_requests
+    assert request.run_key == "refresh/2026-12-22"
+    assert refresh_sensor.job_name == refresh_population_job.name
+
+    # Dagster range la `run_key` d'une exécution dans ses étiquettes : c'est ainsi que le
+    # sensor reconnaît sa tentative du jour, ici en échec.
+    failed = DagsterRun(
+        job_name=refresh_population_job.name,
+        status=DagsterRunStatus.FAILURE,
+        tags={"dagster/run_key": "refresh/2026-12-22"},
+    )
+    assert isinstance(refresh_sensor_on(tmp_path, monkeypatch, TODAY, [failed]), SkipReason)
+
+    tomorrow = TODAY + timedelta(days=1)
+    assert isinstance(refresh_sensor_on(tmp_path, monkeypatch, tomorrow, [failed]), SensorResult)
+
+
+def test_refresh_sensor_waits_for_a_refresh_launched_by_hand(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Par le job (console) ou en matérialisant `population` dans l'interface : dans ce cas,
+    # Dagster nomme le job `__ASSET_JOB` et note les assets choisis.
+    by_job = DagsterRun(job_name=refresh_population_job.name, status=DagsterRunStatus.STARTING)
+    by_asset = DagsterRun(
+        job_name="__ASSET_JOB",
+        status=DagsterRunStatus.STARTED,
+        asset_selection=frozenset({AssetKey("crates_io_dump"), AssetKey("population")}),
+    )
+    unrelated = DagsterRun(job_name=crate_scan_job.name, status=DagsterRunStatus.STARTED)
+
+    assert isinstance(refresh_sensor_on(tmp_path, monkeypatch, TODAY, [by_job]), SkipReason)
+    assert isinstance(refresh_sensor_on(tmp_path, monkeypatch, TODAY, [by_asset]), SkipReason)
+    assert isinstance(refresh_sensor_on(tmp_path, monkeypatch, TODAY, [unrelated]), SensorResult)
+
+
 def test_automation_is_on_by_default() -> None:
-    # Actifs dès le lancement de `dagster dev` : un clone du dépôt planifie tout seul.
+    # Actifs dès le lancement de `dagster dev`.
     assert scan_sensor.default_status == DefaultSensorStatus.RUNNING
-    assert weekly_refresh.default_status == DefaultScheduleStatus.RUNNING
-    # Chaque lundi à 04 h, heure de Paris : le dump quotidien sort vers 03 h.
-    assert weekly_refresh.cron_schedule == "0 4 * * 1"
-    assert weekly_refresh.execution_timezone == "Europe/Paris"
-    assert {s.name for s in defs.sensors} == {scan_sensor.name}
+    assert refresh_sensor.default_status == DefaultSensorStatus.RUNNING
+    assert {s.name for s in defs.sensors} == {scan_sensor.name, refresh_sensor.name}
     # weekly_warehouse : l'entrepôt, reconstruit ensuite (voir test_warehouse).
-    assert {s.name for s in defs.schedules} == {weekly_refresh.name, "weekly_warehouse"}
+    assert {s.name for s in defs.schedules} == {"weekly_warehouse"}

@@ -226,8 +226,8 @@ def test_knowledge_base_is_versioned_by_the_detector_fingerprint() -> None:
     assert knowledge_base.code_versions_by_key[knowledge_base.key] == DETECTOR
 
 
-def test_weekly_refresh_also_exports_the_knowledge_base() -> None:
-    # Le rafraîchissement hebdomadaire tient l'export à jour : après un changement de
+def test_refresh_also_exports_the_knowledge_base() -> None:
+    # Le rafraîchissement de la population tient l'export à jour : après un changement de
     # détecteur, l'entrepôt trouve la base qui va avec les nouveaux scans.
     selected = refresh_population_job.selection.resolve(defs.resolve_asset_graph())
     assert knowledge_base.key in selected

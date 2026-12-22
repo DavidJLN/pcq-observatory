@@ -29,11 +29,9 @@ from pqcobs_pipeline.definitions import (
     defs,
     knowledge_base,
     population,
-    refresh_population_job,
     warehouse_job,
     warehouse_models,
     warehouse_resource,
-    weekly_refresh,
     weekly_warehouse,
 )
 from pqcobs_pipeline.warehouse import manifest_is_stale
@@ -134,14 +132,12 @@ def test_singular_dbt_tests_are_checks_of_the_model_they_protect() -> None:
         assert (test, AssetKey(model)) in checks
 
 
-def test_warehouse_is_rebuilt_weekly_after_the_population() -> None:
-    # Le lundi, deux heures après le rafraîchissement de la population (04 h), même fuseau :
-    # les scans des nouvelles versions ont eu le temps de passer. Un build plus tôt ne serait
-    # pas faux (une crate pas encore scannée a le statut not-scanned), seulement moins complet.
+def test_warehouse_is_rebuilt_weekly() -> None:
+    # Un build lancé avant la fin des scans n'est pas faux (une crate pas encore scannée a le
+    # statut not-scanned), seulement moins complet.
     assert weekly_warehouse.job_name == warehouse_job.name
     assert weekly_warehouse.cron_schedule == "0 6 * * 1"
-    assert weekly_warehouse.execution_timezone == weekly_refresh.execution_timezone
-    assert weekly_refresh.job_name == refresh_population_job.name
+    assert weekly_warehouse.execution_timezone == "Europe/Paris"
     selected = warehouse_job.selection.resolve(defs.resolve_asset_graph())
     # Le build exporte aussi les données du tableau de bord : la semaine suivante, il n'y a
     # plus qu'à les relire et les commiter.
