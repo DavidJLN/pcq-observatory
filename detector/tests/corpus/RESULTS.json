@@ -114,12 +114,12 @@
         "crates": 11,
         "clean_crates": 1,
         "true_positives": 75,
-        "false_positives": 89,
+        "false_positives": 87,
         "false_negatives": 3,
-        "precision": 0.4573,
+        "precision": 0.463,
         "precision_interval": [
           0.3402,
-          0.5337
+          0.544
         ],
         "recall": 0.9615,
         "recall_interval": [
@@ -131,12 +131,12 @@
         "crates": 15,
         "clean_crates": 11,
         "true_positives": 1,
-        "false_positives": 80,
+        "false_positives": 81,
         "false_negatives": 0,
-        "precision": 0.0123,
+        "precision": 0.0122,
         "precision_interval": [
           0.0,
-          0.0667
+          0.0659
         ],
         "recall": 1.0,
         "recall_interval": [
@@ -159,12 +159,12 @@
         "crates": 51,
         "clean_crates": 32,
         "true_positives": 106,
-        "false_positives": 184,
+        "false_positives": 183,
         "false_negatives": 3,
-        "precision": 0.3655,
+        "precision": 0.3668,
         "precision_interval": [
-          0.2275,
-          0.4977
+          0.2269,
+          0.5038
         ],
         "recall": 0.9725,
         "recall_interval": [
@@ -194,17 +194,17 @@
       "crypto-user": {
         "crates": 11,
         "clean_crates": 8,
-        "true_positives": 64,
+        "true_positives": 65,
         "false_positives": 3,
-        "false_negatives": 14,
-        "precision": 0.9552,
+        "false_negatives": 13,
+        "precision": 0.9559,
         "precision_interval": [
-          0.8764,
+          0.8781,
           1.0
         ],
-        "recall": 0.8205,
+        "recall": 0.8333,
         "recall_interval": [
-          0.721,
+          0.7354,
           0.9556
         ]
       },
@@ -239,18 +239,18 @@
       "total": {
         "crates": 51,
         "clean_crates": 48,
-        "true_positives": 80,
+        "true_positives": 81,
         "false_positives": 3,
-        "false_negatives": 29,
-        "precision": 0.9639,
+        "false_negatives": 28,
+        "precision": 0.9643,
         "precision_interval": [
-          0.899,
+          0.9002,
           1.0
         ],
-        "recall": 0.7339,
+        "recall": 0.7431,
         "recall_interval": [
-          0.598,
-          0.8476
+          0.6053,
+          0.8495
         ]
       }
     }

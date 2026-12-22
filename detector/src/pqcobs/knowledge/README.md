@@ -52,6 +52,8 @@ segment aux chemins importés par `use` (crate `aes-gcm` → `aes_gcm::…` dans
 - un motif couvre aussi tout ce qui est rangé dessous (`pss` couvre `pss::SigningKey`) ;
 - le joker `*` est permis dans un segment (`signature::ECDSA_*`), sans déborder sur le suivant ;
 - le premier motif qui correspond, dans l'ordre du fichier, l'emporte ;
+- deux paquets peuvent s'importer sous le même nom (`md5` et `md-5`) : les symboles des deux
+  sont consultés, dans l'ordre du fichier ;
 - un symbole ne peut citer qu'un algorithme listé dans les `algorithms` de sa crate ;
 - on ne met **pas** de symbole sur ce qui ne désigne aucun algorithme précis (traits génériques
   comme `Digest`, module racine d'une boîte à outils) : mieux vaut rater une détection N2 que
@@ -73,6 +75,9 @@ segment aux chemins importés par `use` (crate `aes-gcm` → `aes_gcm::…` dans
   fonction de combinaison, pour pouvoir les regrouper. Un hybride a au moins une composante
   `quantum-resistant` et une `quantum-vulnerable` ; seuls les hybrides ont des composantes.
 - **Pas d'algorithme orphelin** : le catalogue se déduit des crates.
+- **Fournir, pas seulement utiliser** : une crate entre dans la base si elle propose ses
+  algorithmes aux autres. Celle qui en réécrit un pour son propre besoin (`minisign-verify`,
+  `windows-core`) n'y entre pas : tout ce qui en dépend serait annoncé à tort.
 - **Traçabilité** : chaque crate indique en commentaire la version consultée.
 
 Le chargeur (`load_knowledge()`) refuse toute base incohérente : valeur hors vocabulaire, champ

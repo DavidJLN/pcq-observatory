@@ -143,7 +143,7 @@ main.
 
 Ce que le détecteur sait déjà faire :
 
-- **base de connaissances** : 37 crates, 71 algorithmes, chacun classé (`quantum-vulnerable`,
+- **base de connaissances** : 50 crates, 71 algorithmes, chacun classé (`quantum-vulnerable`,
   `quantum-resistant`, `quantum-weakened`, `quantum-safe-symmetric`, `hybrid`,
   `classically-broken`) ;
 - **N1, manifeste** : lit `Cargo.toml` (features par défaut, dépendances optionnelles,
@@ -164,7 +164,7 @@ Ce que le détecteur sait déjà faire :
   publiés dans [`detector/tests/corpus/RESULTS.md`](detector/tests/corpus/RESULTS.md).
 
 Mesure actuelle sur le corpus (51 crates) : précision 0,37 et rappel 0,97 pour N1,
-précision 0,96 et rappel 0,73 pour N2, avec leurs intervalles de confiance dans
+précision 0,96 et rappel 0,74 pour N2, avec leurs intervalles de confiance dans
 [`RESULTS.md`](detector/tests/corpus/RESULTS.md). Ces chiffres sont optimistes : le
 détecteur a été corrigé à partir d'une partie de ces crates. Pour une estimation honnête,
 des lots sont tirés au hasard et mesurés **avant** toute correction : parmi les 2 000 crates
@@ -206,10 +206,11 @@ chiffres de [`RESULTS.md`](detector/tests/corpus/RESULTS.md).
   un chemin ne s'allonge pas de plus de 8 segments, et 1 000 chemins au plus sont visités.
   Une résolution abandonnée laisse un chemin local qui ne désigne rien : au pire un faux
   négatif, jamais un faux positif (aucun effet mesuré sur le corpus).
-- **Couverture de la base** : 37 crates. Des crates répandues manquent (`curve25519-dalek`,
-  `ssh-key`, `pkcs5`, `md5`…). Dans le top 2 000, les plus utilisées sont `curve25519-dalek`,
-  `keccak` et `sha1_smol` (1 à 3 crates chacune ; voir le
-  [premier passage](pipeline/README.md#premier-passage-dump-du-2026-12-11)).
+- **Couverture de la base** : 50 crates. Une crate absente n'est pas vue, ni ce qui en
+  dépend. Manquent par exemple `ssh-key`, `pkcs5`, et des briques comme `curve25519-dalek` ou
+  `keccak`, qui ne correspondent à aucun algorithme précis du catalogue. En décembre 2026, une
+  [recherche ciblée](detector/tests/corpus/README.md#crates-ratées) dans les crates du top
+  2 000 sans détection en a trouvé 15 à tort ignorées ; 12 sont détectées depuis.
 - **Petits échantillons** : les lots de première rencontre comptent 10 crates chacun, d'où
   des intervalles de confiance larges (N2 : précision entre 0,25 et 0,84 sur le lot
   stratifié). Et encore, ces deux lots ont été figés avant qu'on garde le détail par crate :

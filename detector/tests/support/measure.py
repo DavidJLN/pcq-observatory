@@ -104,7 +104,9 @@ ci-dessus, et leurs chiffres se lisent autrement :
 - elles sont choisies **parce que** le détecteur y a vu quelque chose. Le rappel ne porte que
   sur ces crates : la crypto des crates où il n'a rien vu n'y apparaît pas ;
 - elles ne sont pas étiquetées à l'aveugle, contrairement aux lots tirés au hasard ;
-- si le détecteur est ensuite corrigé grâce à elles, ces chiffres deviendront optimistes.
+- le détecteur a été corrigé grâce à elles : ces chiffres sont devenus optimistes. **Avant
+  toute correction** (détecteur 0.2.0), seule mesure honnête : précision 0,40 (0,26–0,54) et
+  rappel 0,97 (0,93–0,99) pour N1, 1,00 (0,96–1,00) et 0,39 (0,21–0,66) pour N2.
 """
 
 
@@ -113,9 +115,10 @@ _MISSED_INTRO = """\
 
 Crates Rust du top 2 000 où le détecteur 0.2.0 n'a rien vu, alors qu'une recherche ciblée y a
 trouvé de la crypto compilée par défaut (étiquettes avec `missed`, liste et méthode dans
-`samples/undetected-sweep-2026-12-22.txt`). Choisies parce que ratées, elles partent d'un
-rappel nul : il ne dit rien du rappel général. Ce tableau sert à suivre les corrections du
-détecteur. La liste est un minimum, d'autres crates ont pu échapper à la recherche.
+`samples/undetected-sweep-2026-12-22.txt`). Choisies parce que ratées, elles sont parties d'un
+rappel nul (0 algorithme sur 30), et la base a été complétée grâce à elles : ces chiffres ne
+disent rien du rappel général, ils servent à suivre les corrections du détecteur. La liste est
+un minimum, d'autres crates ont pu échapper à la recherche.
 """
 
 

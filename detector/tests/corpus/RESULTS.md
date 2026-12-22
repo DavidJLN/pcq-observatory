@@ -39,10 +39,10 @@ absente de la base qui recode un algorithme à la main n'est pas vue.
 | Catégorie | Crates | Sans FP | VP | FP | FN | Précision (IC 95 %) | Rappel (IC 95 %) |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | crypto-library | 10 | 5 | 30 | 15 | 0 | 0.67 (0.49–0.89) | 1.00 (0.89–1.00) |
-| crypto-user | 11 | 1 | 75 | 89 | 3 | 0.46 (0.34–0.53) | 0.96 (0.86–1.00) |
-| false-positive-trap | 15 | 11 | 1 | 80 | 0 | 0.01 (0.00–0.07) | 1.00 (0.21–1.00) |
+| crypto-user | 11 | 1 | 75 | 87 | 3 | 0.46 (0.34–0.54) | 0.96 (0.86–1.00) |
+| false-positive-trap | 15 | 11 | 1 | 81 | 0 | 0.01 (0.00–0.07) | 1.00 (0.21–1.00) |
 | no-crypto | 15 | 15 | 0 | 0 | 0 | — | — |
-| **total** | 51 | 32 | 106 | 184 | 3 | 0.37 (0.23–0.50) | 0.97 (0.92–1.00) |
+| **total** | 51 | 32 | 106 | 183 | 3 | 0.37 (0.23–0.50) | 0.97 (0.92–1.00) |
 
 ## N2 — code source
 
@@ -59,10 +59,10 @@ négatifs) ; un symbole ambigu de la base désigne plusieurs algorithmes (faux p
 | Catégorie | Crates | Sans FP | VP | FP | FN | Précision (IC 95 %) | Rappel (IC 95 %) |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | crypto-library | 10 | 10 | 15 | 0 | 15 | 1.00 (0.80–1.00) | 0.50 (0.29–0.70) |
-| crypto-user | 11 | 8 | 64 | 3 | 14 | 0.96 (0.88–1.00) | 0.82 (0.72–0.96) |
+| crypto-user | 11 | 8 | 65 | 3 | 13 | 0.96 (0.88–1.00) | 0.83 (0.74–0.96) |
 | false-positive-trap | 15 | 15 | 1 | 0 | 0 | 1.00 (0.21–1.00) | 1.00 (0.21–1.00) |
 | no-crypto | 15 | 15 | 0 | 0 | 0 | — | — |
-| **total** | 51 | 48 | 80 | 3 | 29 | 0.96 (0.90–1.00) | 0.73 (0.60–0.85) |
+| **total** | 51 | 48 | 81 | 3 | 28 | 0.96 (0.90–1.00) | 0.74 (0.61–0.85) |
 
 ## Recensement (mesuré à part)
 
@@ -74,52 +74,55 @@ ci-dessus, et leurs chiffres se lisent autrement :
 - elles sont choisies **parce que** le détecteur y a vu quelque chose. Le rappel ne porte que
   sur ces crates : la crypto des crates où il n'a rien vu n'y apparaît pas ;
 - elles ne sont pas étiquetées à l'aveugle, contrairement aux lots tirés au hasard ;
-- si le détecteur est ensuite corrigé grâce à elles, ces chiffres deviendront optimistes.
+- le détecteur a été corrigé grâce à elles : ces chiffres sont devenus optimistes. **Avant
+  toute correction** (détecteur 0.2.0), seule mesure honnête : précision 0,40 (0,26–0,54) et
+  rappel 0,97 (0,93–0,99) pour N1, 1,00 (0,96–1,00) et 0,39 (0,21–0,66) pour N2.
 
 ### N1 sur le recensement
 
 | Catégorie | Crates | Sans FP | VP | FP | FN | Précision (IC 95 %) | Rappel (IC 95 %) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| crypto-library | 23 | 13 | 129 | 36 | 4 | 0.78 (0.55–0.91) | 0.97 (0.91–1.00) |
-| crypto-user | 27 | 6 | 84 | 185 | 3 | 0.31 (0.21–0.41) | 0.97 (0.90–1.00) |
+| crypto-library | 23 | 14 | 132 | 34 | 1 | 0.80 (0.57–0.92) | 0.99 (0.96–1.00) |
+| crypto-user | 27 | 6 | 85 | 183 | 2 | 0.32 (0.22–0.42) | 0.98 (0.92–1.00) |
 | false-positive-trap | 7 | 0 | 0 | 96 | 0 | 0.00 (0.00–0.04) | — |
 | no-crypto | 0 | 0 | 0 | 0 | 0 | — | — |
-| **total** | 57 | 19 | 213 | 317 | 7 | 0.40 (0.26–0.54) | 0.97 (0.93–0.99) |
+| **total** | 57 | 20 | 217 | 313 | 3 | 0.41 (0.27–0.55) | 0.99 (0.96–1.00) |
 
 ### N2 sur le recensement
 
 | Catégorie | Crates | Sans FP | VP | FP | FN | Précision (IC 95 %) | Rappel (IC 95 %) |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | crypto-library | 23 | 23 | 15 | 0 | 118 | 1.00 (0.80–1.00) | 0.11 (0.03–0.34) |
-| crypto-user | 27 | 27 | 71 | 0 | 16 | 1.00 (0.95–1.00) | 0.82 (0.72–0.88) |
+| crypto-user | 27 | 27 | 74 | 0 | 13 | 1.00 (0.95–1.00) | 0.85 (0.76–0.92) |
 | false-positive-trap | 7 | 7 | 0 | 0 | 0 | — | — |
 | no-crypto | 0 | 0 | 0 | 0 | 0 | — | — |
-| **total** | 57 | 57 | 86 | 0 | 134 | 1.00 (0.96–1.00) | 0.39 (0.21–0.66) |
+| **total** | 57 | 57 | 89 | 0 | 131 | 1.00 (0.96–1.00) | 0.40 (0.22–0.68) |
 
 ## Crates ratées (mesurées à part)
 
 Crates Rust du top 2 000 où le détecteur 0.2.0 n'a rien vu, alors qu'une recherche ciblée y a
 trouvé de la crypto compilée par défaut (étiquettes avec `missed`, liste et méthode dans
-`samples/undetected-sweep-2026-12-22.txt`). Choisies parce que ratées, elles partent d'un
-rappel nul : il ne dit rien du rappel général. Ce tableau sert à suivre les corrections du
-détecteur. La liste est un minimum, d'autres crates ont pu échapper à la recherche.
+`samples/undetected-sweep-2026-12-22.txt`). Choisies parce que ratées, elles sont parties d'un
+rappel nul (0 algorithme sur 30), et la base a été complétée grâce à elles : ces chiffres ne
+disent rien du rappel général, ils servent à suivre les corrections du détecteur. La liste est
+un minimum, d'autres crates ont pu échapper à la recherche.
 
 ### N1 sur les crates ratées
 
 | Catégorie | Crates | Sans FP | VP | FP | FN | Précision (IC 95 %) | Rappel (IC 95 %) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| crypto-library | 10 | 10 | 0 | 0 | 21 | — | 0.00 (0.00–0.15) |
-| crypto-user | 5 | 5 | 0 | 0 | 9 | — | 0.00 (0.00–0.30) |
+| crypto-library | 10 | 10 | 21 | 0 | 0 | 1.00 (0.85–1.00) | 1.00 (0.85–1.00) |
+| crypto-user | 5 | 4 | 2 | 6 | 7 | 0.25 (0.07–1.00) | 0.22 (0.00–0.80) |
 | false-positive-trap | 0 | 0 | 0 | 0 | 0 | — | — |
 | no-crypto | 0 | 0 | 0 | 0 | 0 | — | — |
-| **total** | 15 | 15 | 0 | 0 | 30 | — | 0.00 (0.00–0.11) |
+| **total** | 15 | 14 | 23 | 6 | 7 | 0.79 (0.48–1.00) | 0.77 (0.43–1.00) |
 
 ### N2 sur les crates ratées
 
 | Catégorie | Crates | Sans FP | VP | FP | FN | Précision (IC 95 %) | Rappel (IC 95 %) |
 |---|---:|---:|---:|---:|---:|---:|---:|
 | crypto-library | 10 | 10 | 0 | 0 | 21 | — | 0.00 (0.00–0.15) |
-| crypto-user | 5 | 5 | 0 | 0 | 9 | — | 0.00 (0.00–0.30) |
+| crypto-user | 5 | 5 | 2 | 0 | 7 | 1.00 (0.34–1.00) | 0.22 (0.00–0.80) |
 | false-positive-trap | 0 | 0 | 0 | 0 | 0 | — | — |
 | no-crypto | 0 | 0 | 0 | 0 | 0 | — | — |
-| **total** | 15 | 15 | 0 | 0 | 30 | — | 0.00 (0.00–0.11) |
+| **total** | 15 | 15 | 2 | 0 | 28 | 1.00 (0.34–1.00) | 0.07 (0.00–0.22) |

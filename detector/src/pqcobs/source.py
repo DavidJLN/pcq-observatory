@@ -790,19 +790,23 @@ def detect_from_uses(
     vaut 0,5.
     """
     # Dans le code Rust, une crate s'appelle par le nom de sa bibliothèque (`Crate.rust_name`).
-    crates_by_rust_name = {crate.rust_name: crate for crate in kb.crates.values()}
+    # Deux paquets peuvent partager ce nom (`md5` et `md-5` s'importent `md5`) : on garde les
+    # deux, et le premier dont un symbole couvre le chemin l'emporte.
+    crates_by_rust_name: dict[str, list[Crate]] = {}
+    for crate in kb.crates.values():
+        crates_by_rust_name.setdefault(crate.rust_name, []).append(crate)
     for alias, package in (renamed or {}).items():
         if package in kb.crates:
             # Comme pour un nom de paquet, un tiret de l'alias devient un souligné dans le code.
-            crates_by_rust_name[alias.replace("-", "_")] = kb.crates[package]
+            crates_by_rust_name[alias.replace("-", "_")] = [kb.crates[package]]
 
     detections = []
     for use in uses:
         root, _, relative = use.path.partition("::")
-        crate = crates_by_rust_name.get(root)
-        if crate is None or not relative:
+        if not relative:
             continue
-        symbol = _matching_symbol(crate, relative)
+        candidates = (_matching_symbol(c, relative) for c in crates_by_rust_name.get(root, []))
+        symbol = next((found for found in candidates if found is not None), None)
         if symbol is None:
             continue
         confidence = round(1 / len(symbol.algorithms), 2)

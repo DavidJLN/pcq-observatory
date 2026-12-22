@@ -140,7 +140,7 @@ confidence, and precision is measured and published on a hand-labeled corpus.
 
 What the detector can already do:
 
-- **knowledge base**: 37 crates, 71 algorithms, each one classified (`quantum-vulnerable`,
+- **knowledge base**: 50 crates, 71 algorithms, each one classified (`quantum-vulnerable`,
   `quantum-resistant`, `quantum-weakened`, `quantum-safe-symmetric`, `hybrid`,
   `classically-broken`);
 - **N1, manifest**: reads `Cargo.toml` (default features, optional, renamed and
@@ -161,7 +161,7 @@ What the detector can already do:
   [`detector/tests/corpus/RESULTS.md`](detector/tests/corpus/RESULTS.md).
 
 Current measurement on the corpus (51 crates): precision 0.37 and recall 0.97 for N1,
-precision 0.96 and recall 0.73 for N2, with their confidence intervals in
+precision 0.96 and recall 0.74 for N2, with their confidence intervals in
 [`RESULTS.md`](detector/tests/corpus/RESULTS.md). These figures are optimistic: the detector
 was fixed based on some of these crates. For an honest estimate, batches are drawn at random
 and measured **before** any fix: among the 2,000 most downloaded crates (10 out of 10 crates
@@ -199,10 +199,11 @@ Chosen deliberately to close phase 1; each one is visible in the figures of
   rcgen…). Resolution is now bounded: a path cannot grow by more than 8 segments, and at most
   1,000 paths are visited. An abandoned resolution leaves a local path that refers to nothing:
   at worst a false negative, never a false positive (no measured effect on the corpus).
-- **Knowledge base coverage**: 37 crates. Widespread crates are missing (`curve25519-dalek`,
-  `ssh-key`, `pkcs5`, `md5`…). In the top 2,000, the most used are `curve25519-dalek`,
-  `keccak` and `sha1_smol` (1 to 3 crates each; see the
-  [first run](pipeline/README.md#premier-passage-dump-du-2026-12-11), in French).
+- **Knowledge base coverage**: 50 crates. A missing crate is not seen, nor is what depends on
+  it. Examples are `ssh-key`, `pkcs5`, and building blocks such as `curve25519-dalek` or
+  `keccak`, which match no specific algorithm in the catalogue. In December 2026, a
+  [targeted search](detector/tests/corpus/README.md#crates-ratées) (in French) through the
+  top 2,000 crates without detections found 15 wrongly missed; 12 are now detected.
 - **Small samples**: first-contact batches have 10 crates each, hence wide confidence
   intervals (N2: precision between 0.25 and 0.84 on the stratified batch). Even so, both
   batches were frozen before per-crate details were kept: their interval (Wilson) assumes

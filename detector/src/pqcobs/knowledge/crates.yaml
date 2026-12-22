@@ -78,6 +78,20 @@
     PublicKey: [ecdsa, ecdh, schnorr-bip340]
     SecretKey: [ecdsa, ecdh, schnorr-bip340]
 
+- name: secp256k1                # 0.33.1 — liaisons vers la bibliothèque C libsecp256k1
+  kind: dedicated
+  # SHA-256 : condensé étiqueté de MuSig2 (src/musig.rs), sans symbole propre.
+  # Hors catalogue : MuSig2, ElligatorSwift.
+  algorithms: [ecdsa, ecdh, schnorr-bip340, sha-256]
+  symbols:
+    ecdsa: [ecdsa]
+    ecdh: [ecdh]
+    schnorr: [schnorr-bip340]
+    XOnlyPublicKey: [schnorr-bip340]   # clé réduite à son abscisse, propre à BIP 340
+    PublicKey: [ecdsa, ecdh, schnorr-bip340]
+    SecretKey: [ecdsa, ecdh, schnorr-bip340]
+    Keypair: [ecdsa, ecdh, schnorr-bip340]
+
 - name: ed25519-dalek            # 3.0.0
   kind: dedicated
   algorithms: [ed25519]
@@ -143,11 +157,28 @@
     Aes256Gcm: [aes-256-gcm]
     AesGcm: [aes-128-gcm, aes-256-gcm]  # générique : la taille de clé est un paramètre
 
+- name: aes-gcm-siv              # 0.12.1 — AES-GCM qui tolère la réutilisation d'un nonce
+  kind: dedicated
+  algorithms: [aes-128-gcm-siv, aes-256-gcm-siv]
+  symbols:
+    Aes128GcmSiv: [aes-128-gcm-siv]
+    Aes256GcmSiv: [aes-256-gcm-siv]
+    AesGcmSiv: [aes-128-gcm-siv, aes-256-gcm-siv]  # générique, comme AesGcm
+
+- name: des                      # 0.9.0 — DES et Triple DES (2 ou 3 clés)
+  kind: dedicated
+  algorithms: [des, 3des]
+  symbols:
+    Des: [des]
+    Tdes*: [3des]         # TdesEde2, TdesEde3, TdesEee2, TdesEee3
+
 - name: chacha20                 # 0.10.2 — ChaCha20, XChaCha20, ChaCha8/12
   kind: dedicated
   algorithms: [chacha20]
   symbols:
-    # Pas les générateurs ChaCha8Rng, ChaCha20Rng… : de l'aléa, pas du chiffrement.
+    # Les générateurs aléatoires comptent aussi : ils ne chiffrent rien, mais exécutent bien
+    # ChaCha (`rand` tire ses nombres de ChaCha12Rng).
+    ChaCha*Rng: [chacha20]
     ChaCha8: [chacha20]
     ChaCha12: [chacha20]
     ChaCha20: [chacha20]
@@ -163,6 +194,25 @@
     ChaCha*Poly1305: [chacha20-poly1305]   # ChaCha20Poly1305, ChaCha8Poly1305, ChaChaPoly1305…
     XChaCha*Poly1305: [chacha20-poly1305]
 
+# Générateurs aléatoires fondés sur ChaCha à 8, 12 ou 20 tours.
+- name: rand_chacha              # 0.10.1
+  kind: dedicated
+  algorithms: [chacha20]
+  symbols:
+    ChaCha*Rng: [chacha20]
+    ChaCha*Core: [chacha20]
+
+- name: nanorand                 # 0.8.0
+  kind: dedicated
+  algorithms: [chacha20]
+  features:                      # activée par défaut
+    chacha20: chacha
+  symbols:
+    # Pas WyRand ni Pcg64 : générateurs non cryptographiques.
+    ChaCha*: [chacha20]
+    rand::chacha: [chacha20]
+    crypto::chacha: [chacha20]
+
 # --- Hachage ---------------------------------------------------------------------------------
 
 - name: sha2                     # 0.11.3
@@ -176,9 +226,11 @@
     Sha512_224: [sha-512-224]
     Sha512_256: [sha-512-256]
 
-- name: sha3                     # 0.12.0
+# 0.12.0 — SHAKE a quitté cette version pour la crate `shake`. Conséquence assumée : pour une
+# crate qui dépend d'une version plus ancienne, SHAKE n'est pas annoncé.
+- name: sha3
   kind: dedicated
-  algorithms: [sha3-224, sha3-256, sha3-384, sha3-512, shake128, shake256, keccak-256]
+  algorithms: [sha3-224, sha3-256, sha3-384, sha3-512, keccak-256]
   symbols:
     Sha3_224: [sha3-224]
     Sha3_256: [sha3-256]
@@ -196,12 +248,45 @@
     Shake256: [shake256]
     Shake256Reader: [shake256]
 
+- name: tiny-keccak              # 2.0.2 — aucune fonction sans choisir sa feature
+  kind: dedicated
+  # Hors catalogue : Keccak hors 256 bits, cSHAKE, KMAC, TupleHash, ParallelHash, K12.
+  algorithms: [sha3-224, sha3-256, sha3-384, sha3-512, shake128, shake256, keccak-256]
+  features:
+    sha3-224: sha3
+    sha3-256: sha3
+    sha3-384: sha3
+    sha3-512: sha3
+    shake128: shake
+    shake256: shake
+    keccak-256: keccak
+  symbols:
+    # Le constructeur choisit la variante ; le type seul (`Shake`) n'en désigne aucune.
+    Sha3::v224: [sha3-224]
+    Sha3::v256: [sha3-256]
+    Sha3::v384: [sha3-384]
+    Sha3::v512: [sha3-512]
+    Shake::v128: [shake128]
+    Shake::v256: [shake256]
+    Keccak::v256: [keccak-256]
+
 - name: blake2                   # 0.11.0
   kind: dedicated
   algorithms: [blake2b, blake2s]
   symbols:
     Blake2b*: [blake2b]   # Blake2b512, Blake2bMac…
     Blake2s*: [blake2s]
+
+- name: blake2b_simd             # 1.0.5 — BLAKE2b et sa variante parallèle BLAKE2bp
+  kind: dedicated
+  algorithms: [blake2b]
+  symbols:
+    blake2b: [blake2b]
+    Params: [blake2b]
+    State: [blake2b]
+    Hash: [blake2b]
+    blake2bp: [blake2b]
+    many: [blake2b]
 
 - name: blake3                   # 1.8.9
   kind: dedicated
@@ -219,12 +304,69 @@
   symbols:
     Sha1: [sha-1]
 
+- name: sha-1                    # 0.10.1 — ancien nom du paquet sha1, abandonné
+  lib: sha1
+  kind: dedicated
+  algorithms: [sha-1]
+  symbols:
+    Sha1: [sha-1]
+
+- name: sha1_smol                # 1.0.1
+  kind: dedicated
+  algorithms: [sha-1]
+  symbols:
+    Sha1: [sha-1]
+
+- name: sha1-checked             # 0.10.0 — SHA-1 avec détection des collisions
+  kind: dedicated
+  algorithms: [sha-1]
+  symbols:
+    Sha1: [sha-1]
+
+- name: md5                      # 0.8.1 — à ne pas confondre avec md-5, de même nom de bibliothèque
+  kind: dedicated
+  algorithms: [md5]
+  symbols:
+    compute: [md5]
+    # Pas `Digest` : dans md-5, ce nom est le trait générique de RustCrypto.
+    Context: [md5]
+
 - name: md-5                     # 0.11.0
   lib: md5                       # `[lib] name = "md5"` : le code écrit `use md5::Md5`
   kind: dedicated
   algorithms: [md5]
   symbols:
     Md5: [md5]
+
+# 1.2.0 — hachage de l'écosystème rust-bitcoin, d'après le code source (src/lib.rs).
+# Hors catalogue : RIPEMD-160, SipHash, MuHash.
+- name: bitcoin_hashes
+  kind: toolkit
+  algorithms: [sha-1, sha-256, sha-384, sha-512, sha-512-256, sha3-256, hmac, hkdf]
+  symbols:
+    # Chaque algorithme a un module et un alias.
+    sha1: [sha-1]
+    Sha1: [sha-1]
+    sha256: [sha-256]
+    Sha256: [sha-256]
+    sha256d: [sha-256]        # SHA-256 appliqué deux fois
+    Sha256d: [sha-256]
+    sha256t: [sha-256]        # SHA-256 étiqueté (BIP 340)
+    Sha256t: [sha-256]
+    hash160: [sha-256]        # SHA-256 puis RIPEMD-160
+    Hash160: [sha-256]
+    sha384: [sha-384]
+    Sha384: [sha-384]
+    sha512: [sha-512]
+    Sha512: [sha-512]
+    sha512_256: [sha-512-256]
+    Sha512_256: [sha-512-256]
+    sha3_256: [sha3-256]
+    Sha3_256: [sha3-256]
+    hmac: [hmac]
+    Hmac*: [hmac]             # Hmac, HmacEngine, HmacSha256…
+    hkdf: [hkdf]
+    Hkdf*: [hkdf]
 
 # --- MAC / dérivation de clé -----------------------------------------------------------------
 
@@ -235,6 +377,13 @@
     # Pas `Mac` ni `KeyInit` : traits génériques, communs à tous les MAC.
     Hmac*: [hmac]         # Hmac, HmacReset
     SimpleHmac*: [hmac]
+
+- name: cmac                     # 0.8.0 — générique sur le chiffrement par bloc
+  kind: dedicated
+  algorithms: [cmac]
+  symbols:
+    Cmac: [cmac]
+    block_api: [cmac]
 
 - name: hkdf                     # 0.13.0
   kind: dedicated
@@ -363,9 +512,10 @@
     hkdf: [hkdf]
     pbkdf2: [pbkdf2]
 
-# 0.10.82 — liaisons vers la bibliothèque C OpenSSL, d'après docs.rs (symm::Cipher,
-# hash::MessageDigest, pkey::Id, kdf, pkcs5). Aucune API post-quantique exposée par la crate
-# dans cette version, même si OpenSSL 3.5 sait faire ML-KEM / ML-DSA.
+# 0.10.83 — liaisons vers la bibliothèque C OpenSSL, d'après docs.rs (symm::Cipher,
+# hash::MessageDigest, pkey::Id, pkey::KeyType, kdf, pkcs5). Post-quantique : signature ML-DSA
+# (avec OpenSSL 3.5 ou plus). ML-KEM n'est pas listé : la crate sait charger une clé
+# (KeyType::ML_KEM_768), mais ne propose ni encapsulation ni décapsulation.
 # Omis (rares) : Camellia, CAST5, SEED, SM2/SM3/SM4, RC2, Blowfish, RIPEMD-160, Poly1305 seul.
 - name: openssl
   kind: toolkit
@@ -373,10 +523,11 @@
     [rsa-signature, rsa-encryption, dsa, dh, ecdsa, ecdh, ed25519, ed448, x25519, x448,
      aes-128, aes-192, aes-256, aes-128-gcm, aes-192-gcm, aes-256-gcm,
      chacha20, chacha20-poly1305, des, 3des, rc4,
+     ml-dsa,
      md5, sha-1, sha-224, sha-256, sha-384, sha-512,
      sha3-224, sha3-256, sha3-384, sha3-512, shake128, shake256,
      hmac, cmac, hkdf, pbkdf2, scrypt, argon2]
-  # Symboles relevés dans le code source de la 0.10.82 (hash.rs, sha.rs, symm.rs, pkey.rs,
+  # Symboles relevés dans le code source de la 0.10.82, et KeyType dans la 0.10.83 (hash.rs, sha.rs, symm.rs, pkey.rs,
   # pkcs5.rs). L'algorithme est choisi par un constructeur nommé (`MessageDigest::sha256()`,
   # `Cipher::aes_256_gcm()`) ; les types génériques (`MessageDigest`, `Signer`, `PKey`,
   # `Deriver`) n'ont pas de symbole. Hors catalogue, donc sans symbole : RIPEMD-160, SM3,
@@ -430,6 +581,19 @@
     pkey::Id::HMAC: [hmac]
     pkey::Id::CMAC: [cmac]
     pkey::Id::HKDF: [hkdf]
+    # Mêmes choix que `Id`, désignés par leur nom OpenSSL plutôt que par un numéro.
+    pkey::KeyType::RSA: [rsa-signature, rsa-encryption]
+    pkey::KeyType::RSA_PSS: [rsa-signature]
+    pkey::KeyType::DSA: [dsa]
+    pkey::KeyType::DH: [dh]
+    pkey::KeyType::EC: [ecdsa, ecdh]
+    pkey::KeyType::ED25519: [ed25519]
+    pkey::KeyType::ED448: [ed448]
+    pkey::KeyType::X25519: [x25519]
+    pkey::KeyType::X448: [x448]
+    pkey::KeyType::HMAC: [hmac]
+    pkey::KeyType::CMAC: [cmac]
+    pkey::KeyType::ML_DSA_*: [ml-dsa]
     pkey::PKey::hmac: [hmac]
     pkey::PKey::cmac: [cmac]
     pkey::PKey::generate_ed25519: [ed25519]

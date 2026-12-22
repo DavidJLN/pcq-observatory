@@ -149,7 +149,7 @@ veröffentlicht.
 
 Was der Detektor bereits kann:
 
-- **Wissensbasis**: 37 Crates, 71 Algorithmen, jeder klassifiziert (`quantum-vulnerable`,
+- **Wissensbasis**: 50 Crates, 71 Algorithmen, jeder klassifiziert (`quantum-vulnerable`,
   `quantum-resistant`, `quantum-weakened`, `quantum-safe-symmetric`, `hybrid`,
   `classically-broken`);
 - **N1, Manifest**: liest `Cargo.toml` (Standard-Features, optionale, umbenannte und
@@ -171,7 +171,7 @@ Was der Detektor bereits kann:
   Zahlen.
 
 Aktuelle Messung auf dem Korpus (51 Crates): Präzision 0,37 und Recall 0,97 für N1,
-Präzision 0,96 und Recall 0,73 für N2, mit ihren Konfidenzintervallen in
+Präzision 0,96 und Recall 0,74 für N2, mit ihren Konfidenzintervallen in
 [`RESULTS.md`](detector/tests/corpus/RESULTS.md). Diese Zahlen sind optimistisch: Der Detektor
 wurde anhand eines Teils dieser Crates korrigiert. Für eine ehrliche Schätzung werden
 Stichproben zufällig gezogen und **vor** jeder Korrektur gemessen: unter den 2.000
@@ -211,10 +211,12 @@ Bewusst in Kauf genommen, um Phase 1 abzuschließen; jede ist in den Zahlen von
   Ein Pfad wächst um höchstens 8 Segmente, und es werden höchstens 1.000 Pfade besucht. Eine
   abgebrochene Auflösung hinterlässt einen lokalen Pfad, der auf nichts verweist: schlimmstenfalls
   ein falsch Negatives, nie ein falsch Positives (keine messbare Auswirkung auf den Korpus).
-- **Abdeckung der Wissensbasis**: 37 Crates. Verbreitete Crates fehlen (`curve25519-dalek`,
-  `ssh-key`, `pkcs5`, `md5`…). Unter den Top 2.000 sind die meistgenutzten davon
-  `curve25519-dalek`, `keccak` und `sha1_smol` (je 1 bis 3 Crates; siehe den
-  [ersten Durchlauf](pipeline/README.md#premier-passage-dump-du-2026-12-11), auf Französisch).
+- **Abdeckung der Wissensbasis**: 50 Crates. Eine fehlende Crate wird nicht erkannt, ebenso
+  wenig, was von ihr abhängt. Es fehlen zum Beispiel `ssh-key`, `pkcs5` und Bausteine wie
+  `curve25519-dalek` oder `keccak`, die keinem bestimmten Algorithmus des Katalogs
+  entsprechen. Im Dezember 2026 fand eine
+  [gezielte Suche](detector/tests/corpus/README.md#crates-ratées) (auf Französisch) unter den
+  Top-2.000-Crates ohne Erkennung 15 zu Unrecht übersehene; 12 davon werden seither erkannt.
 - **Kleine Stichproben**: Die Erstkontakt-Stichproben umfassen je 10 Crates, daher breite
   Konfidenzintervalle (N2: Präzision zwischen 0,25 und 0,84 bei der geschichteten Stichprobe).
   Und selbst diese sind zu eng: Beide Stichproben wurden festgeschrieben, bevor die Details

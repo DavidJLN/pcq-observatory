@@ -15,13 +15,16 @@ from pqcobs.source import UsePath, detect_from_uses
 # Périmètre validé en phase 0. Ajouter une crate ici *avant* de l'ajouter à la base.
 EXPECTED_CRATES = {
     # Asymétrique classique
-    "rsa", "p256", "p384", "k256", "ed25519-dalek", "x25519-dalek", "dsa", "ecdsa",
+    "rsa", "p256", "p384", "k256", "secp256k1", "ed25519-dalek", "x25519-dalek", "dsa", "ecdsa",
     # Symétrique
-    "aes", "aes-gcm", "chacha20", "chacha20poly1305",
+    "aes", "aes-gcm", "aes-gcm-siv", "chacha20", "chacha20poly1305", "des",
+    # Générateurs aléatoires fondés sur ChaCha
+    "rand_chacha", "nanorand",
     # Hachage
     "sha2", "sha3", "shake", "blake2", "blake3", "sha1", "md-5",
+    "sha1_smol", "sha-1", "sha1-checked", "md5", "blake2b_simd", "tiny-keccak", "bitcoin_hashes",
     # MAC / dérivation de clé
-    "hmac", "hkdf", "pbkdf2", "argon2", "scrypt",
+    "hmac", "cmac", "hkdf", "pbkdf2", "argon2", "scrypt",
     # Boîtes à outils
     "ring", "openssl", "aws-lc-rs", "rustls", "russh", "hpke",
     # Post-quantique
@@ -30,7 +33,10 @@ EXPECTED_CRATES = {
 
 # `oqs` propose une quinzaine de schémas post-quantiques : en dépendre ne dit pas lequel.
 # `hpke` propose des KEM classiques, post-quantiques et hybrides : même chose.
-TOOLKITS = {"ring", "openssl", "aws-lc-rs", "rustls", "russh", "oqs", "hpke"}
+# `bitcoin_hashes` réunit plusieurs familles : SHA-1, SHA-2, SHA-3, HMAC, HKDF.
+TOOLKITS = {
+    "ring", "openssl", "aws-lc-rs", "rustls", "russh", "oqs", "hpke", "bitcoin_hashes",
+}  # fmt: skip
 
 
 def test_packaged_knowledge_loads_without_argument() -> None:
@@ -233,6 +239,35 @@ SYMBOL_WITNESSES = [
     ("openssl::rsa::Rsa", {"rsa-signature", "rsa-encryption"}),
     ("openssl::ec::EcKey", {"ecdsa", "ecdh"}),
     ("openssl::pkcs5::pbkdf2_hmac", {"pbkdf2"}),
+    ("openssl::pkey::KeyType::ML_DSA_65", {"ml-dsa"}),
+    # rand et proptest : un générateur fondé sur ChaCha exécute bien ChaCha
+    ("chacha20::ChaCha12Rng", {"chacha20"}),
+    ("rand_chacha::ChaCha20Rng", {"chacha20"}),
+    ("rand_chacha::ChaChaRng", {"chacha20"}),
+    ("nanorand::ChaCha8", {"chacha20"}),
+    # Paquets différents, même nom dans le code : `md5` et `md-5`, `sha-1` et `sha1`
+    ("md5::compute", {"md5"}),
+    ("md5::Context", {"md5"}),
+    ("sha1::Sha1", {"sha-1"}),
+    # Crates ratées en décembre 2026
+    ("sha1_smol::Sha1", {"sha-1"}),
+    ("sha1_checked::Sha1", {"sha-1"}),
+    ("tiny_keccak::Shake::v256", {"shake256"}),
+    ("tiny_keccak::Sha3::v256", {"sha3-256"}),
+    ("tiny_keccak::Keccak::v256", {"keccak-256"}),
+    ("blake2b_simd::blake2b", {"blake2b"}),
+    ("des::Des", {"des"}),
+    ("des::TdesEde3", {"3des"}),
+    ("cmac::Cmac", {"cmac"}),
+    ("aes_gcm_siv::Aes256GcmSiv", {"aes-256-gcm-siv"}),
+    ("secp256k1::ecdsa::Signature", {"ecdsa"}),
+    ("secp256k1::schnorr::sign", {"schnorr-bip340"}),
+    ("secp256k1::ecdh::SharedSecret", {"ecdh"}),
+    ("secp256k1::SecretKey", {"ecdsa", "ecdh", "schnorr-bip340"}),
+    ("bitcoin_hashes::sha256::Hash", {"sha-256"}),
+    ("bitcoin_hashes::Sha256d", {"sha-256"}),  # SHA-256 appliqué deux fois
+    ("bitcoin_hashes::Sha512_256", {"sha-512-256"}),
+    ("bitcoin_hashes::HmacSha256", {"hmac"}),
     # Ne désignent aucun algorithme précis : traits génériques, encodages, modules fourre-tout
     ("sha2::Digest", set()),
     ("hmac::Mac", set()),
@@ -242,7 +277,6 @@ SYMBOL_WITNESSES = [
     ("aws_lc_rs::signature", set()),
     ("aws_lc_rs::digest", set()),
     ("hpke::Kem", set()),
-    ("chacha20::ChaCha8Rng", set()),  # générateur d'aléa, pas chiffrement
     ("openssl::hash::MessageDigest", set()),  # le constructeur choisit l'algorithme
     ("openssl::hash::MessageDigest::from_nid", set()),  # choisi à l'exécution
     ("openssl::pkey::PKey", set()),
@@ -252,6 +286,12 @@ SYMBOL_WITNESSES = [
     ("shake::Shake", set()),  # générique sur le débit : l'alias choisit la variante
     ("ecdsa::elliptic_curve", set()),  # réexport générique des courbes
     ("ecdsa::Error", set()),
+    ("tiny_keccak::Shake", set()),  # le constructeur choisit la variante
+    ("tiny_keccak::Hasher", set()),  # trait
+    ("nanorand::WyRand", set()),  # générateur non cryptographique
+    ("secp256k1::Message", set()),
+    ("bitcoin_hashes::Ripemd160", set()),  # absent du catalogue
+    ("openssl::pkey::KeyType::ML_KEM_768", set()),  # clé chargeable, encapsulation absente
 ]
 
 
@@ -261,3 +301,12 @@ def test_symbol_witnesses(path: str, expected: set[str]) -> None:
 
     found = {d.algorithm for d in detect_from_uses([UsePath(path, 1)], kb)}
     assert found == expected
+
+
+def test_sha3_no_longer_provides_shake() -> None:
+    # SHAKE a quitté `sha3` pour la crate `shake` (sha3 0.12) : le garder ici annoncerait
+    # SHAKE128, « affaibli », pour toute crate qui dépend de sha3.
+    kb = load_knowledge()
+
+    assert not {"shake128", "shake256"} & set(kb.crates["sha3"].algorithms)
+    assert set(kb.crates["shake"].algorithms) == {"shake128", "shake256"}
