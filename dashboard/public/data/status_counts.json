@@ -320,6 +320,166 @@
     "population_count": 2000
   },
   {
+    "dump_date": "2026-12-11",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N1",
+    "status": "classically-broken",
+    "urgency_rank": 1,
+    "label": "Algorithme déjà cassé détecté (MD5, SHA-1, 3DES…)",
+    "crate_count": 20,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-11",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N1",
+    "status": "vulnerable-without-pq",
+    "urgency_rank": 2,
+    "label": "Asymétrique vulnérable au quantique détecté, sans alternative post-quantique ou hybride détectée",
+    "crate_count": 9,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-11",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N1",
+    "status": "vulnerable-with-pq",
+    "urgency_rank": 3,
+    "label": "Asymétrique vulnérable au quantique détecté, avec une alternative post-quantique ou hybride détectée",
+    "crate_count": 7,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-11",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N1",
+    "status": "weakened-symmetric",
+    "urgency_rank": 4,
+    "label": "Symétrique ou hachage affaibli par Grover détecté (AES-128, SHA-224…)",
+    "crate_count": 15,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-11",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N1",
+    "status": "pq-without-vulnerable",
+    "urgency_rank": 5,
+    "label": "Post-quantique ou hybride détecté, sans asymétrique vulnérable détecté",
+    "crate_count": 0,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-11",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N1",
+    "status": "safe-symmetric-only",
+    "urgency_rank": 6,
+    "label": "Seulement du symétrique ou du hachage à marge suffisante détecté",
+    "crate_count": 14,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-11",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N1",
+    "status": "no-crypto-detected",
+    "urgency_rank": 7,
+    "label": "Aucune cryptographie détectée",
+    "crate_count": 1698,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-11",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N1",
+    "status": "not-scanned",
+    "urgency_rank": null,
+    "label": "Pas de scan de cette version par ce détecteur",
+    "crate_count": 237,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-11",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N2",
+    "status": "classically-broken",
+    "urgency_rank": 1,
+    "label": "Algorithme déjà cassé détecté (MD5, SHA-1, 3DES…)",
+    "crate_count": 7,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-11",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N2",
+    "status": "vulnerable-without-pq",
+    "urgency_rank": 2,
+    "label": "Asymétrique vulnérable au quantique détecté, sans alternative post-quantique ou hybride détectée",
+    "crate_count": 6,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-11",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N2",
+    "status": "vulnerable-with-pq",
+    "urgency_rank": 3,
+    "label": "Asymétrique vulnérable au quantique détecté, avec une alternative post-quantique ou hybride détectée",
+    "crate_count": 0,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-11",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N2",
+    "status": "weakened-symmetric",
+    "urgency_rank": 4,
+    "label": "Symétrique ou hachage affaibli par Grover détecté (AES-128, SHA-224…)",
+    "crate_count": 3,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-11",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N2",
+    "status": "pq-without-vulnerable",
+    "urgency_rank": 5,
+    "label": "Post-quantique ou hybride détecté, sans asymétrique vulnérable détecté",
+    "crate_count": 0,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-11",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N2",
+    "status": "safe-symmetric-only",
+    "urgency_rank": 6,
+    "label": "Seulement du symétrique ou du hachage à marge suffisante détecté",
+    "crate_count": 18,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-11",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N2",
+    "status": "no-crypto-detected",
+    "urgency_rank": 7,
+    "label": "Aucune cryptographie détectée",
+    "crate_count": 1729,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-11",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N2",
+    "status": "not-scanned",
+    "urgency_rank": null,
+    "label": "Pas de scan de cette version par ce détecteur",
+    "crate_count": 237,
+    "population_count": 2000
+  },
+  {
     "dump_date": "2026-12-12",
     "detector_version": "0.0.1-d42b62b2de08",
     "level": "N1",
@@ -637,6 +797,166 @@
     "urgency_rank": null,
     "label": "Pas de scan de cette version par ce détecteur",
     "crate_count": 73,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-12",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N1",
+    "status": "classically-broken",
+    "urgency_rank": 1,
+    "label": "Algorithme déjà cassé détecté (MD5, SHA-1, 3DES…)",
+    "crate_count": 22,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-12",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N1",
+    "status": "vulnerable-without-pq",
+    "urgency_rank": 2,
+    "label": "Asymétrique vulnérable au quantique détecté, sans alternative post-quantique ou hybride détectée",
+    "crate_count": 9,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-12",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N1",
+    "status": "vulnerable-with-pq",
+    "urgency_rank": 3,
+    "label": "Asymétrique vulnérable au quantique détecté, avec une alternative post-quantique ou hybride détectée",
+    "crate_count": 7,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-12",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N1",
+    "status": "weakened-symmetric",
+    "urgency_rank": 4,
+    "label": "Symétrique ou hachage affaibli par Grover détecté (AES-128, SHA-224…)",
+    "crate_count": 15,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-12",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N1",
+    "status": "pq-without-vulnerable",
+    "urgency_rank": 5,
+    "label": "Post-quantique ou hybride détecté, sans asymétrique vulnérable détecté",
+    "crate_count": 0,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-12",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N1",
+    "status": "safe-symmetric-only",
+    "urgency_rank": 6,
+    "label": "Seulement du symétrique ou du hachage à marge suffisante détecté",
+    "crate_count": 14,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-12",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N1",
+    "status": "no-crypto-detected",
+    "urgency_rank": 7,
+    "label": "Aucune cryptographie détectée",
+    "crate_count": 1720,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-12",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N1",
+    "status": "not-scanned",
+    "urgency_rank": null,
+    "label": "Pas de scan de cette version par ce détecteur",
+    "crate_count": 213,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-12",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N2",
+    "status": "classically-broken",
+    "urgency_rank": 1,
+    "label": "Algorithme déjà cassé détecté (MD5, SHA-1, 3DES…)",
+    "crate_count": 7,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-12",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N2",
+    "status": "vulnerable-without-pq",
+    "urgency_rank": 2,
+    "label": "Asymétrique vulnérable au quantique détecté, sans alternative post-quantique ou hybride détectée",
+    "crate_count": 6,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-12",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N2",
+    "status": "vulnerable-with-pq",
+    "urgency_rank": 3,
+    "label": "Asymétrique vulnérable au quantique détecté, avec une alternative post-quantique ou hybride détectée",
+    "crate_count": 1,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-12",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N2",
+    "status": "weakened-symmetric",
+    "urgency_rank": 4,
+    "label": "Symétrique ou hachage affaibli par Grover détecté (AES-128, SHA-224…)",
+    "crate_count": 3,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-12",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N2",
+    "status": "pq-without-vulnerable",
+    "urgency_rank": 5,
+    "label": "Post-quantique ou hybride détecté, sans asymétrique vulnérable détecté",
+    "crate_count": 0,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-12",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N2",
+    "status": "safe-symmetric-only",
+    "urgency_rank": 6,
+    "label": "Seulement du symétrique ou du hachage à marge suffisante détecté",
+    "crate_count": 18,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-12",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N2",
+    "status": "no-crypto-detected",
+    "urgency_rank": 7,
+    "label": "Aucune cryptographie détectée",
+    "crate_count": 1752,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-12",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N2",
+    "status": "not-scanned",
+    "urgency_rank": null,
+    "label": "Pas de scan de cette version par ce détecteur",
+    "crate_count": 213,
     "population_count": 2000
   },
   {
@@ -960,6 +1280,166 @@
     "population_count": 2000
   },
   {
+    "dump_date": "2026-12-15",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N1",
+    "status": "classically-broken",
+    "urgency_rank": 1,
+    "label": "Algorithme déjà cassé détecté (MD5, SHA-1, 3DES…)",
+    "crate_count": 24,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-15",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N1",
+    "status": "vulnerable-without-pq",
+    "urgency_rank": 2,
+    "label": "Asymétrique vulnérable au quantique détecté, sans alternative post-quantique ou hybride détectée",
+    "crate_count": 9,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-15",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N1",
+    "status": "vulnerable-with-pq",
+    "urgency_rank": 3,
+    "label": "Asymétrique vulnérable au quantique détecté, avec une alternative post-quantique ou hybride détectée",
+    "crate_count": 8,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-15",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N1",
+    "status": "weakened-symmetric",
+    "urgency_rank": 4,
+    "label": "Symétrique ou hachage affaibli par Grover détecté (AES-128, SHA-224…)",
+    "crate_count": 19,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-15",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N1",
+    "status": "pq-without-vulnerable",
+    "urgency_rank": 5,
+    "label": "Post-quantique ou hybride détecté, sans asymétrique vulnérable détecté",
+    "crate_count": 0,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-15",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N1",
+    "status": "safe-symmetric-only",
+    "urgency_rank": 6,
+    "label": "Seulement du symétrique ou du hachage à marge suffisante détecté",
+    "crate_count": 14,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-15",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N1",
+    "status": "no-crypto-detected",
+    "urgency_rank": 7,
+    "label": "Aucune cryptographie détectée",
+    "crate_count": 1772,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-15",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N1",
+    "status": "not-scanned",
+    "urgency_rank": null,
+    "label": "Pas de scan de cette version par ce détecteur",
+    "crate_count": 154,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-15",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N2",
+    "status": "classically-broken",
+    "urgency_rank": 1,
+    "label": "Algorithme déjà cassé détecté (MD5, SHA-1, 3DES…)",
+    "crate_count": 9,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-15",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N2",
+    "status": "vulnerable-without-pq",
+    "urgency_rank": 2,
+    "label": "Asymétrique vulnérable au quantique détecté, sans alternative post-quantique ou hybride détectée",
+    "crate_count": 6,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-15",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N2",
+    "status": "vulnerable-with-pq",
+    "urgency_rank": 3,
+    "label": "Asymétrique vulnérable au quantique détecté, avec une alternative post-quantique ou hybride détectée",
+    "crate_count": 2,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-15",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N2",
+    "status": "weakened-symmetric",
+    "urgency_rank": 4,
+    "label": "Symétrique ou hachage affaibli par Grover détecté (AES-128, SHA-224…)",
+    "crate_count": 4,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-15",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N2",
+    "status": "pq-without-vulnerable",
+    "urgency_rank": 5,
+    "label": "Post-quantique ou hybride détecté, sans asymétrique vulnérable détecté",
+    "crate_count": 0,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-15",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N2",
+    "status": "safe-symmetric-only",
+    "urgency_rank": 6,
+    "label": "Seulement du symétrique ou du hachage à marge suffisante détecté",
+    "crate_count": 21,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-15",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N2",
+    "status": "no-crypto-detected",
+    "urgency_rank": 7,
+    "label": "Aucune cryptographie détectée",
+    "crate_count": 1804,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-15",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N2",
+    "status": "not-scanned",
+    "urgency_rank": null,
+    "label": "Pas de scan de cette version par ce détecteur",
+    "crate_count": 154,
+    "population_count": 2000
+  },
+  {
     "dump_date": "2026-12-22",
     "detector_version": "0.0.1-d42b62b2de08",
     "level": "N1",
@@ -1272,6 +1752,166 @@
   {
     "dump_date": "2026-12-22",
     "detector_version": "0.2.0-248757165fa4",
+    "level": "N2",
+    "status": "not-scanned",
+    "urgency_rank": null,
+    "label": "Pas de scan de cette version par ce détecteur",
+    "crate_count": 0,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-22",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N1",
+    "status": "classically-broken",
+    "urgency_rank": 1,
+    "label": "Algorithme déjà cassé détecté (MD5, SHA-1, 3DES…)",
+    "crate_count": 28,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-22",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N1",
+    "status": "vulnerable-without-pq",
+    "urgency_rank": 2,
+    "label": "Asymétrique vulnérable au quantique détecté, sans alternative post-quantique ou hybride détectée",
+    "crate_count": 9,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-22",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N1",
+    "status": "vulnerable-with-pq",
+    "urgency_rank": 3,
+    "label": "Asymétrique vulnérable au quantique détecté, avec une alternative post-quantique ou hybride détectée",
+    "crate_count": 10,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-22",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N1",
+    "status": "weakened-symmetric",
+    "urgency_rank": 4,
+    "label": "Symétrique ou hachage affaibli par Grover détecté (AES-128, SHA-224…)",
+    "crate_count": 22,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-22",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N1",
+    "status": "pq-without-vulnerable",
+    "urgency_rank": 5,
+    "label": "Post-quantique ou hybride détecté, sans asymétrique vulnérable détecté",
+    "crate_count": 0,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-22",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N1",
+    "status": "safe-symmetric-only",
+    "urgency_rank": 6,
+    "label": "Seulement du symétrique ou du hachage à marge suffisante détecté",
+    "crate_count": 15,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-22",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N1",
+    "status": "no-crypto-detected",
+    "urgency_rank": 7,
+    "label": "Aucune cryptographie détectée",
+    "crate_count": 1916,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-22",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N1",
+    "status": "not-scanned",
+    "urgency_rank": null,
+    "label": "Pas de scan de cette version par ce détecteur",
+    "crate_count": 0,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-22",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N2",
+    "status": "classically-broken",
+    "urgency_rank": 1,
+    "label": "Algorithme déjà cassé détecté (MD5, SHA-1, 3DES…)",
+    "crate_count": 11,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-22",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N2",
+    "status": "vulnerable-without-pq",
+    "urgency_rank": 2,
+    "label": "Asymétrique vulnérable au quantique détecté, sans alternative post-quantique ou hybride détectée",
+    "crate_count": 6,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-22",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N2",
+    "status": "vulnerable-with-pq",
+    "urgency_rank": 3,
+    "label": "Asymétrique vulnérable au quantique détecté, avec une alternative post-quantique ou hybride détectée",
+    "crate_count": 2,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-22",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N2",
+    "status": "weakened-symmetric",
+    "urgency_rank": 4,
+    "label": "Symétrique ou hachage affaibli par Grover détecté (AES-128, SHA-224…)",
+    "crate_count": 4,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-22",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N2",
+    "status": "pq-without-vulnerable",
+    "urgency_rank": 5,
+    "label": "Post-quantique ou hybride détecté, sans asymétrique vulnérable détecté",
+    "crate_count": 0,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-22",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N2",
+    "status": "safe-symmetric-only",
+    "urgency_rank": 6,
+    "label": "Seulement du symétrique ou du hachage à marge suffisante détecté",
+    "crate_count": 25,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-22",
+    "detector_version": "0.3.0-bbc5355608b7",
+    "level": "N2",
+    "status": "no-crypto-detected",
+    "urgency_rank": 7,
+    "label": "Aucune cryptographie détectée",
+    "crate_count": 1952,
+    "population_count": 2000
+  },
+  {
+    "dump_date": "2026-12-22",
+    "detector_version": "0.3.0-bbc5355608b7",
     "level": "N2",
     "status": "not-scanned",
     "urgency_rank": null,
