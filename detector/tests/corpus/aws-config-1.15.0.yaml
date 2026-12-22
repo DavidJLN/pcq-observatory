@@ -1,0 +1,14 @@
+crate: aws-config
+version: 1.15.0
+checksum: 9df454a9e18966698c6ec1900d4aba3aa43541c32f11ee88869f292b2b24218d
+category: crypto-user
+labeled_on: 2026-12-22
+used:
+  - algorithm: sha-1
+    evidence: "src/sso/cache.rs:144 — sha1::Sha1, nom du fichier de cache d'un jeton SSO"
+notes: >
+  Configuration du SDK AWS. SHA-1 sert à nommer un fichier de cache, selon une
+  convention partagée avec les autres outils AWS : ce n'est pas un usage de sécurité.
+  SHA-256 et ECDSA P-256 (src/login) exigent la feature credentials-login. La signature
+  des requêtes vient d'aws-sigv4 et TLS d'aws-smithy-runtime (N3).
+census: 2026-12-22

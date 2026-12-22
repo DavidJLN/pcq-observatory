@@ -1,0 +1,16 @@
+crate: google-cloud-storage
+version: 1.23.0
+checksum: bbc39bfef349f6fc89ec1e4aa011c56f55841102c22f7c6a0ca2a48aa3f73567
+category: crypto-user
+labeled_on: 2026-12-22
+used:
+  - algorithm: sha-256
+    evidence: "src/storage/signed_url.rs:652 — sha2::Sha256, condensé des URL signées"
+  - algorithm: md5
+    evidence: "src/storage/checksum/details.rs:115 — md5::Context, somme de contrôle d'un objet, à la demande de l'application"
+notes: >
+  Client Google Cloud Storage. MD5 est une somme de contrôle prévue par le service, pas
+  une protection ; par défaut, c'est CRC32C. La signature des URL est faite par
+  google-cloud-auth ou par le service IAM (N3), la crate ne nomme que l'identifiant du
+  format. TLS vient de reqwest (N3).
+census: 2026-12-22

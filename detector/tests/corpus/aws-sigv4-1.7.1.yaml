@@ -1,0 +1,16 @@
+crate: aws-sigv4
+version: 1.7.1
+checksum: cc0965153de30a2a1e07b331cc1b2007cb420dafbdf94ce92dd2faf9d18e8e5b
+category: crypto-user
+labeled_on: 2026-12-22
+used:
+  - algorithm: sha-256
+    evidence: "src/crypto/rustcrypto_impl.rs:35 — sha2::Sha256, condensé de la requête"
+  - algorithm: hmac
+    evidence: "src/crypto/rustcrypto_impl.rs:21 — hmac::Hmac, signature SigV4 et dérivation de sa clé"
+notes: >
+  Signature des requêtes AWS. SigV4 est une authentification symétrique (HMAC-SHA256),
+  malgré le mot « signature ». La variante asymétrique SigV4a (ECDSA P-256) exige la
+  feature sigv4a, et le module aws_lc_rs_impl la feature aws-lc-rs : non étiquetés. La
+  feature sigv4a est activée par défaut par aws-sdk-s3.
+census: 2026-12-22

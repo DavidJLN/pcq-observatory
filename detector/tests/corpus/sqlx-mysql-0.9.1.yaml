@@ -1,0 +1,15 @@
+crate: sqlx-mysql
+version: 0.9.1
+checksum: 19eeb93b96eb10a3a59dfb436f3daf87d2fc41168ed9e9dc153ec8257dd6a761
+category: crypto-user
+labeled_on: 2026-12-22
+used:
+  - algorithm: sha-1
+    evidence: "src/connection/auth.rs:93 — sha1::Sha1, authentification mysql_native_password"
+  - algorithm: sha-256
+    evidence: "src/connection/auth.rs:118 — sha2::Sha256, authentification caching_sha2_password"
+notes: >
+  Pilote MySQL et MariaDB de sqlx. SHA-1 est imposé par le protocole
+  mysql_native_password. Le chiffrement RSA-OAEP du mot de passe hors TLS exige la
+  feature optionnelle rsa : sans elle, le code compilé renvoie une erreur. Non étiqueté.
+census: 2026-12-22

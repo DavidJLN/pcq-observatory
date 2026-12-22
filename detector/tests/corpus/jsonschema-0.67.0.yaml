@@ -1,0 +1,11 @@
+crate: jsonschema
+version: 0.67.0
+checksum: 061b5844292e0a0d04dd380535a212efb4bf30a8fc1bb08bbef2a91f2dd880fd
+category: false-positive-trap
+labeled_on: 2026-12-22
+used: []
+notes: >
+  Validation de schémas JSON. La crate installe le fournisseur aws-lc-rs de rustls
+  (src/retriever.rs) pour télécharger des schémas en HTTPS, sans nommer d'algorithme :
+  même cas que reqwest et ureq (N3).
+census: 2026-12-22

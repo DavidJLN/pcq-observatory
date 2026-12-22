@@ -1,0 +1,13 @@
+crate: rmcp
+version: 3.16.0
+checksum: e0bd0df65c02a8f9ea22a93879a9dffb1636f1ec5fb248b932067c1f2d7e7e50
+category: crypto-user
+labeled_on: 2026-12-22
+used:
+  - algorithm: sha-256
+    evidence: "src/model/skill.rs:127 — sha2::Sha256, condensé d'un fichier de compétence (feature par défaut skill-digest)"
+notes: >
+  Kit de développement du Model Context Protocol. HMAC (request-state) et les jetons
+  signés en RSA ou ECDSA (auth-client-credentials-jwt) sont des features optionnelles :
+  non étiquetés.
+census: 2026-12-22

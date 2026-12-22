@@ -1,0 +1,16 @@
+crate: aws-sdk-s3
+version: 1.166.0
+checksum: 925a9726e5fe902890ff1932e68528a178cea0076bd8a87c68208682c3ffc057
+category: crypto-user
+labeled_on: 2026-12-22
+used:
+  - algorithm: hmac
+    evidence: "src/s3_express.rs:115 — hmac::Hmac, clé du cache d'identités S3 Express"
+  - algorithm: sha-256
+    evidence: "src/s3_express.rs:115 — sha2::Sha256 sous HMAC"
+notes: >
+  Client Amazon S3. La signature des requêtes vient d'aws-sigv4 et les sommes de
+  contrôle d'aws-smithy-checksums (N3) : ici, ChecksumAlgorithm::Sha1, Sha256 et Md5 ne
+  servent qu'à des statistiques ou à des avertissements. La feature par défaut sigv4a
+  active la signature ECDSA P-256 d'aws-sigv4, pour les accès multirégions (N3 aussi).
+census: 2026-12-22

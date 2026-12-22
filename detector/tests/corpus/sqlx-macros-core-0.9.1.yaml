@@ -1,0 +1,13 @@
+crate: sqlx-macros-core
+version: 0.9.1
+checksum: c1ff75c9d609ac84aa8a3e0d92b5c0c54bf541a7f70db492fb40c9a4bea792c8
+category: false-positive-trap
+labeled_on: 2026-12-22
+used: []
+notes: >
+  Macros de sqlx, exécutées à la compilation. La dépendance à sha2 est toujours là, mais
+  son seul usage (SHA-256 pour nommer les fichiers de cache des requêtes,
+  src/query/data.rs) est dans un module compilé avec la feature optionnelle macros. Rien
+  n'est donc utilisé par défaut, même cas que ecdsa. Les pilotes (mysql, postgres,
+  sqlite) sont optionnels.
+census: 2026-12-22

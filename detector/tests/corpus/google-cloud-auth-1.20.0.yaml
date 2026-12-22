@@ -1,0 +1,19 @@
+crate: google-cloud-auth
+version: 1.20.0
+checksum: 1ef43ddb4282a429a9fc5b7da70f24448325577cc3e4c69a1e629c656178d9ea
+category: crypto-user
+labeled_on: 2026-12-22
+used:
+  - algorithm: rsa-signature
+    evidence: "src/credentials/service_account.rs:486 — RSA PKCS#1 v1.5 imposé par le code, signature des jetons d'un compte de service"
+  - algorithm: sha-256
+    evidence: "src/credentials/external_account_sources/aws_sourced.rs:246 — sha2::Sha256, requêtes AWS SigV4"
+  - algorithm: hmac
+    evidence: "src/credentials/external_account_sources/aws_sourced.rs:252 — hmac::Hmac, requêtes AWS SigV4"
+notes: >
+  Authentification Google Cloud. La clé RSA du compte de service est chargée et utilisée
+  à travers rustls : c'est le code qui impose le schéma RSA_PKCS1_SHA256 (règle 4, «
+  choisi »), à la différence des listes de reqwest et ureq. ECDSA P-256 (gdch) et la
+  vérification des jetons (idtoken) sont des features optionnelles. TLS vient de reqwest
+  (N3).
+census: 2026-12-22

@@ -1,0 +1,22 @@
+crate: sqlx-postgres
+version: 0.9.1
+checksum: b0e9e02f764a1fe640eeefc8eb33eeddd274204654ec9f2db8ff851a1dee2364
+category: crypto-user
+labeled_on: 2026-12-22
+used:
+  - algorithm: sha-256
+    evidence: "src/connection/sasl.rs:114 — sha2::Sha256, authentification SCRAM-SHA-256"
+  - algorithm: hmac
+    evidence: "src/connection/sasl.rs:108 — hmac::Hmac, authentification SCRAM-SHA-256"
+  - algorithm: pbkdf2
+    evidence: "src/connection/sasl.rs:201 — fonction Hi de SCRAM (RFC 5802), qui est PBKDF2-HMAC-SHA256 écrit à la main"
+  - algorithm: md5
+    evidence: "src/message/password.rs:62 — md5::Md5, ancienne authentification par mot de passe de PostgreSQL"
+  - algorithm: hkdf
+    evidence: "src/advisory_lock.rs:126 — hkdf::Hkdf, identifiant de verrou tiré d'un nom"
+notes: >
+  Pilote PostgreSQL de sqlx. C'est le serveur qui demande MD5 ou SCRAM-SHA-256 ; le code
+  contient les deux. HKDF ne protège pas de secret : il transforme un nom en identifiant
+  de verrou. Aucune dépendance à la crate pbkdf2, donc ni N1 ni N2 ne peuvent voir la
+  fonction Hi. TLS vient de sqlx-core (N3), sans fournisseur par défaut.
+census: 2026-12-22
