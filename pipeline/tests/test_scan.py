@@ -6,6 +6,9 @@ par des URL `file://`, sans réseau.
 """
 
 import json
+import multiprocessing
+import signal
+import threading
 import time
 from importlib.metadata import version
 from pathlib import Path
@@ -158,6 +161,45 @@ def test_scan_that_runs_too_long_is_stopped_and_writes_nothing(tmp_path: Path) -
 
     assert time.perf_counter() - start < 10
     assert not (tmp_path / "scans").exists()
+
+
+def test_scan_is_stopped_even_when_the_parent_ignores_sigterm(tmp_path: Path) -> None:
+    # SIGTERM demande à un processus de s'arrêter, et peut être ignoré ; un enfant hérite de ce
+    # réglage. Or Dagster traite SIGTERM comme SIGINT, que le shell fait ignorer aux commandes
+    # lancées en arrière-plan dans un script (`dagster dev &`) : l'analyse trop longue ne
+    # s'arrêtait alors plus, et le scan l'attendait sans fin.
+    release = serve_crate(tmp_path / "server")
+    errors: list[Exception] = []
+
+    def run_scan() -> None:
+        try:
+            scan_release(
+                release,
+                sources_dir=tmp_path / "sources",
+                output_dir=tmp_path / "scans" / "demo@1.0.0",
+                kb=load_knowledge(),
+                detector="0.0.1-abc",
+                crates_url=(tmp_path / "server").as_uri(),
+                timeout=2,
+                analyzer=slow_analysis,
+            )
+        except Exception as error:
+            errors.append(error)
+
+    # Dans un thread, pour qu'une régression fasse échouer le test au lieu de le figer.
+    thread = threading.Thread(target=run_scan, daemon=True)
+    previous = signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    try:
+        thread.start()
+        thread.join(timeout=10)
+        stopped = not thread.is_alive()
+    finally:
+        signal.signal(signal.SIGTERM, previous)
+        for child in multiprocessing.active_children():
+            child.kill()  # SIGKILL, impossible à ignorer : aucun enfant ne survit au test
+
+    assert stopped, "l'analyse trop longue n'a pas été tuée"
+    assert [type(error) for error in errors] == [ScanTimeoutError]
 
 
 def test_fingerprint_follows_code_and_knowledge_files(tmp_path: Path) -> None:

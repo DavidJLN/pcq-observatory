@@ -10,6 +10,7 @@ import io
 import json
 import tarfile
 from pathlib import Path
+from typing import NoReturn
 
 from pqcobs_pipeline.crates_io import CrateRelease
 
@@ -162,11 +163,13 @@ def _add(archive: tarfile.TarFile, name: str, data: bytes) -> None:
     archive.addfile(info, io.BytesIO(data))
 
 
-def slow_analysis(root: Path, kb: object) -> None:
+def slow_analysis(root: Path, kb: object) -> NoReturn:
     """Une analyse qui ne finit pas à temps, comme N2 sur les réexports en cycle (cexpr…).
 
     Au niveau du module, pas dans un test : le processus enfant l'importe par son nom.
+    `NoReturn` : elle ne rend jamais de résultat, elle est tuée avant ou lève une erreur.
     """
     import time
 
     time.sleep(60)
+    raise AssertionError("l'analyse aurait dû être tuée avant la fin de l'attente")

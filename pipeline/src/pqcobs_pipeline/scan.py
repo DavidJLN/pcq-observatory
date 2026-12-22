@@ -26,6 +26,7 @@ import json
 import multiprocessing
 import re
 import shutil
+import signal
 import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -206,8 +207,14 @@ def _analyze_with_timeout(
     processus parent (`fork`), ce qui est risqué quand le parent a des threads, comme Dagster.
     Arguments et résultat traversent la frontière par `pickle` ; une exception levée dans
     l'enfant est relevée ici, telle quelle.
+
+    `initializer` rend à SIGTERM son effet par défaut (arrêt immédiat) dans l'enfant. C'est le
+    signal qu'envoie `pool.terminate()`, et l'enfant hérite du parent le réglage « ignoré » :
+    il survivrait alors au délai, et `terminate()` l'attendrait sans fin.
     """
-    with multiprocessing.get_context("spawn").Pool(processes=1) as pool:
+    with multiprocessing.get_context("spawn").Pool(
+        processes=1, initializer=signal.signal, initargs=(signal.SIGTERM, signal.SIG_DFL)
+    ) as pool:
         pending = pool.apply_async(analyzer, (root, kb))
         try:
             return pending.get(timeout)
