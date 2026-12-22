@@ -1,0 +1,13 @@
+crate: redis
+version: 1.8.5
+checksum: 83cab959dede97fd49a1b0bdceb5cecede918c8ae4d64f1002a85d9d7e37555d
+category: crypto-user
+labeled_on: 2026-12-22
+used:
+  - algorithm: sha-1
+    evidence: "src/script.rs:36 — sha1_smol::Sha1, identifiant d'un script Lua (feature par défaut script)"
+notes: >
+  Client Redis. SHA-1 est imposé par la commande EVALSHA pour désigner un script : pas
+  un usage de sécurité. TLS est optionnel. Ratée parce que sha1_smol est absente de la
+  base.
+missed: 2026-12-22

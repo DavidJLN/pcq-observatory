@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-from corpus_labels import CORPUS_DIR, Category, Label, load_corpus
+from corpus_labels import CORPUS_DIR, Category, Group, Label, load_corpus
 from evaluation import TOTAL, Score, render_markdown, score_corpus, score_record
 from first_contact import (
     FIRST_CONTACT_FILE,
@@ -108,15 +108,26 @@ ci-dessus, et leurs chiffres se lisent autrement :
 """
 
 
+_MISSED_INTRO = """\
+## Crates ratées (mesurées à part)
+
+Crates Rust du top 2 000 où le détecteur 0.2.0 n'a rien vu, alors qu'une recherche ciblée y a
+trouvé de la crypto compilée par défaut (étiquettes avec `missed`, liste et méthode dans
+`samples/undetected-sweep-2026-12-22.txt`). Choisies parce que ratées, elles partent d'un
+rappel nul : il ne dit rien du rappel général. Ce tableau sert à suivre les corrections du
+détecteur. La liste est un minimum, d'autres crates ont pu échapper à la recherche.
+"""
+
+
 def measure_n1(
     kb: KnowledgeBase,
     cache_dir: Path = DEFAULT_CACHE_DIR,
     batch: str | None = None,
-    census: bool = False,
+    group: Group = Group.CORPUS,
 ) -> dict[str, Score]:
-    """Scores N1 sur le corpus, un seul lot ou le recensement. Une détection compte si une
+    """Scores N1 sur le corpus, un seul lot ou un autre groupe. Une détection compte si une
     piste la propose."""
-    labels = select_labels(load_corpus(CORPUS_DIR, kb), batch, census)
+    labels = select_labels(load_corpus(CORPUS_DIR, kb), batch, group)
     return _measure(labels, cache_dir, lambda root: detect_from_manifest(root / "Cargo.toml", kb))
 
 
@@ -124,11 +135,11 @@ def measure_n2(
     kb: KnowledgeBase,
     cache_dir: Path = DEFAULT_CACHE_DIR,
     batch: str | None = None,
-    census: bool = False,
+    group: Group = Group.CORPUS,
 ) -> dict[str, Score]:
-    """Scores N2 sur le corpus, un seul lot ou le recensement. Une détection compte si une
+    """Scores N2 sur le corpus, un seul lot ou un autre groupe. Une détection compte si une
     occurrence la propose."""
-    labels = select_labels(load_corpus(CORPUS_DIR, kb), batch, census)
+    labels = select_labels(load_corpus(CORPUS_DIR, kb), batch, group)
     return _measure(labels, cache_dir, lambda root: detect_from_source(root, kb))
 
 
@@ -143,17 +154,18 @@ def _measure(
 
 
 def select_labels(
-    labels: Iterable[Label], batch: str | None = None, census: bool = False
+    labels: Iterable[Label], batch: str | None = None, group: Group = Group.CORPUS
 ) -> list[Label]:
-    """Les étiquettes du corpus (ou d'un seul de ses lots), ou bien celles du recensement.
+    """Les étiquettes d'un groupe : le corpus (ou un seul de ses lots), par défaut.
 
-    Jamais les deux : les crates du recensement sont choisies parce que le détecteur y a vu
-    de la crypto, elles fausseraient la précision du corpus.
+    Jamais deux groupes à la fois : les crates du recensement sont choisies parce que le
+    détecteur y a vu de la crypto, les crates ratées parce qu'il n'y a rien vu. Elles
+    fausseraient la précision ou le rappel du corpus.
     """
     return [
         label
         for label in labels
-        if (label.census is not None) == census and (batch is None or label.batch == batch)
+        if label.group is group and (batch is None or label.batch == batch)
     ]
 
 
@@ -177,7 +189,7 @@ def measure_first_contact(batch: str, cache_dir: Path = DEFAULT_CACHE_DIR) -> Fi
 class Measures:
     """Tout ce que publient RESULTS.md et RESULTS.json : les lots figés à leur première
     rencontre, et les scores par catégorie (et au total) pour chaque niveau, sur le corpus
-    complet d'une part, sur le recensement d'autre part (RESULTS.md seulement).
+    complet, puis sur le recensement et les crates ratées (RESULTS.md seulement).
     """
 
     first_contacts: list[FirstContact]
@@ -185,6 +197,8 @@ class Measures:
     n2: dict[str, Score]
     census_n1: dict[str, Score]
     census_n2: dict[str, Score]
+    missed_n1: dict[str, Score]
+    missed_n2: dict[str, Score]
 
 
 def measure_corpus(cache_dir: Path = DEFAULT_CACHE_DIR) -> Measures:
@@ -194,8 +208,10 @@ def measure_corpus(cache_dir: Path = DEFAULT_CACHE_DIR) -> Measures:
         first_contacts=load_first_contacts(FIRST_CONTACT_FILE),
         n1=measure_n1(kb, cache_dir),
         n2=measure_n2(kb, cache_dir),
-        census_n1=measure_n1(kb, cache_dir, census=True),
-        census_n2=measure_n2(kb, cache_dir, census=True),
+        census_n1=measure_n1(kb, cache_dir, group=Group.CENSUS),
+        census_n2=measure_n2(kb, cache_dir, group=Group.CENSUS),
+        missed_n1=measure_n1(kb, cache_dir, group=Group.MISSED),
+        missed_n2=measure_n2(kb, cache_dir, group=Group.MISSED),
     )
 
 
@@ -215,6 +231,11 @@ def render_results(measures: Measures) -> str:
             render_markdown(measures.census_n1),
             "### N2 sur le recensement\n",
             render_markdown(measures.census_n2),
+            _MISSED_INTRO,
+            "### N1 sur les crates ratées\n",
+            render_markdown(measures.missed_n1),
+            "### N2 sur les crates ratées\n",
+            render_markdown(measures.missed_n2),
         ]
     )
 
@@ -222,8 +243,8 @@ def render_results(measures: Measures) -> str:
 def render_results_json(measures: Measures) -> str:
     """Contenu complet de RESULTS.json : les chiffres de RESULTS.md, sans le texte.
 
-    Le recensement n'y est pas : le tableau de bord affiche la précision du corpus, que ces
-    crates choisies parce que détectées fausseraient.
+    Ni le recensement ni les crates ratées n'y sont : le tableau de bord affiche les chiffres
+    du corpus, que des crates choisies d'après les sorties du détecteur fausseraient.
 
     La première rencontre vient en tête : c'est l'estimation honnête, celle que le tableau
     de bord présente d'abord ; le corpus complet, sur lequel le détecteur a été réglé, est

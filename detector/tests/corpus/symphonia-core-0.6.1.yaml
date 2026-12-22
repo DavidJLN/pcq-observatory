@@ -1,0 +1,13 @@
+crate: symphonia-core
+version: 0.6.1
+checksum: 01c412864d599d4750d0c3d684d7e093ec05e5309681ef5252cc1096a437f6e0
+category: crypto-user
+labeled_on: 2026-12-22
+used:
+  - algorithm: md5
+    evidence: "src/checksum/md5.rs:172 — type public Md5, écrit dans la crate"
+notes: >
+  Socle de la bibliothèque audio Symphonia. MD5 est la somme de contrôle prévue par des
+  formats comme FLAC : il détecte les erreurs, ce n'est pas un usage de sécurité. Ratée
+  parce que MD5 est réécrit dans la crate.
+missed: 2026-12-22

@@ -1,0 +1,13 @@
+crate: nanorand
+version: 0.8.0
+checksum: 6e3d189da485332e96ba8a5ef646a311871abd7915bf06ac848a9117f19cf6e4
+category: crypto-library
+labeled_on: 2026-12-22
+used:
+  - algorithm: chacha20
+    evidence: "src/rand/chacha.rs:16 — générateur ChaCha20, écrit dans la crate"
+notes: >
+  Générateurs aléatoires légers. ChaCha (8, 12 ou 20 tours) est proposé par la feature
+  par défaut chacha ; le générateur par défaut du fil d'exécution est WyRand, non
+  cryptographique. Ratée parce que ChaCha est réécrit dans la crate.
+missed: 2026-12-22

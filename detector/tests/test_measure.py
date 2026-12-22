@@ -10,7 +10,7 @@ Ces tests-ci n'ont pas besoin du réseau : ils assemblent des scores donnés.
 import json
 from datetime import date
 
-from corpus_labels import Category, Label
+from corpus_labels import Category, Group, Label
 from evaluation import TOTAL, Score, score_record
 from first_contact import FirstContact
 from measure import Measures, render_results, render_results_json, select_labels
@@ -20,6 +20,8 @@ N2 = Score(crates=2, clean_crates=2, true_positives=2, false_negatives=1, per_cr
 
 CENSUS_N1 = Score(crates=7, true_positives=5, false_positives=5, per_crate=((5, 5, 0),))
 CENSUS_N2 = Score(crates=7, clean_crates=7, true_positives=4, per_crate=((4, 0, 0),))
+
+MISSED = Score(crates=9, clean_crates=9, false_negatives=9, per_crate=((0, 0, 9),))
 
 
 def corpus_scores(total: Score) -> dict[str, Score]:
@@ -42,6 +44,8 @@ def measures() -> Measures:
         n2=corpus_scores(N2),
         census_n1=corpus_scores(CENSUS_N1),
         census_n2=corpus_scores(CENSUS_N2),
+        missed_n1=corpus_scores(MISSED),
+        missed_n2=corpus_scores(MISSED),
     )
 
 
@@ -85,7 +89,13 @@ def test_the_file_is_a_readable_diff() -> None:
 # elles changeraient les chiffres publiés sans que le détecteur ait changé.
 
 
-def label(crate: str, *, batch: str | None = None, census: date | None = None) -> Label:
+def label(
+    crate: str,
+    *,
+    batch: str | None = None,
+    census: date | None = None,
+    missed: date | None = None,
+) -> Label:
     return Label(
         crate=crate,
         version="1.0.0",
@@ -95,26 +105,37 @@ def label(crate: str, *, batch: str | None = None, census: date | None = None) -
         used=(),
         batch=batch,
         census=census,
+        missed=missed,
     )
 
 
-def test_corpus_and_census_never_share_a_label() -> None:
+def test_the_groups_never_share_a_label() -> None:
     chosen, drawn = label("chosen"), label("drawn", batch="random-2026-12-10")
     counted = label("counted", census=date(2026, 12, 22))
-    labels = [chosen, counted, drawn]
+    overlooked = label("overlooked", missed=date(2026, 12, 22))
+    labels = [chosen, counted, drawn, overlooked]
 
     assert select_labels(labels) == [chosen, drawn]
     assert select_labels(labels, batch="random-2026-12-10") == [drawn]
-    assert select_labels(labels, census=True) == [counted]
+    assert select_labels(labels, group=Group.CENSUS) == [counted]
+    assert select_labels(labels, group=Group.MISSED) == [overlooked]
 
 
 def test_census_has_its_own_section_after_the_corpus() -> None:
-    corpus, census = render_results(measures()).split("## Recensement")
+    corpus, rest = render_results(measures()).split("## Recensement")
+    census, _ = rest.split("## Crates ratées")
 
     assert "| **total** | 7 |" not in corpus
     assert census.count("| **total** | 7 |") == 2  # un tableau par niveau
 
 
-def test_census_stays_out_of_the_json_file() -> None:
-    # Le tableau de bord affiche la précision du corpus : le recensement ne doit pas y entrer.
+def test_missed_crates_have_their_own_section_at_the_end() -> None:
+    before, missed = render_results(measures()).split("## Crates ratées")
+
+    assert "| **total** | 9 |" not in before
+    assert missed.count("| **total** | 9 |") == 2  # un tableau par niveau
+
+
+def test_census_and_missed_crates_stay_out_of_the_json_file() -> None:
+    # Le tableau de bord affiche la précision du corpus : aucun des deux ne doit y entrer.
     assert list(json.loads(render_results_json(measures()))) == ["first_contact", "corpus"]

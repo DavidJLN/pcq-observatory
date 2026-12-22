@@ -1,0 +1,12 @@
+crate: md5
+version: 0.8.1
+checksum: 7ebb8d8732c6a6df3d8f032a82911cfc747e00efb95cc46e8d0acd5b5b88570c
+category: crypto-library
+labeled_on: 2026-12-22
+used:
+  - algorithm: md5
+    evidence: "src/lib.rs:87 — type public Context ; aussi la fonction compute"
+notes: >
+  Implémentation de MD5. Ratée parce qu'absente de la base, qui ne connaît que md-5, une
+  autre crate.
+missed: 2026-12-22

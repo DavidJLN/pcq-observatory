@@ -33,6 +33,7 @@ notes: >                     # facultatif : tout ce qui aidera à relire l'étiq
 
 batch: random-2026-12-10     # facultatif : lot tiré au hasard (voir « Lots tirés au hasard »)
 census: 2026-12-22           # facultatif, exclut `batch` : crate du recensement (voir « Recensement »)
+missed: 2026-12-22           # facultatif, exclut les deux autres : crate ratée (voir « Crates ratées »)
 ```
 
 ### Catégories
@@ -147,6 +148,23 @@ Mélangées au corpus, elles en changeraient la précision sans que le détecteu
 
 - Une crate déjà au corpus dans la même version n'est pas étiquetée une seconde fois.
 - Une crate au corpus dans une **autre** version reçoit une seconde étiquette, avec `census`.
+
+## Crates ratées
+
+Le recensement ne contient que des crates où le détecteur a vu quelque chose. Pour savoir ce
+qu'il manque **complètement**, deux recherches ont porté sur les 1 928 crates sans détection du
+dump du 2026-12-22 ; leurs listes et leur méthode sont dans `samples/` :
+
+- `undetected-2026-12-22-verified.txt` : 60 crates tirées au hasard, pour estimer la part de
+  crates ratées ;
+- `undetected-sweep-2026-12-22.txt` : une recherche ciblée dans les 1 928 crates (constantes
+  connues, noms, dépendances), pour en trouver le plus possible. C'est un minimum.
+
+Les crates Rust trouvées par la seconde ont une étiquette avec `missed: AAAA-MM-JJ`, selon les
+mêmes règles. Elles sont **mesurées à part**, dans la section « Crates ratées » de
+`RESULTS.md` : choisies parce que ratées, elles fausseraient le rappel du corpus. Celles qui
+n'embarquent que du C ou de l'assembleur sont hors du champ du détecteur (règle 3) : elles
+restent dans la liste, sans étiquette.
 
 ## Cas couverts
 

@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from corpus_labels import CORPUS_DIR, load_corpus
+from corpus_labels import CORPUS_DIR, Group, load_corpus
 from evaluation import Score
 from first_contact import (
     FIRST_CONTACT_FILE,
@@ -107,7 +107,7 @@ def test_real_record_matches_the_labels() -> None:
     labels = {
         label.crate: label
         for label in load_corpus(CORPUS_DIR, load_knowledge())
-        if label.census is None
+        if label.group is Group.CORPUS
     }
 
     for contact in load_first_contacts(FIRST_CONTACT_FILE):

@@ -1,0 +1,13 @@
+crate: des
+version: 0.9.0
+checksum: 916a94e407b54f9034d71dd748234cd1e516ced6284009906ae246f177eafe5a
+category: crypto-library
+labeled_on: 2026-12-22
+used:
+  - algorithm: des
+    evidence: "src/des.rs:20 — type public Des"
+  - algorithm: 3des
+    evidence: "src/tdes.rs:17 — type public TdesEde3 (et ses variantes)"
+notes: >
+  Implémentation de DES et de Triple DES. Ratée parce qu'absente de la base.
+missed: 2026-12-22

@@ -1,0 +1,12 @@
+crate: sha1_smol
+version: 1.0.1
+checksum: bbfa15b3dddfee50a0fff136974b3e1bde555604ba463834a7eb7deb6417705d
+category: crypto-library
+labeled_on: 2026-12-22
+used:
+  - algorithm: sha-1
+    evidence: "src/lib.rs:56 — type public Sha1"
+notes: >
+  Implémentation de SHA-1 sans dépendance. Ratée parce qu'absente de la base de
+  connaissances.
+missed: 2026-12-22

@@ -35,7 +35,7 @@ _CHECKSUM = re.compile(r"[0-9a-f]{64}")
 _EVIDENCE = re.compile(r"\S+:\d+\b.*")
 
 _REQUIRED_FIELDS = {"crate", "version", "checksum", "category", "labeled_on", "used"}
-_OPTIONAL_FIELDS = {"uncertain", "notes", "batch", "census"}
+_OPTIONAL_FIELDS = {"uncertain", "notes", "batch", "census", "missed"}
 # Nom d'un lot : minuscules, chiffres et tirets (`random-2026-12-10`).
 _BATCH = re.compile(r"[a-z0-9]+(-[a-z0-9]+)*")
 
@@ -47,6 +47,14 @@ class Category(StrEnum):
     CRYPTO_USER = "crypto-user"  # utilise la cryptographie d'autres crates
     FALSE_POSITIVE_TRAP = "false-positive-trap"  # dépend de crypto qu'elle n'utilise pas (toute)
     NO_CRYPTO = "no-crypto"  # aucune cryptographie
+
+
+class Group(StrEnum):
+    """Ensemble auquel appartient une étiquette. Les groupes sont mesurés séparément."""
+
+    CORPUS = "corpus"  # choisie à la main ou tirée au hasard
+    CENSUS = "census"  # choisie parce que le détecteur y a vu de la crypto
+    MISSED = "missed"  # choisie parce que le détecteur n'y a rien vu, à tort
 
 
 @dataclass(frozen=True)
@@ -83,6 +91,16 @@ class Label:
     # Date du recensement dont la crate fait partie : elle a été choisie parce que le détecteur
     # y a vu de la crypto. Mesurée à part du corpus. `None` pour une crate du corpus.
     census: date | None = None
+    # Date du dump où le détecteur n'a rien vu dans cette crate, alors qu'une recherche ciblée
+    # y a trouvé de la crypto. Mesurée à part elle aussi.
+    missed: date | None = None
+
+    @property
+    def group(self) -> Group:
+        """Le groupe de mesure, déduit de `census` et `missed` (qui s'excluent)."""
+        if self.census is not None:
+            return Group.CENSUS
+        return Group.CORPUS if self.missed is None else Group.MISSED
 
     @property
     def used_ids(self) -> frozenset[str]:
@@ -97,13 +115,15 @@ class CorpusError(ValueError):
 def load_corpus(directory: Path, kb: KnowledgeBase) -> list[Label]:
     """Charge et valide toutes les étiquettes `*.yaml` de `directory`, triées par crate.
 
-    Le recensement est compris. Corpus et recensement sont mesurés séparément : chacun admet
-    une version par crate, et une crate présente dans les deux sort d'abord pour le corpus.
+    Tous les groupes sont compris (corpus, recensement, crates ratées). Mesurés séparément,
+    ils admettent chacun une version par crate ; une crate présente dans plusieurs groupes
+    sort d'abord pour le corpus.
     """
-    labels: dict[tuple[str, bool], Label] = {}
+    labels: dict[tuple[str, int], Label] = {}
+    order = list(Group)
     for path in sorted(directory.glob("*.yaml")):
         label = _load_label(path, kb)
-        key = (label.crate, label.census is not None)
+        key = (label.crate, order.index(label.group))
         if key in labels:
             raise CorpusError(
                 f"{path.name} : la crate {label.crate!r} est déjà étiquetée "
@@ -194,12 +214,12 @@ def _parse_label(path: Path, kb: KnowledgeBase) -> Label:
     if batch is not None and (not isinstance(batch, str) or not _BATCH.fullmatch(batch)):
         raise CorpusError("`batch` doit être en minuscules, chiffres et tirets (random-2026-12-10)")
 
-    census = entry.get("census")
-    # `datetime` hérite de `date` : une date avec une heure serait acceptée sans ce refus.
-    if census is not None and (not isinstance(census, date) or isinstance(census, datetime)):
-        raise CorpusError("`census` doit être une date AAAA-MM-JJ")
-    if batch is not None and census is not None:
-        raise CorpusError("`batch` et `census` s'excluent (tirée au hasard, ou recensée)")
+    census = _optional_date(entry, "census")
+    missed = _optional_date(entry, "missed")
+    origins = {"batch": batch, "census": census, "missed": missed}
+    given = [f"`{field}`" for field, value in origins.items() if value is not None]
+    if len(given) > 1:
+        raise CorpusError(f"{' et '.join(given)} s'excluent : une seule origine par étiquette")
 
     return Label(
         crate=crate,
@@ -212,7 +232,16 @@ def _parse_label(path: Path, kb: KnowledgeBase) -> Label:
         notes=notes,
         batch=batch,
         census=census,
+        missed=missed,
     )
+
+
+def _optional_date(entry: dict[str, Any], field: str) -> date | None:
+    value = entry.get(field)
+    # `datetime` hérite de `date` : une date avec une heure serait acceptée sans ce refus.
+    if value is not None and (not isinstance(value, date) or isinstance(value, datetime)):
+        raise CorpusError(f"`{field}` doit être une date AAAA-MM-JJ")
+    return value
 
 
 def _algorithm_items(

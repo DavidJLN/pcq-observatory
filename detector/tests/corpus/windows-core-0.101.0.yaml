@@ -1,0 +1,13 @@
+crate: windows-core
+version: 0.101.0
+checksum: 27abecb0bac0f1602c4e0d0c885aca58e9a2a25d852135b96e4d0f9daf989aac
+category: crypto-user
+labeled_on: 2026-12-22
+used:
+  - algorithm: sha-1
+    evidence: "src/guid.rs:93 — GUID::from_signature, avec le SHA-1 écrit dans src/imp/sha1.rs"
+notes: >
+  Socle des crates Windows de Microsoft. SHA-1 calcule l'identifiant d'un type WinRT
+  générique, comme l'impose la spécification (UUID version 5) : pas un usage de
+  sécurité. Ratée parce que SHA-1 est réécrit dans la crate.
+missed: 2026-12-22

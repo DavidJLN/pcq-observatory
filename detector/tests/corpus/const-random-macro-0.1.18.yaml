@@ -1,0 +1,13 @@
+crate: const-random-macro
+version: 0.1.18
+checksum: d66bb491e9fc48cb3fed9d57df886880a751d540d645ebc86b6d9d35b8fa8457
+category: crypto-user
+labeled_on: 2026-12-22
+used:
+  - algorithm: shake256
+    evidence: "src/span.rs:35 — tiny_keccak::Shake, SHAKE256"
+notes: >
+  Macro de const-random, exécutée à la compilation. SHAKE256 tire des constantes d'une
+  graine et de l'emplacement dans le code. Ratée parce que tiny-keccak est absente de la
+  base.
+missed: 2026-12-22

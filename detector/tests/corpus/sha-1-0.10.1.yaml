@@ -1,0 +1,12 @@
+crate: sha-1
+version: 0.10.1
+checksum: f5058ada175748e33390e40e872bd0fe59a19f265d0158daa551c5a88a76009c
+category: crypto-library
+labeled_on: 2026-12-22
+used:
+  - algorithm: sha-1
+    evidence: "src/lib.rs:154 — type public Sha1"
+notes: >
+  Ancien nom de la crate sha1, abandonné mais encore très téléchargé. Ratée parce que la
+  base ne connaît que sha1.
+missed: 2026-12-22

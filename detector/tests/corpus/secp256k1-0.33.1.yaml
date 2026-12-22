@@ -1,0 +1,20 @@
+crate: secp256k1
+version: 0.33.1
+checksum: d7f404a8dab7a7a5a631e741d8699aa9c8e1d689fc26ccf897c7187565490b69
+category: crypto-library
+labeled_on: 2026-12-22
+used:
+  - algorithm: ecdsa
+    evidence: "src/ecdsa/mod.rs:282 — signature ECDSA sur secp256k1"
+  - algorithm: schnorr-bip340
+    evidence: "src/schnorr.rs:122 — signature Schnorr BIP 340"
+  - algorithm: ecdh
+    evidence: "src/ecdh.rs:52 — échange de clé ECDH"
+  - algorithm: sha-256
+    evidence: "src/musig.rs:101 — condensé SHA-256 étiqueté (BIP 340), pour les signatures groupées MuSig2"
+notes: >
+  Enveloppe Rust de la bibliothèque C libsecp256k1, celle de Bitcoin. Les fonctions C
+  appelées sont propres à chaque algorithme : elles comptent, comme pour openssl et
+  aws-lc-rs. MuSig2 et ElligatorSwift sont absents du catalogue. Ratée parce qu'absente
+  de la base.
+missed: 2026-12-22

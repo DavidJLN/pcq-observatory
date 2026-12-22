@@ -1,0 +1,22 @@
+crate: minisign-verify
+version: 0.3.2
+checksum: beec7eed7f5c4e28fcd0d431e33deda1cc005573e05cf652d00039e7a8877075
+category: crypto-user
+labeled_on: 2026-12-22
+used:
+  - algorithm: ed25519
+    evidence: "src/crypto/ed25519.rs:27 — vérification Ed25519, écrite dans la crate"
+  - algorithm: slh-dsa
+    evidence: "src/crypto/slh_dsa.rs:190 — vérification SLH-DSA-SHA2-128s, écrite dans la crate"
+  - algorithm: blake2b
+    evidence: "src/crypto/blake2b.rs:283 — condensé du fichier pour Ed25519"
+  - algorithm: sha-256
+    evidence: "src/lib.rs:418 — condensé du fichier pour SLH-DSA"
+  - algorithm: sha-512
+    evidence: "src/crypto/ed25519.rs:42 — condensé interne à Ed25519"
+notes: >
+  Vérification de signatures Minisign, sans aucune dépendance. Accepte les signatures
+  classiques (Ed25519) et, depuis Minisign 2, post-quantiques (SLH-DSA) : une clé est de
+  l'un ou l'autre type, ce n'est pas un hybride. Ratée parce que tout est réécrit dans
+  la crate.
+missed: 2026-12-22

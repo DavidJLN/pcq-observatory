@@ -1,0 +1,12 @@
+crate: cmac
+version: 0.8.0
+checksum: ac78aa94ce13e432b332a4d1bf2eff167d3a2520188ee05b337180a42fd2e62e
+category: crypto-library
+labeled_on: 2026-12-22
+used:
+  - algorithm: cmac
+    evidence: "src/lib.rs:21 — type public Cmac"
+notes: >
+  Implémentation de CMAC, générique sur le chiffrement par bloc : c'est l'appelant qui
+  choisit AES, DES ou un autre. Ratée parce qu'absente de la base.
+missed: 2026-12-22

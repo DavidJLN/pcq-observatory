@@ -1,0 +1,26 @@
+crate: bitcoin_hashes
+version: 1.2.0
+checksum: 5304e53726dbe5f93141535e102ed97b5bf4714fbecefdda8f9fb98d7fdaff0e
+category: crypto-library
+labeled_on: 2026-12-22
+used:
+  - algorithm: sha-1
+    evidence: "src/sha1/mod.rs:16 — type public sha1::Hash"
+  - algorithm: sha-256
+    evidence: "src/sha256/mod.rs:25 — type public sha256::Hash"
+  - algorithm: sha-384
+    evidence: "src/sha384/mod.rs:9 — type public sha384::Hash"
+  - algorithm: sha-512
+    evidence: "src/sha512/mod.rs:17 — type public sha512::Hash"
+  - algorithm: sha-512-256
+    evidence: "src/sha512_256/mod.rs:18 — type public sha512_256::Hash"
+  - algorithm: sha3-256
+    evidence: "src/sha3_256/mod.rs:31 — type public sha3_256::Hash"
+  - algorithm: hmac
+    evidence: "src/hmac/mod.rs:21 — type public Hmac"
+  - algorithm: hkdf
+    evidence: "src/hkdf/mod.rs:24 — type public Hkdf"
+notes: >
+  Fonctions de hachage de l'écosystème rust-bitcoin, écrites dans la crate. RIPEMD-160
+  et SipHash sont absents du catalogue. Ratée parce qu'absente de la base.
+missed: 2026-12-22

@@ -95,3 +95,31 @@ ci-dessus, et leurs chiffres se lisent autrement :
 | false-positive-trap | 7 | 7 | 0 | 0 | 0 | — | — |
 | no-crypto | 0 | 0 | 0 | 0 | 0 | — | — |
 | **total** | 57 | 57 | 86 | 0 | 134 | 1.00 (0.96–1.00) | 0.39 (0.21–0.66) |
+
+## Crates ratées (mesurées à part)
+
+Crates Rust du top 2 000 où le détecteur 0.2.0 n'a rien vu, alors qu'une recherche ciblée y a
+trouvé de la crypto compilée par défaut (étiquettes avec `missed`, liste et méthode dans
+`samples/undetected-sweep-2026-12-22.txt`). Choisies parce que ratées, elles partent d'un
+rappel nul : il ne dit rien du rappel général. Ce tableau sert à suivre les corrections du
+détecteur. La liste est un minimum, d'autres crates ont pu échapper à la recherche.
+
+### N1 sur les crates ratées
+
+| Catégorie | Crates | Sans FP | VP | FP | FN | Précision (IC 95 %) | Rappel (IC 95 %) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| crypto-library | 10 | 10 | 0 | 0 | 21 | — | 0.00 (0.00–0.15) |
+| crypto-user | 5 | 5 | 0 | 0 | 9 | — | 0.00 (0.00–0.30) |
+| false-positive-trap | 0 | 0 | 0 | 0 | 0 | — | — |
+| no-crypto | 0 | 0 | 0 | 0 | 0 | — | — |
+| **total** | 15 | 15 | 0 | 0 | 30 | — | 0.00 (0.00–0.11) |
+
+### N2 sur les crates ratées
+
+| Catégorie | Crates | Sans FP | VP | FP | FN | Précision (IC 95 %) | Rappel (IC 95 %) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| crypto-library | 10 | 10 | 0 | 0 | 21 | — | 0.00 (0.00–0.15) |
+| crypto-user | 5 | 5 | 0 | 0 | 9 | — | 0.00 (0.00–0.30) |
+| false-positive-trap | 0 | 0 | 0 | 0 | 0 | — | — |
+| no-crypto | 0 | 0 | 0 | 0 | 0 | — | — |
+| **total** | 15 | 15 | 0 | 0 | 30 | — | 0.00 (0.00–0.11) |

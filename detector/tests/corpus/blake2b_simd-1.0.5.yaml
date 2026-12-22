@@ -1,0 +1,12 @@
+crate: blake2b_simd
+version: 1.0.5
+checksum: 3560a7b1951efe814fcd721938313adc56753ca39f4b23847d7e9a2402f5dbff
+category: crypto-library
+labeled_on: 2026-12-22
+used:
+  - algorithm: blake2b
+    evidence: "src/lib.rs:116 — fonction publique blake2b"
+notes: >
+  Implémentation de BLAKE2b (et de sa variante parallèle BLAKE2bp). Ratée parce
+  qu'absente de la base.
+missed: 2026-12-22

@@ -18,6 +18,7 @@ from corpus_labels import (
     CORPUS_DIR,
     Category,
     CorpusError,
+    Group,
     Label,
     Uncertain,
     Usage,
@@ -154,6 +155,36 @@ def test_rejects_a_label_both_in_a_batch_and_in_the_census(
 
     with pytest.raises(CorpusError, match="`batch` et `census`"):
         load_corpus(write_label(tmp_path, content), kb)
+
+
+# --- Crates ratées : le détecteur n'y a rien vu, une recherche ciblée y a trouvé de la crypto ----
+
+
+def test_reads_the_missed_date_of_a_label(tmp_path: Path, kb: KnowledgeBase) -> None:
+    write_label(tmp_path, VALID_LABEL + "missed: 2026-12-22\n")
+
+    [label] = load_corpus(tmp_path, kb)
+
+    assert label.missed == date(2026, 12, 22)
+    assert label.group is Group.MISSED
+
+
+def test_rejects_missed_that_is_not_a_date(tmp_path: Path, kb: KnowledgeBase) -> None:
+    write_label(tmp_path, VALID_LABEL + "missed: oui\n")
+
+    with pytest.raises(CorpusError, match="`missed`"):
+        load_corpus(tmp_path, kb)
+
+
+@pytest.mark.parametrize("other", ["batch: random-2026-12-10", "census: 2026-12-22"])
+def test_rejects_a_missed_label_that_is_also_drawn_or_counted(
+    tmp_path: Path, kb: KnowledgeBase, other: str
+) -> None:
+    # Le recensement regroupe les crates détectées : une crate ne peut être détectée et ratée.
+    write_label(tmp_path, VALID_LABEL + f"missed: 2026-12-22\n{other}\n")
+
+    with pytest.raises(CorpusError, match="s'excluent"):
+        load_corpus(tmp_path, kb)
 
 
 def test_the_census_may_hold_another_version_of_a_corpus_crate(

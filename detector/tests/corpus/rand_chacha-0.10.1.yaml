@@ -1,0 +1,12 @@
+crate: rand_chacha
+version: 0.10.1
+checksum: 436542124ba846055e06bed3f40c2705a86c310daa8bb89c8304ff34f0e4a69c
+category: crypto-library
+labeled_on: 2026-12-22
+used:
+  - algorithm: chacha20
+    evidence: "src/lib.rs:103 — ChaCha20Rng, implémenté dans src/chacha.rs"
+notes: >
+  Générateurs aléatoires fondés sur ChaCha, à 8, 12 ou 20 tours. Ils ne chiffrent rien,
+  mais comptent comme chacha20, comme dans rand. Ratée parce qu'absente de la base.
+missed: 2026-12-22
