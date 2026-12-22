@@ -72,8 +72,9 @@ Les tests de cohérence entre sources (`tests/`) vérifient que :
 - chaque scan annonce autant de détections que son fichier en contient ;
 - chaque détection désigne un algorithme de la base de son détecteur, avec la même
   classification ;
-- tout détecteur qui a produit des scans a exporté sa base (sinon : matérialiser l'asset
-  `knowledge_base` dans Dagster) ;
+- tout détecteur qui a produit des scans a exporté sa base (`scan_sensor` le demande pour un
+  nouveau détecteur ; si l'export a échoué, matérialiser l'asset `knowledge_base` dans
+  Dagster) ;
 - un scan porte la somme de contrôle que crates.io publie pour sa version (l'archive
   analysée est bien celle qui est comptée) ;
 - chaque statut d'un dump se retrouve une fois et une seule dans les transitions vers le

@@ -493,8 +493,8 @@ Oberfläche den Grund an.
 - **`scan_sensor`**: startet jede Minute den Scan der Crates der neuesten Population, die mit
   dem aktuellen Detektor kein Ergebnis haben. Das ist die inkrementelle Verarbeitung: nach
   einem neuen Dump die neuen Versionen, nach einer Änderung des Detektors die gesamte
-  Population. Maßgeblich sind die Ergebnisse auf der Festplatte, nicht die Historie von
-  Dagster.
+  Population, der der Export seiner Wissensbasis vorausgeht (Job `export_knowledge_base`).
+  Maßgeblich sind die Ergebnisse auf der Festplatte, nicht die Historie von Dagster.
 - **`warehouse_sensor`**: baut das Warehouse neu (`dbt build`: Modelle, Historie und Tests),
   wenn sich die Daten seit dem letzten erfolgreichen Build geändert haben und alle Scans
   abgeschlossen sind. Eine Crate, deren Scan fehlgeschlagen ist, erscheint dort als

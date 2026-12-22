@@ -7,7 +7,7 @@ Rafraîchir (`refresh_skip_reason`) : dès que le dernier dump a `REFRESH_AFTER`
 regarde l'âge des données plutôt que l'heure : peu importe quand `dagster dev` tourne.
 
 Reconstruire l'entrepôt (`warehouse_skip_reason`) : dès que ses données ont changé et que tout
-est calme, ni rafraîchissement ni scan en cours ou à venir.
+est calme, ni rafraîchissement, ni scan, ni export de la base en cours ou à venir.
 
 Scanner (`plan_scans`), avec trois garde-fous :
 
@@ -68,8 +68,8 @@ def warehouse_skip_reason(
     - `inputs_at` : dernier changement des données (secondes Unix ; `None` s'il n'y en a pas) ;
     - `built_at` : *début* de la dernière construction réussie : des données arrivées pendant
       qu'elle tournait ont pu lui échapper ;
-    - `building`, `producing` : une construction, ou bien un rafraîchissement ou un scan, est en
-      attente ou en cours ;
+    - `building`, `producing` : une construction, ou bien un rafraîchissement, un scan ou un
+      export de la base de connaissances, est en attente ou en cours ;
     - `to_request` : les crates que le sensor de scan n'a pas encore demandées. Celles qu'il a
       demandées et qui ont échoué ne comptent pas : l'entrepôt les note `not-scanned` ;
     - `attempted` : une construction a déjà été demandée pour ces mêmes données.
@@ -81,7 +81,7 @@ def warehouse_skip_reason(
     if building:
         return "Construction déjà en attente ou en cours."
     if producing:
-        return "Rafraîchissement ou scans en cours : construction à la fin."
+        return "Rafraîchissement, scans ou export en cours : construction à la fin."
     if to_request:
         return f"{to_request} crates restent à scanner : construction à la fin."
     if attempted:

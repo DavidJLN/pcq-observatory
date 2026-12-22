@@ -481,8 +481,9 @@ pourquoi.
   avec le détecteur courant (`pending`). En cas d'échec, nouvel essai le lendemain.
 - **`scan_sensor`** : chaque minute, lance le scan des crates de la dernière population qui
   n'ont pas de résultat avec le détecteur courant. C'est l'incrémental : après un nouveau dump,
-  les nouvelles versions ; après une modification du détecteur, toute la population. Les
-  résultats sur disque font foi, pas l'historique de Dagster.
+  les nouvelles versions ; après une modification du détecteur, toute la population, précédée
+  de l'export de sa base de connaissances (job `export_knowledge_base`). Les résultats sur
+  disque font foi, pas l'historique de Dagster.
 - **`warehouse_sensor`** : quand les données ont changé depuis la dernière construction réussie
   et que tous les scans sont finis, reconstruit l'entrepôt (`dbt build` : modèles, historique
   et tests). Une crate dont le scan a échoué y figure comme `not-scanned`. Si les tests

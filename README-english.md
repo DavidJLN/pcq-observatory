@@ -470,8 +470,9 @@ Dagster starts if the machine was off. When a sensor does nothing, the UI shows 
   scanned with the current detector (`pending`). After a failure, it tries again the next day.
 - **`scan_sensor`**: every minute, launches the scan of the crates in the latest population that
   have no result with the current detector. This is the incremental part: after a new dump, the
-  new versions; after a change to the detector, the whole population. The results on disk are
-  the source of truth, not Dagster's history.
+  new versions; after a change to the detector, the whole population, preceded by the export of
+  its knowledge base (`export_knowledge_base` job). The results on disk are the source of
+  truth, not Dagster's history.
 - **`warehouse_sensor`**: when the data has changed since the last successful build and all scans
   are finished, rebuilds the warehouse (`dbt build`: models, history and tests). A crate whose
   scan failed appears there as `not-scanned`. If the tests pass, the same job then exports the

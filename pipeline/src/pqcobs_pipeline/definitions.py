@@ -392,6 +392,10 @@ refresh_population_job = define_asset_job(
 # du partitionnement de l'asset `crate_scan`.
 crate_scan_job = define_asset_job("crate_scan_job", selection=[crate_scan])
 
+# L'export de la base de connaissances seul, sans dump : pour un nouveau détecteur, dont les
+# scans commencent sans attendre le prochain rafraîchissement.
+knowledge_job = define_asset_job("export_knowledge_base", selection=[knowledge_base])
+
 # L'entrepôt, reconstruit en entier depuis les fichiers (modèles et tests dbt), puis l'export
 # du tableau de bord, qui n'a lieu que si les tests de ses tables passent.
 warehouse_job = define_asset_job("build_warehouse", selection=[warehouse_models, dashboard_data])
@@ -464,8 +468,9 @@ def refresh_sensor(
     return SensorResult(run_requests=[RunRequest(run_key=run_key)])
 
 
+# `jobs`, au pluriel : ce sensor peut demander deux jobs, et chaque demande nomme le sien.
 @sensor(
-    job=crate_scan_job,
+    jobs=[crate_scan_job, knowledge_job],
     minimum_interval_seconds=60,
     default_status=DefaultSensorStatus.RUNNING,
 )
@@ -477,12 +482,13 @@ def scan_sensor(
     C'est l'incrémental en marche : après chaque rafraîchissement, les nouvelles
     versions ; après une modification du détecteur, toute la population. La décision et ses
     garde-fous sont dans `automation.plan_scans`.
+
+    Un nouveau détecteur a aussi besoin de son catalogue d'algorithmes, sans lequel
+    l'entrepôt refuse ses scans : s'il manque, son export est demandé avant eux.
     """
     root = data_directory.root
-    pending = [
-        partition_key(r)
-        for r in pending_releases(latest_population(root / "populations"), root / "scans", DETECTOR)
-    ]
+    releases = latest_population(root / "populations")
+    pending = [partition_key(r) for r in pending_releases(releases, root / "scans", DETECTOR)]
     # Les exécutions déjà demandées pour ce détecteur, de la plus récente à la plus ancienne.
     runs = context.instance.get_runs(
         RunsFilter(job_name=crate_scan_job.name, tags={DETECTOR_TAG: DETECTOR})
@@ -500,17 +506,29 @@ def scan_sensor(
             if run.status in _FINISHED
         ],
     )
-    if not plan.keys:
+    # `run_key` : Dagster ne lance jamais deux fois une demande de même clé.
+    requests = [
+        RunRequest(
+            run_key=f"{DETECTOR}/{key}",
+            job_name=crate_scan_job.name,
+            partition_key=key,
+            tags={DETECTOR_TAG: DETECTOR},
+        )
+        for key in plan.keys
+    ]
+    # Sans population (dépôt fraîchement cloné), pas d'export : un catalogue seul ferait
+    # construire un entrepôt sans données.
+    exported = (root / "knowledge" / DETECTOR / "algorithms.jsonl").is_file()
+    run_key = f"knowledge/{DETECTOR}"
+    if (
+        releases
+        and not exported
+        and not _already_requested(context.instance, knowledge_job.name, run_key)
+    ):
+        requests.insert(0, RunRequest(run_key=run_key, job_name=knowledge_job.name))
+    if not requests:
         return SkipReason(plan.skip_reason)
-    return SensorResult(
-        run_requests=[
-            # `run_key` : Dagster ne lance jamais deux fois une demande de même clé.
-            RunRequest(
-                run_key=f"{DETECTOR}/{key}", partition_key=key, tags={DETECTOR_TAG: DETECTOR}
-            )
-            for key in plan.keys
-        ]
-    )
+    return SensorResult(run_requests=requests)
 
 
 @sensor(
@@ -539,7 +557,8 @@ def warehouse_sensor(
         built_at=_last_build_start(instance),
         building=_in_flight(instance, warehouse_job.name, dashboard_data.key),
         producing=_in_flight(instance, refresh_population_job.name, population.key)
-        or _in_flight(instance, crate_scan_job.name, crate_scan.key),
+        or _in_flight(instance, crate_scan_job.name, crate_scan.key)
+        or _in_flight(instance, knowledge_job.name, knowledge_base.key),
         to_request=sum(partition_key(release) not in requested for release in pending),
         attempted=_already_requested(instance, warehouse_job.name, run_key),
     )
@@ -557,7 +576,7 @@ defs = Definitions(
         warehouse_models,
         dashboard_data,
     ],
-    jobs=[refresh_population_job, crate_scan_job, warehouse_job],
+    jobs=[refresh_population_job, crate_scan_job, knowledge_job, warehouse_job],
     sensors=[refresh_sensor, scan_sensor, warehouse_sensor],
     resources={
         "crates_io": CratesIo(),

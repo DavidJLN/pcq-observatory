@@ -40,6 +40,7 @@ from pqcobs_pipeline.definitions import (
     DataDirectory,
     crate_scan_job,
     defs,
+    knowledge_job,
     refresh_population_job,
     refresh_sensor,
     scan_sensor,
@@ -208,12 +209,23 @@ def test_failed_build_is_not_repeated_on_the_same_data() -> None:
 
 
 def scan_sensor_on(
-    tmp_path: Path, scanned: list[str], runs: list[tuple[str, DagsterRunStatus]]
+    tmp_path: Path,
+    scanned: list[str],
+    runs: list[tuple[str, DagsterRunStatus]],
+    *,
+    exported: bool = True,
+    populated: bool = True,
 ) -> SensorResult | SkipReason:
-    """Évalue le sensor : population de 3 crates, `scanned` déjà faites sur disque, et
-    `runs` = exécutions déjà lancées par le sensor (partition, statut)."""
+    """Évalue le sensor : population de 3 crates (aucune si `populated` est faux), `scanned`
+    déjà faites sur disque, et `runs` = exécutions déjà lancées par le sensor (partition,
+    statut). `exported` : le catalogue du détecteur courant est déjà sur disque."""
     data = tmp_path / "data"
-    write_population(RELEASES, data / "populations" / "2026-12-11.jsonl", TIMESTAMP)
+    if populated:
+        write_population(RELEASES, data / "populations" / "2026-12-11.jsonl", TIMESTAMP)
+    if exported:
+        catalogue = data / "knowledge" / DETECTOR / "algorithms.jsonl"
+        catalogue.parent.mkdir(parents=True)
+        catalogue.write_text("{}\n")
     for key in scanned:
         output = data / "scans" / DETECTOR / key
         output.mkdir(parents=True)
@@ -280,6 +292,40 @@ def test_unfixed_failures_trip_the_breaker(tmp_path: Path) -> None:
 
     assert isinstance(result, SkipReason)
     assert "échec" in (result.skip_message or "")
+
+
+def test_new_detector_exports_its_knowledge_base_before_the_scans(tmp_path: Path) -> None:
+    # Un nouveau détecteur arrive entre deux dumps : sans son catalogue d'algorithmes,
+    # l'entrepôt refuserait ses scans. Demandé en premier, il passe en tête de la file.
+    result = scan_sensor_on(tmp_path, scanned=[], runs=[], exported=False)
+
+    assert isinstance(result, SensorResult)
+    first, *others = result.run_requests
+    assert first.job_name == knowledge_job.name
+    assert first.partition_key is None
+    # Une demande au plus par détecteur : un export en échec se relance à la main.
+    assert first.run_key == f"knowledge/{DETECTOR}"
+    assert [r.job_name for r in others] == [crate_scan_job.name] * 3
+
+
+def test_missing_knowledge_base_is_exported_even_with_nothing_to_scan(tmp_path: Path) -> None:
+    result = scan_sensor_on(tmp_path, scanned=ALL_SCANNED, runs=[], exported=False)
+
+    assert isinstance(result, SensorResult)
+    assert [r.job_name for r in result.run_requests] == [knowledge_job.name]
+
+
+def test_knowledge_base_waits_for_a_first_population(tmp_path: Path) -> None:
+    # Dépôt fraîchement cloné : un catalogue seul ferait construire un entrepôt sans données.
+    result = scan_sensor_on(tmp_path, scanned=[], runs=[], exported=False, populated=False)
+
+    assert isinstance(result, SkipReason)
+
+
+def test_knowledge_job_exports_only_the_knowledge_base() -> None:
+    # Surtout pas le dump, dont le téléchargement pèse ~2,5 Go.
+    selected = knowledge_job.selection.resolve(defs.resolve_asset_graph())
+    assert selected == {AssetKey("knowledge_base")}
 
 
 def refresh_sensor_on(
@@ -401,10 +447,12 @@ def test_warehouse_sensor_waits_for_the_scans(tmp_path: Path) -> None:
     assert isinstance(warehouse_sensor_on(tmp_path, two, [failed]), SensorResult)
 
 
-def test_warehouse_sensor_waits_for_a_refresh_or_a_build(tmp_path: Path) -> None:
+def test_warehouse_sensor_waits_for_a_refresh_an_export_or_a_build(tmp_path: Path) -> None:
     refresh = DagsterRun(job_name=refresh_population_job.name, status=DagsterRunStatus.STARTED)
     build = DagsterRun(job_name=warehouse_job.name, status=DagsterRunStatus.STARTED)
+    knowledge = DagsterRun(job_name=knowledge_job.name, status=DagsterRunStatus.STARTED)
 
+    assert isinstance(warehouse_sensor_on(tmp_path, ALL_SCANNED, [knowledge]), SkipReason)
     assert isinstance(warehouse_sensor_on(tmp_path, ALL_SCANNED, [refresh]), SkipReason)
     assert isinstance(warehouse_sensor_on(tmp_path, ALL_SCANNED, [build]), SkipReason)
 
