@@ -1,6 +1,6 @@
 ## pqcobs — demo-signer 0.1.0
 
-Cryptographic algorithms detected by pqcobs 0.2.0, with the confidence (0 to 1) of each detection level:
+Cryptographic algorithms detected by pqcobs 0.3.0, with the confidence (0 to 1) of each detection level:
 
 - **N1 (manifest)**: a declared dependency provides the algorithm. It overestimates: depending on a crate does not mean using the algorithm.
 - **N2 (source code)**: the algorithm's types or functions appear in the code.

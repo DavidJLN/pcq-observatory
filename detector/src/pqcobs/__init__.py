@@ -12,4 +12,4 @@ Modules (phase 1, voir CLAUDE.md) :
 
 # Seule source de la version (le pyproject la lit ici). Elle entre aussi dans le CBOM et dans
 # l'empreinte du détecteur : la changer fait rescanner toute la population.
-__version__ = "0.2.0"
+__version__ = "0.3.0"
